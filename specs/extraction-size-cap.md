@@ -76,9 +76,9 @@ implementations:
   watcher re-index it keeps it indexed. The single-file path honours the same
   cap as the bulk path.
 <!-- id: REQ-EXTSIZE-001.A6 -->
-- A file skipped under a lower cap is picked up by `specship index` after the
-  cap is raised, with no `uninit` / `init` needed. [needs review: say whether
-  `specship sync` alone must also pick it up, or only a full index]
+- A file skipped under a lower cap is picked up after the cap is raised by
+  either `specship index` or a plain `specship sync`, with no `uninit` /
+  `init` and no `--force` needed.
 
 <!-- id: REQ-EXTSIZE-002 -->
 ## Invalid or excessive cap values MUST fall back safely and say so
