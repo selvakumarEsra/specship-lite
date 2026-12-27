@@ -1,0 +1,64 @@
+requirement: REQ-PEVID-002
+criteria:
+  A1: EXAMPLE — one report per coverage tool in its real format
+  A2: PROPERTY P1
+  A3: COVERED BY P1
+targets:
+  src/properties/evidence/coverage.ts:parseIstanbulCoverage:
+    round-trip: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    idempotence: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    conservation: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    invariant: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    metamorphic: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    model: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    monotonic: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    total: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    authorization: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    stateful: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+  src/properties/evidence/coverage.ts:parseJacocoXml:
+    round-trip: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    idempotence: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    conservation: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    invariant: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    metamorphic: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    model: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    monotonic: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    total: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    authorization: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    stateful: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+  src/properties/evidence/coverage.ts:parseCoberturaXml:
+    round-trip: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    idempotence: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    conservation: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    invariant: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    metamorphic: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    model: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    monotonic: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    total: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    authorization: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    stateful: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+  src/properties/evidence/coverage.ts:parseGoCoverprofile:
+    round-trip: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    idempotence: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    conservation: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    invariant: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    metamorphic: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    model: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    monotonic: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    total: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    authorization: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    stateful: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+  src/properties/evidence/coverage.ts:computeReach:
+    round-trip: DOES NOT APPLY — a share has no inverse
+    idempotence: DOES NOT APPLY — not an operation applied to its own output
+    conservation: DOES NOT APPLY — nothing is moved between totals
+    invariant: COVERED BY P1 — P1 checks 0 <= reach <= 1 for every input
+    metamorphic: COVERED BY P1 — covering one more point is the metamorphic change P1 makes
+    model: EXAMPLE — the A2 examples fix the expected share per basis; a reference would restate the function
+    monotonic: APPLIES P1
+    total: COVERED BY P1 — P1 runs every point list and range through the function
+    authorization: DOES NOT APPLY — no roles or scopes
+    stateful: DOES NOT APPLY — pure function, no state
+signals:
+  spec:number:REQ-PEVID-002.A2:100: COVERED BY P1
+  spec:word:REQ-PEVID-002.A2:never: COVERED BY P1

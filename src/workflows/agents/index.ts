@@ -3,20 +3,20 @@
  *
  * The agent is resolved once at run start — `--agent`, then
  * `SPECSHIP_WORKFLOW_AGENT`, then `workflow.agent` in specship.config.json,
- * then the coding agent that launched the command, then Claude Code — and is
- * stored on the run so approve / revise / resume use the same one.
+ * then Gemini CLI — and is stored on the run so approve / revise / resume use
+ * the same one. SpecShip-lite registers exactly one agent, Gemini CLI
+ * (REQ-LITE-011), so every source either names `gemini` or fails.
  */
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { claudeHeadlessAgent } from './claude';
 import { geminiHeadlessAgent } from './gemini';
 import type { HeadlessAgent, HeadlessAgentConfig } from './types';
 
 export type { HeadlessAgent, HeadlessAgentConfig, HeadlessInvocation, StreamParseState } from './types';
 
-const AGENTS: readonly HeadlessAgent[] = [claudeHeadlessAgent, geminiHeadlessAgent];
-export const DEFAULT_WORKFLOW_AGENT = claudeHeadlessAgent.id;
+const AGENTS: readonly HeadlessAgent[] = [geminiHeadlessAgent];
+export const DEFAULT_WORKFLOW_AGENT = geminiHeadlessAgent.id;
 /** Run-metadata key the chosen agent is stored under. */
 export const RUN_AGENT_KEY = 'agent';
 
@@ -75,8 +75,7 @@ export function resolveWorkflowAgent(opts: ResolveAgentOptions): string {
     if (!getHeadlessAgent(id)) throw new UnknownWorkflowAgentError(value, source);
     return id;
   }
-  const launcher = AGENTS.find((a) => a.id !== DEFAULT_WORKFLOW_AGENT && a.launchedFrom(env));
-  return launcher?.id ?? DEFAULT_WORKFLOW_AGENT;
+  return DEFAULT_WORKFLOW_AGENT;
 }
 
 /** `workflow.agents.<id>` settings (model tier mapping), {} when unset. */

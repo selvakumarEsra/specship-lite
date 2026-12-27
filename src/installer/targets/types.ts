@@ -17,7 +17,7 @@ export type Location = 'global' | 'local';
  * declared here from Phase 0 on, but only its `printConfig` is implemented
  * and it is not in `allTargets()` yet — see `targets/gemini.ts`.
  */
-export type TargetId = 'claude' | 'gemini';
+export type TargetId = 'gemini';
 
 /**
  * Result of `target.detect(location)`.
@@ -52,39 +52,27 @@ export interface WriteResult {
 
 export interface InstallOptions {
   /**
-   * Whether to write Claude's permissions / auto-allow surface
-   * (`settings.json`). When false, only the MCP server entry is written.
-   */
-  autoAllow: boolean;
-  /**
-   * Whether to install the GOVERNANCE TIER — the spec / authoring / review /
-   * design slash commands plus the spec-driven-development steering (a
-   * marker-delimited "invoke spec-author first" rule in the project CLAUDE.md
-   * and a UserPromptSubmit nudge hook). Opt-in (INSTALL-WEDGE-DOC, superseding
-   * SDD-INSTALL-DOC's old on-by-default): off unless explicitly `true` (the
-   * `--sdd` flag). A default install provisions only the retrieval tier so the
-   * adoption wedge lands clean (REQ-WEDGE-001). Optional; absent/false means
-   * retrieval-only.
+   * Whether to install the GOVERNANCE TIER — the spec / check / learn / day
+   * slash commands, the spec-author skill and the spec-driven-development
+   * steering (the SDD block in GEMINI.md and the prompt nudge hook). The CLI
+   * passes `true` unless `--no-sdd`; absent/false means retrieval-only.
    */
   sdd?: boolean;
   /**
-   * Optional integrations tier (INTEG-TIER-DOC, REQ-INTEG-001). The core
-   * install is local-only by construction; each integration that talks to an
-   * external service is an explicit opt-in (`--with-jira`, `--with-designer`).
-   * Enabling writes `SPECSHIP_INTEGRATIONS` into the MCP server entry's env.
-   * An integration a previous install enabled is PRESERVED on upgrade
+   * Optional integrations tier (INTEG-TIER-DOC, REQ-INTEG-001): `--with-jira`
+   * writes `SPECSHIP_INTEGRATIONS` into the MCP server entry's env. An
+   * integration a previous install enabled is PRESERVED on upgrade
    * (REQ-INTEG-001.A3) — omitting the flag never disables it.
    */
   withJira?: boolean;
-  withDesigner?: boolean;
+  /** `--with-confluence` (CONFL-DOC): the opt-in Confluence MCP tools, preserved on upgrade like `withJira`. */
+  withConfluence?: boolean;
   /**
-   * Whether to wire SpecShip's status-line segment into Claude's `settings.json`
-   * (SHIP-STATUSLINE-DOC, REQ-STATUSLINE-006). Opt-in — off unless the user
-   * explicitly accepts the install prompt or passes `--statusline`. The writer
-   * NEVER overwrites a status line the user already configured; it only writes
-   * when none exists (or when re-asserting its own).
+   * Telemetry (TELEM-DOC): also register the `specship-telemetry` MCP server.
+   * Opt-in, and preserved on upgrade like `withJira` — omitting the flag never
+   * removes an entry a previous install wrote.
    */
-  installStatusLine?: boolean;
+  withTelemetry?: boolean;
   /**
    * Gemini CLI only (REQ-GEMINI-009): write an opt-in, user-tier policy TOML
    * at `~/.gemini/policies/specship.toml` that auto-allows SpecShip's
@@ -93,8 +81,7 @@ export interface InstallOptions {
    * would allow every tool, including the write-capable ones). SpecShip never
    * writes to Gemini's system/admin policy directory; an administrator policy
    * can still override this file, and `run_shell_command` confirmations are
-   * unaffected. The option is host-neutral at the type level — targets that
-   * have no policy surface (Claude) ignore it.
+   * unaffected.
    */
   trust?: boolean;
 }

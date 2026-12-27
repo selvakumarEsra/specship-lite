@@ -12,6 +12,7 @@ jira_issue_REQ-SDD-003: SSHIP-984
 jira_fingerprint_REQ-SDD-003: 17655ee4d205ed8b
 jira_issue_REQ-SDD-004: SSHIP-989
 jira_fingerprint_REQ-SDD-004: c1da5b40bb748f1a
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: SDD-INSTALL-DOC -->

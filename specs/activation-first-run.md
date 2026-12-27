@@ -12,6 +12,7 @@ jira_issue_REQ-ACTIVATION-003: SSHIP-27
 jira_fingerprint_REQ-ACTIVATION-003: 3d0593db21374789
 jira_issue_REQ-ACTIVATION-004: SSHIP-31
 jira_fingerprint_REQ-ACTIVATION-004: c3dfb33866b54af2
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: ACTIVATION-DOC -->

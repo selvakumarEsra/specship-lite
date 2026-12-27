@@ -8,6 +8,7 @@ jira_issue_REQ-DASH-DOORS-001: SSHIP-250
 jira_fingerprint_REQ-DASH-DOORS-001: d285d7021dabab28
 jira_issue_REQ-DASH-DOORS-002: SSHIP-254
 jira_fingerprint_REQ-DASH-DOORS-002: 1d9510502999cc01
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: DASH-DOORS-DOC -->

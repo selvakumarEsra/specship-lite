@@ -3,13 +3,15 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
 import { SpecShip } from '../src';
+import { describeIfGrammar } from './helpers/grammar-gate';
 
 /**
  * End-to-end synthesizer test: write a fixture project with a native ObjC
  * `sendEventWithName:` site and a JS `addListener('x', fn)` subscriber,
  * index it, and verify the synthesized cross-language event edge.
  */
-describe('RN event channel synthesizer', () => {
+// Native side is Objective-C — gated on the objc grammar (REQ-LITE-008).
+describeIfGrammar('objc')('RN event channel synthesizer', () => {
   let dir: string;
 
   beforeEach(() => {

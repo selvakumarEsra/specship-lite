@@ -17,6 +17,7 @@ import type { UnresolvedRef } from '../src/resolution/types';
 import { detectFrameworks, getAllFrameworkResolvers } from '../src/resolution/frameworks';
 import { QueryBuilder } from '../src/db/queries';
 import { DatabaseConnection } from '../src/db';
+import { itIfGrammar } from './helpers/grammar-gate';
 
 describe('Resolution Module', () => {
   let tempDir: string;
@@ -28,12 +29,18 @@ describe('Resolution Module', () => {
   });
 
   afterEach(() => {
-    // Clean up
+    // Clean up. `cg` outlives the test that set it, so reset it here — and
+    // always remove this test's own dir (it used to leak once any earlier test
+    // had set `cg`, ~30 dirs per run).
     if (cg) {
-      cg.destroy();
-    } else if (fs.existsSync(tempDir)) {
-      fs.rmSync(tempDir, { recursive: true });
+      try {
+        cg.destroy();
+      } catch {
+        // already destroyed
+      }
+      cg = undefined as unknown as SpecShip;
     }
+    fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
   describe('Name Matcher', () => {
@@ -971,7 +978,7 @@ public class Handler {
       );
     });
 
-    it('C# extracts references from method/property/field types (#381)', async () => {
+    itIfGrammar('csharp')('C# extracts references from method/property/field types (#381)', async () => {
       // Pre-#381, every C# project produced ZERO `references` edges:
       // csharp.ts was missing returnField, and the type-leaf walker
       // only recognized TS/Java's `type_identifier` nodes — C# uses
@@ -1727,7 +1734,7 @@ func main() {
     // in the actual indexing pipeline (not just a phantom file→import-node
     // edge). This pins the include-dir resolution path so the headline PR
     // feature can't silently regress to a no-op in the indexing flow.
-    it('connects #include to the real header file via include-dir scan (end-to-end)', async () => {
+    itIfGrammar('c', 'cpp')('connects #include to the real header file via include-dir scan (end-to-end)', async () => {
       const tempProject = fs.mkdtempSync(path.join(os.tmpdir(), 'specship-cpp-e2e-'));
       try {
         fs.mkdirSync(path.join(tempProject, 'include'), { recursive: true });

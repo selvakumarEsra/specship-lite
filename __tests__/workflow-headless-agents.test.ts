@@ -1,8 +1,8 @@
 /**
  * AGENTADAPT-DOC REQ-AGENTADAPT-005/006/007 — workflow prompt steps run through
- * a per-host headless-agent adapter. Claude Code's arguments are unchanged; the
- * agent is chosen deterministically and stored on the run; the Gemini CLI
- * adapter translates a step faithfully or refuses it.
+ * a per-host headless-agent adapter. SpecShip-lite registers one adapter, Gemini
+ * CLI (REQ-LITE-011): the agent is stored on the run, and the adapter
+ * translates a step faithfully or refuses it.
  *
  * Gemini stream lines below are the event shapes from the installed
  * @google/gemini-cli-core 0.28.0 `output/types.d.ts` (DOM-SPECSHIP-008) — no
@@ -25,7 +25,6 @@ import {
   getHeadlessAgent,
   resolveWorkflowAgent,
 } from '../src/workflows/agents';
-import { buildClaudeArgs, qualifyClaudeTools } from '../src/workflows/agents/claude';
 import { geminiHeadlessAgent, handleGeminiStreamLine, translateGeminiTools } from '../src/workflows/agents/gemini';
 import { newStreamState } from '../src/workflows/agents/types';
 import type { PromptNode, WorkflowDefinition } from '../src/workflows/schemas/workflow';
@@ -55,20 +54,6 @@ function writeConfig(workflow: Record<string, unknown>): void {
 
 // ---------------------------------------------------------------------------
 // REQ-AGENTADAPT-005
-
-function claudeArgsAreUnchanged(): void {
-  // The exact list the pre-adapter runner built for this step.
-  expect(buildClaudeArgs(FULL_STEP)).toEqual([
-    '--print',
-    '--output-format', 'stream-json', '--verbose',
-    '--model', 'sonnet',
-    '--allowed-tools', 'Read,Write,mcp__specship__specship_spec',
-    '--disallowed-tools', 'WebFetch',
-    '--append-system-prompt', 'Follow house rules.',
-  ]);
-  const inv = getHeadlessAgent('claude')!.build(FULL_STEP, {}, { SPECSHIP_CLAUDE_BIN: '/x/claude' });
-  expect(inv).toEqual({ bin: '/x/claude', args: buildClaudeArgs(FULL_STEP), stdin: 'Implement the plan.' });
-}
 
 /** A fake host binary: records argv + stdin, then prints the given stream lines. */
 function fakeBin(name: string, lines: object[]): string {
@@ -100,11 +85,6 @@ function ctxFor(agent: string, events: Array<{ type: string; data?: Record<strin
 
 async function promptRunnerUsesTheRunAgent(): Promise<void> {
   const step: PromptNode = { id: 's', kind: 'prompt', prompt: 'Say done.', allowed_tools: ['Read'] };
-  const claude = fakeBin('claude', [
-    { type: 'system', model: 'claude-x' },
-    { type: 'assistant', message: { content: [{ type: 'text', text: 'done' }] } },
-    { type: 'result', result: 'done', duration_ms: 5 },
-  ]);
   const gemini = fakeBin('gemini', [
     { type: 'init', session_id: 's1', model: 'gemini-x', timestamp: 't' },
     { type: 'message', role: 'user', content: 'Say done.', timestamp: 't' },
@@ -112,30 +92,20 @@ async function promptRunnerUsesTheRunAgent(): Promise<void> {
     { type: 'message', role: 'assistant', content: 'ne', delta: true, timestamp: 't' },
     { type: 'result', status: 'success', stats: { duration_ms: 7 }, timestamp: 't' },
   ]);
-  const prev = { c: process.env.SPECSHIP_CLAUDE_BIN, g: process.env.SPECSHIP_GEMINI_BIN };
-  process.env.SPECSHIP_CLAUDE_BIN = claude;
+  const prev = process.env.SPECSHIP_GEMINI_BIN;
   process.env.SPECSHIP_GEMINI_BIN = gemini;
   try {
-    const runner = new PromptRunner();
-    const viaClaude = await runner.run(step, ctxFor('claude'));
-    const viaGemini = await runner.run(step, ctxFor('gemini'));
-    expect(viaClaude.status).toBe('completed');
+    const viaGemini = await new PromptRunner().run(step, ctxFor('gemini'));
     expect(viaGemini.status).toBe('completed');
-    if (viaClaude.status !== 'completed' || viaGemini.status !== 'completed') return;
-    expect(viaClaude.output.text).toBe('done');
+    if (viaGemini.status !== 'completed') return;
     expect(viaGemini.output.text).toBe('done');
     expect(viaGemini.stats).toMatchObject({ model: 'gemini-x', durationMs: 7 });
-    // Each host got its own translation of the same step.
     const g = JSON.parse(fs.readFileSync(path.join(dir, 'gemini.record.json'), 'utf8'));
-    expect(g.argv).toEqual(['--output-format', 'stream-json', '--allowed-tools', 'read_file']);
+    expect(g.argv).toEqual(['--output-format', 'stream-json', '--model', 'gemini-3.8-flash', '--allowed-tools', 'read_file']);
     expect(g.stdin).toBe('Say done.');
-    const c = JSON.parse(fs.readFileSync(path.join(dir, 'claude.record.json'), 'utf8'));
-    expect(c.argv[0]).toBe('--print');
   } finally {
-    if (prev.c === undefined) delete process.env.SPECSHIP_CLAUDE_BIN;
-    else process.env.SPECSHIP_CLAUDE_BIN = prev.c;
-    if (prev.g === undefined) delete process.env.SPECSHIP_GEMINI_BIN;
-    else process.env.SPECSHIP_GEMINI_BIN = prev.g;
+    if (prev === undefined) delete process.env.SPECSHIP_GEMINI_BIN;
+    else process.env.SPECSHIP_GEMINI_BIN = prev;
   }
 }
 
@@ -143,24 +113,23 @@ async function promptRunnerUsesTheRunAgent(): Promise<void> {
 // REQ-AGENTADAPT-006
 
 function agentResolutionOrder(): void {
-  writeConfig({ agent: 'claude' });
-  const env = { SPECSHIP_WORKFLOW_AGENT: 'gemini', CLAUDECODE: '1' };
-  expect(resolveWorkflowAgent({ flag: 'claude', env, projectRoot: dir })).toBe('claude'); // flag wins
-  expect(resolveWorkflowAgent({ env, projectRoot: dir })).toBe('gemini'); // then env
-  expect(resolveWorkflowAgent({ env: { GEMINI_CLI: '1' }, projectRoot: dir })).toBe('claude'); // then config, over the launcher
+  // Every explicit source must name the one registered agent; nothing named → gemini.
+  writeConfig({ agent: 'gemini' });
+  expect(resolveWorkflowAgent({ flag: 'gemini', env: {}, projectRoot: dir })).toBe('gemini');
+  expect(resolveWorkflowAgent({ env: { SPECSHIP_WORKFLOW_AGENT: 'gemini' }, projectRoot: dir })).toBe('gemini');
+  expect(resolveWorkflowAgent({ env: {}, projectRoot: dir })).toBe('gemini');
   fs.rmSync(path.join(dir, 'specship.config.json'));
-  expect(resolveWorkflowAgent({ env: { GEMINI_CLI: '1' }, projectRoot: dir })).toBe('gemini'); // then the launcher
-  expect(resolveWorkflowAgent({ env: {}, projectRoot: dir })).toBe('claude'); // then Claude Code
+  expect(resolveWorkflowAgent({ env: {}, projectRoot: dir })).toBe('gemini');
 }
 
 function launchingHostIsDetected(): void {
   expect(resolveWorkflowAgent({ env: { GEMINI_CLI: '1' }, projectRoot: dir })).toBe('gemini');
-  expect(resolveWorkflowAgent({ env: { CLAUDECODE: '1' }, projectRoot: dir })).toBe('claude');
+  expect(resolveWorkflowAgent({ env: { CLAUDECODE: '1' }, projectRoot: dir })).toBe('gemini');
 }
 
 function unknownAgentFailsBeforeAnyStep(): void {
   expect(() => resolveWorkflowAgent({ flag: 'codex', env: {}, projectRoot: dir })).toThrow(UnknownWorkflowAgentError);
-  expect(() => resolveWorkflowAgent({ flag: 'codex', env: {}, projectRoot: dir })).toThrow(/Known agents: claude, gemini/);
+  expect(() => resolveWorkflowAgent({ flag: 'claude', env: {}, projectRoot: dir })).toThrow(/Known agents: gemini$/);
   writeConfig({ agent: 'cursor' });
   expect(() => resolveWorkflowAgent({ env: {}, projectRoot: dir })).toThrow(/workflow\.agent/);
 }
@@ -265,8 +234,8 @@ function geminiModelTiersMapThroughConfig(): void {
     return inv.args;
   };
   expect(args('haiku', { haiku: 'gemini-flash-lite-x' })).toEqual(['--output-format', 'stream-json', '--model', 'gemini-flash-lite-x']);
-  expect(args('haiku')).not.toContain('--model'); // no mapping → Gemini's default
-  expect(args('claude-opus-5-5', { opus: 'gemini-pro-x' })).not.toContain('--model'); // Claude id never passed
+  expect(args('haiku')).toEqual(['--output-format', 'stream-json', '--model', 'gemini-3.8-flash']); // no mapping → the default model
+  expect(args('claude-opus-5-5', { opus: 'gemini-pro-x' })).not.toContain('claude-opus-5-5'); // Claude id never passed
   expect(args('gemini-pro-x')).toContain('gemini-pro-x');
 }
 
@@ -315,16 +284,15 @@ async function geminiStreamIsParsed(): Promise<void> {
 }
 
 describe('headless-agent adapters (REQ-AGENTADAPT-005)', () => {
-  it('Claude Code gets exactly the pre-adapter arguments (REQ-AGENTADAPT-005.A1)', claudeArgsAreUnchanged);
   it.runIf(process.platform !== 'win32')(
-    'the runner spawns the run agent and yields the same text on either host (REQ-AGENTADAPT-005.A2)',
+    'the runner spawns the run agent and yields its text (REQ-AGENTADAPT-005.A2)',
     promptRunnerUsesTheRunAgent,
   );
 });
 
 describe('workflow agent selection (REQ-AGENTADAPT-006)', () => {
-  it('flag > env > config > launching host > Claude Code (REQ-AGENTADAPT-006.A1)', agentResolutionOrder);
-  it('a command launched inside Gemini CLI selects Gemini (REQ-AGENTADAPT-006.A2)', launchingHostIsDetected);
+  it('every source resolves to gemini, the default (REQ-AGENTADAPT-006.A1, REQ-LITE-011.A1)', agentResolutionOrder);
+  it('any launching shell selects Gemini (REQ-AGENTADAPT-006.A2)', launchingHostIsDetected);
   it('the agent is stored on the run and survives resume from another shell (REQ-AGENTADAPT-006.A3)', agentIsRecordedOnTheRun);
   it('an unknown agent fails before a run exists, listing the known ones (REQ-AGENTADAPT-006.A4)', unknownAgentFailsBeforeAnyStep);
   it('a missing binary fails non-transiently, naming the binary and --agent (REQ-AGENTADAPT-006.A5)', missingBinaryNamesTheOverride);
@@ -343,12 +311,6 @@ describe('Gemini CLI adapter (REQ-AGENTADAPT-007)', () => {
 
 /** Workflows name SpecShip tools by their bare server name; each agent qualifies them its own way (REQ-AGENTSWITCH-001). */
 describe('bare SpecShip tool names in workflow steps (REQ-AGENTSWITCH-001)', () => {
-  it('Claude qualifies a bare SpecShip tool as mcp__specship__… and passes the rest through', bareToolsQualifyForClaude);
-  function bareToolsQualifyForClaude(): void {
-    expect(qualifyClaudeTools(['Read', 'specship_explore', 'Bash(git status:*)', 'mcp__other__x'])).toEqual([
-      'Read', 'mcp__specship__specship_explore', 'Bash(git status:*)', 'mcp__other__x',
-    ]);
-  }
   it('Gemini maps a bare SpecShip tool to specship__… (its server__tool form)', bareToolsMapForGemini);
   function bareToolsMapForGemini(): void {
     expect(translateGeminiTools(['specship_explore', 'Read'], '0.28.0')).toEqual({ tools: ['specship__specship_explore', 'read_file'] });

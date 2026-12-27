@@ -19,6 +19,7 @@ jira_issue_REQ-DESIGNMD-007: SSHIP-535
 jira_fingerprint_REQ-DESIGNMD-007: 64c129bfac433d3d
 jira_issue_REQ-DESIGNMD-008: SSHIP-543
 jira_fingerprint_REQ-DESIGNMD-008: 38802f7a494f1e08
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: DESIGNMD-DOC -->

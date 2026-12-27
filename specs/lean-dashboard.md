@@ -18,6 +18,7 @@ jira_issue_REQ-DASHLEAN-006: SSHIP-711
 jira_fingerprint_REQ-DASHLEAN-006: a01c73940e295cd9
 jira_issue_REQ-DASHLEAN-007: SSHIP-715
 jira_fingerprint_REQ-DASHLEAN-007: dc7e1e3bb74be626
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: DASH-LEAN-DOC -->

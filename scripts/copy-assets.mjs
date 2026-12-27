@@ -45,7 +45,7 @@ try {
   /* no workflow defaults in this tree */
 }
 
-for (const dir of ['commands', 'agents', 'hooks', 'skills', '.claude-plugin']) {
+for (const dir of ['commands', 'agents', 'skills']) {
   try {
     fs.cpSync(dir, 'dist/' + dir, { recursive: true });
   } catch {

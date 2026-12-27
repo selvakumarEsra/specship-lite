@@ -42,7 +42,11 @@ interface InstructionVocab {
   readOnlyListed: string;
 }
 
-/** Today's wording — what the default host (and an unknown client) receives byte for byte. */
+/**
+ * Claude Code's wording (the pre-lite shipped text). SpecShip-lite's default
+ * host is Gemini CLI (REQ-LITE-010.A5), so this is only used when the Claude
+ * Code profile is passed explicitly.
+ */
 const LEGACY_VOCAB: InstructionVocab = {
   hostNote: '',
   rawTools: 'Read/Grep',
@@ -75,6 +79,17 @@ function vocabFor(traits: HostTraits): InstructionVocab {
     readOnlyListed: `use ${read} on only the files`,
   };
 }
+
+/** The phrasing for any host profile: Claude Code keeps its legacy wording. */
+function vocabForHost(traits: HostTraits): InstructionVocab {
+  return traits.id === 'claude' ? LEGACY_VOCAB : vocabFor(traits);
+}
+
+/**
+ * The default host's phrasing — Gemini CLI in SpecShip-lite (REQ-LITE-010.A5),
+ * so a client that names no host is told about Gemini's tools and GEMINI.md.
+ */
+const DEFAULT_HOST_VOCAB: InstructionVocab = vocabForHost(DEFAULT_HOST_TRAITS);
 
 const fullInstructions = (v: InstructionVocab): string => `# Specship — code intelligence over an indexed knowledge graph
 
@@ -194,10 +209,10 @@ ${v.sweepTools} sweep. One call is usually the whole answer.
 `;
 
 /** The full instruction text the default host receives. */
-export const SERVER_INSTRUCTIONS = fullInstructions(LEGACY_VOCAB);
+export const SERVER_INSTRUCTIONS = fullInstructions(DEFAULT_HOST_VOCAB);
 
 /** The compact (lite-tier) instruction text the default host receives. */
-export const LITE_SERVER_INSTRUCTIONS = liteInstructions(LEGACY_VOCAB);
+export const LITE_SERVER_INSTRUCTIONS = liteInstructions(DEFAULT_HOST_VOCAB);
 
 /** Instruction text for a resolved tier (REQ-LOWEND-003.A3: non-lite is unchanged). */
 export function serverInstructionsFor(tier: ModelTier): string {
@@ -212,7 +227,7 @@ export function serverInstructionsFor(tier: ModelTier): string {
  */
 export function renderServerInstructions(tier: ModelTier, traits?: HostTraits): string {
   if (!traits || traits.id === DEFAULT_HOST_TRAITS.id) return serverInstructionsFor(tier);
-  const vocab = vocabFor(traits);
+  const vocab = vocabForHost(traits);
   return tier === 'lite' ? liteInstructions(vocab) : fullInstructions(vocab);
 }
 

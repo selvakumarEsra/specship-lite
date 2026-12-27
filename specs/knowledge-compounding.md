@@ -18,6 +18,7 @@ jira_issue_REQ-KNOW-006: SSHIP-429
 jira_fingerprint_REQ-KNOW-006: f75734fc63d1792c
 jira_issue_REQ-KNOW-007: SSHIP-432
 jira_fingerprint_REQ-KNOW-007: f00e6ba0a0aa711f
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: KNOWLEDGE-DOC -->

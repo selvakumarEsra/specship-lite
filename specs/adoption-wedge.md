@@ -10,6 +10,7 @@ jira_issue_REQ-WEDGE-002: SSHIP-38
 jira_fingerprint_REQ-WEDGE-002: e763ff2e0740d7dc
 jira_issue_REQ-WEDGE-003: SSHIP-43
 jira_fingerprint_REQ-WEDGE-003: 79764c77370ddd84
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: INSTALL-WEDGE-DOC -->

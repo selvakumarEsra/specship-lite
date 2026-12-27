@@ -10,6 +10,7 @@ jira_issue_REQ-STRATEGY-002: SSHIP-426
 jira_fingerprint_REQ-STRATEGY-002: ae44d14e99475134
 jira_issue_REQ-STRATEGY-003: SSHIP-431
 jira_fingerprint_REQ-STRATEGY-003: db127608ca7bc881
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: STRATEGY-DOC -->

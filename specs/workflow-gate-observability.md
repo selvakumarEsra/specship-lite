@@ -9,6 +9,7 @@ jira_issue_REQ-WFGATE-001: SSHIP-848
 jira_fingerprint_REQ-WFGATE-001: 4f3acd1bc6e61991
 jira_issue_REQ-WFGATE-002: SSHIP-854
 jira_fingerprint_REQ-WFGATE-002: 8a593141b3039233
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: WFGATE-DOC -->

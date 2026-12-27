@@ -2,11 +2,11 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import Database from 'better-sqlite3';
-import { resolvePricing, computeCost } from '../server/src/ingest/pricing';
-import type { PricingRow } from '../server/src/ingest/types';
-import { recostUnpricedPrompts } from '../server/src/ingest/pricing-backfill';
-import type { IngestDb } from '../server/src/ingest/ingestor';
+import { createDatabase, type SqliteDatabase } from '../src/db/sqlite-adapter';
+import { resolvePricing, computeCost } from '../src/analytics/ingest/pricing';
+import type { PricingRow } from '../src/analytics/ingest/types';
+import { recostUnpricedPrompts } from '../src/analytics/ingest/pricing-backfill';
+import type { IngestDb } from '../src/analytics/ingest/ingestor';
 
 /**
  * REQ-DASHINT-001 (specs/dashboard-data-integrity.md): sessions from unpriced
@@ -46,11 +46,11 @@ describe('resolvePricing — fable family (REQ-DASHINT-001)', () => {
 
 describe('recostUnpricedPrompts (REQ-DASHINT-001.A2)', () => {
   let tmp: string;
-  let db: InstanceType<typeof Database>;
+  let db: SqliteDatabase;
 
   beforeEach(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'recost-'));
-    db = new Database(path.join(tmp, 'test.db'));
+    db = createDatabase(path.join(tmp, 'test.db')).db;
     db.exec(`
       CREATE TABLE claude_sessions (id TEXT PRIMARY KEY, total_cost_usd REAL DEFAULT 0);
       CREATE TABLE claude_prompts (

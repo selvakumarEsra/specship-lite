@@ -9,6 +9,7 @@ jira_issue_REQ-TASKSHIP-002: SSHIP-1569
 jira_fingerprint_REQ-TASKSHIP-002: 5416eeb841c26fbf
 jira_issue_REQ-TASKSHIP-003: SSHIP-1575
 jira_fingerprint_REQ-TASKSHIP-003: f60f74491a28a74c
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: TASKSHIP-BRIDGE-DOC -->

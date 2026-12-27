@@ -170,8 +170,30 @@ export interface CancelNode extends BaseNode {
   cancel: string;
 }
 
+/**
+ * One node for a check: run, fix on failure, re-run (GATE-DOC, REQ-GATE-001).
+ * Replaces the run / fix prompt / authoritative re-run triple. The command's
+ * last run is authoritative — the node passes only when it exits 0.
+ */
+export interface GateNode extends BaseNode {
+  kind: 'gate';
+  /** Shell command; exit 0 = pass. */
+  run: string;
+  /** Prompt sent to the agent with the failure (`$GATE_OUTPUT`). Omit for a check with no fix. */
+  fix?: string;
+  /** Fix rounds after the first failure, 0..5 (default 2). */
+  max_attempts?: number;
+  /** Tools the fix prompt may use. */
+  fix_tools?: string[];
+  /** Per-run timeout in ms (default 60_000). */
+  timeout?: number;
+  env?: Record<string, string>;
+  /** Model for the fix prompt (defaults to the workflow's). */
+  model?: string;
+}
+
 /** Union of all DAG node types. */
-export type DagNode = PromptNode | BashNode | ScriptNode | ApprovalNode | CancelNode;
+export type DagNode = PromptNode | BashNode | ScriptNode | ApprovalNode | CancelNode | GateNode;
 
 // =============================================================================
 // Workflow definition
@@ -221,6 +243,7 @@ const NODE_KINDS_SET: ReadonlySet<WorkflowNodeKind> = new Set([
   'script',
   'approval',
   'cancel',
+  'gate',
 ]);
 
 const TRIGGER_RULES_SET: ReadonlySet<TriggerRule> = new Set([
@@ -660,6 +683,46 @@ function validateNode(
           }
         }
       }
+      return node;
+    }
+    case 'gate': {
+      if (!isString(obj.run) || obj.run.length === 0) {
+        errors.push({ path: `${path}.run`, message: 'gate nodes require a non-empty `run` command' });
+        return null;
+      }
+      const node: GateNode = { ...base, kind: 'gate', run: obj.run };
+      if (obj.fix !== undefined) {
+        if (!isString(obj.fix) || obj.fix.length === 0) {
+          errors.push({ path: `${path}.fix`, message: 'must be a non-empty string (the fix prompt)' });
+        } else {
+          node.fix = obj.fix;
+        }
+      }
+      if (obj.max_attempts !== undefined) {
+        if (typeof obj.max_attempts !== 'number' || !Number.isInteger(obj.max_attempts) || obj.max_attempts < 0 || obj.max_attempts > 5) {
+          errors.push({ path: `${path}.max_attempts`, message: 'must be an integer 0..5' });
+        } else {
+          node.max_attempts = obj.max_attempts;
+        }
+      }
+      if (obj.fix_tools !== undefined) {
+        if (!isStringArray(obj.fix_tools)) {
+          errors.push({ path: `${path}.fix_tools`, message: 'must be array of strings' });
+        } else {
+          node.fix_tools = obj.fix_tools;
+        }
+      }
+      if (obj.timeout !== undefined) {
+        if (typeof obj.timeout !== 'number' || obj.timeout <= 0) {
+          errors.push({ path: `${path}.timeout`, message: 'must be a positive number (ms)' });
+        } else {
+          node.timeout = obj.timeout;
+        }
+      }
+      if (obj.env !== undefined && typeof obj.env === 'object' && obj.env !== null && !Array.isArray(obj.env)) {
+        node.env = obj.env as Record<string, string>;
+      }
+      if (isString(obj.model)) node.model = obj.model;
       return node;
     }
     case 'cancel': {

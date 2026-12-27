@@ -11,6 +11,7 @@ jira_issue_REQ-INTEG-003: SSHIP-519
 jira_fingerprint_REQ-INTEG-003: e1aef61d776e7c8e
 jira_issue_REQ-INTEG-004: SSHIP-521
 jira_fingerprint_REQ-INTEG-004: 87a33974c04de850
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: INTEG-TIER-DOC -->

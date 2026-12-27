@@ -84,6 +84,7 @@ Produce the full markdown body. Cover:
 - **Document body or single requirement** — depending on scope. Use RFC 2119 keywords (MUST / SHOULD / MAY) in the requirement title.
 - **Acceptance criteria** — under a `## Acceptance` heading, one bullet per testable condition, each with its own `.A<N>` ID. Each bullet must be independently checkable — "MUST reject more than 5 attempts" not "MUST rate-limit".
 - **`implementations:` block** — when you have grounding from Step 2, list the file paths + symbol names the implementation will live in. Speculative; the spec writer can adjust before implementation runs.
+- **`## Properties` block** — at least one property per requirement (statement + `kind`, `target`, `inputs`, `oracle`, `covers`), each with its own `.P<N>` ID, or a waiver line `properties: none — <reason>`. Step 4b derives them; `references/properties.md` is the format.
 - **`verifies:` block** — the test-evidence declaration. Leave it out of a fresh spec unless the tests already exist; it's what promotes a link to `verified`.
 - **`[needs user confirmation]` flags** — wherever you made an assumption (owner, priority, edge case behavior, exact threshold). Don't ask the user every question in one pass; mark the gap in the draft and surface it in Step 4.
 
@@ -103,6 +104,29 @@ Phrase questions so the user can answer in one line each:
 > 3. Counter reset on successful login — only for that IP, or for all sessions on the account?
 
 Update the draft with their answers. If they say "skip these for now," leave the markers in and proceed.
+
+### Step 4b — Properties: walk the catalog
+
+Every requirement carries properties; the lint fails one that has none and no
+waiver with a reason. Read `references/properties.md` first. Then, per requirement:
+
+1. **Walk the catalog.** Take each acceptance criterion and each target
+   (`implementations:` symbol) through all ten kinds — round-trip, idempotence,
+   conservation, invariant, metamorphic, model, monotonic, total, authorization,
+   stateful. Do not wait for the word "never" to appear.
+2. **Harvest.** Write the draft to `specs/<slug>.md` so the tools can read it,
+   then run `specship properties harvest <REQ-ID>` for the numbered signals.
+3. **Derive.** Run the discovery prompt (`specship properties prompt <REQ-ID>`
+   prints it with its inputs) at high thinking effort, and put its PROPERTIES
+   into the requirement's `## Properties` block.
+4. **Ledger.** `specship properties ledger <REQ-ID> --write`, then give every
+   row in `specs/ledgers/<REQ-ID>.yaml` a disposition from the prompt's LEDGER.
+5. **Critic.** Run `specship properties prompt <REQ-ID> --critic` in a FRESH
+   context (a subagent, not this conversation) and apply its disputes and
+   defects.
+6. **Ask.** Show business properties first and ask at most three QUESTIONS.
+
+Only glue code or a copy change gets the waiver `properties: none — <reason>`.
 
 ### Step 5 — Review
 
@@ -159,6 +183,7 @@ The references/ directory is organized by stage:
 | `references/format.md` | Step 3 (draft) | Exact markdown the parser accepts |
 | `references/quality-rubric.md` | Step 3 (draft) | What makes a "good" spec |
 | `references/gap-questions.md` | Step 4 (gap-fill) | Catalog of questions to walk, plus the project invariants |
+| `references/properties.md` | Step 4b (properties) | Property format, the ten-kind catalog, discovery and critic prompts, the ledger, the eleven lint rules |
 | `references/review-checklist.md` | Step 5 (review) | What to scan for before finalizing |
 
 Read the relevant reference before each step. Don't paraphrase from memory — the format file in particular is the parser's contract.

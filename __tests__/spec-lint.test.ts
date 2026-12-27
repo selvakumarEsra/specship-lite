@@ -24,6 +24,7 @@ const byCode = (findings: LintFinding[], code: string) => findings.filter((f) =>
 /** A spec that passes every error check, for use as a baseline. */
 const CLEAN = `---
 id: CLEAN-DOC
+properties: none — fixture predates the property contract
 ---
 <!-- id: CLEAN-DOC -->
 # A clean document
@@ -436,6 +437,8 @@ Non-goals: none.
 <!-- id: ${reqId} -->
 ## The thing MUST work
 
+properties: none — fixture predates the property contract
+
 verifies:
   - __tests__/x.test.ts:x
 
@@ -537,7 +540,7 @@ describe('spec lint — cross-file duplicate ids (REQ-MULTIDEV-001)', () => {
 
 /** CLEAN with a `checked_against` frontmatter line. */
 function claimSpec(claim: string): string {
-  return CLEAN.replace('id: CLEAN-DOC\n---', `id: CLEAN-DOC\nchecked_against: ${claim}\n---`);
+  return CLEAN.replace('id: CLEAN-DOC\n', `id: CLEAN-DOC\nchecked_against: ${claim}\n`);
 }
 
 const claimFindings = (report: ReturnType<typeof lintSpecs>) =>
@@ -647,8 +650,8 @@ function specCannotCauseACommandToRun() {
   // A spec naming a probe — in its frontmatter or as the claimed "package" —
   // is never executed: only specship.config.json may name probes.
   const spec = CLEAN.replace(
-    'id: CLEAN-DOC\n---',
-    `id: CLEAN-DOC\nversionProbes: ${cmd}\nversion_probe: ${cmd}\nchecked_against: "evil-pkg@1.0.0"\n---`
+    'id: CLEAN-DOC\n',
+    `id: CLEAN-DOC\nversionProbes: ${cmd}\nversion_probe: ${cmd}\nchecked_against: "evil-pkg@1.0.0"\n`
   );
   const dir = tmpSpecDir({ 'specs/a.md': spec });
   clearVersionProbeCache();

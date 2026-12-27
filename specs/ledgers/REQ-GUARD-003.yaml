@@ -1,0 +1,32 @@
+requirement: REQ-GUARD-003
+criteria:
+  A1: PROPERTY P1
+  A2: EXAMPLE — three fixed approval commands and one credential path
+  A3: EXAMPLE — five fixed commands that must pass
+targets:
+  src/guard/guardrails.ts:decideShell:
+    round-trip: DOES NOT APPLY — a command-chain decision; P1 states the push rule
+    idempotence: DOES NOT APPLY — a command-chain decision; P1 states the push rule
+    conservation: DOES NOT APPLY — a command-chain decision; P1 states the push rule
+    invariant: DOES NOT APPLY — a command-chain decision; P1 states the push rule
+    metamorphic: DOES NOT APPLY — a command-chain decision; P1 states the push rule
+    model: DOES NOT APPLY — a command-chain decision; P1 states the push rule
+    monotonic: DOES NOT APPLY — a command-chain decision; P1 states the push rule
+    total: COVERED BY P1 — every generated chain is decided
+    authorization: APPLIES P1
+    stateful: DOES NOT APPLY — a command-chain decision; P1 states the push rule
+  src/guard/hook.ts:runGuardHook:
+    round-trip: DOES NOT APPLY — parses a payload and calls decideShell; the examples cover the wiring
+    idempotence: DOES NOT APPLY — parses a payload and calls decideShell; the examples cover the wiring
+    conservation: DOES NOT APPLY — parses a payload and calls decideShell; the examples cover the wiring
+    invariant: DOES NOT APPLY — parses a payload and calls decideShell; the examples cover the wiring
+    metamorphic: DOES NOT APPLY — parses a payload and calls decideShell; the examples cover the wiring
+    model: DOES NOT APPLY — parses a payload and calls decideShell; the examples cover the wiring
+    monotonic: DOES NOT APPLY — parses a payload and calls decideShell; the examples cover the wiring
+    total: DOES NOT APPLY — parses a payload and calls decideShell; the examples cover the wiring
+    authorization: DOES NOT APPLY — parses a payload and calls decideShell; the examples cover the wiring
+    stateful: DOES NOT APPLY — parses a payload and calls decideShell; the examples cover the wiring
+signals:
+  spec:word:REQ-GUARD-003:must not: COVERED BY P1
+  spec:word:REQ-GUARD-003:every: EXAMPLE — A3 lists the commands that pass
+  spec:number:REQ-GUARD-003.A1:12: COVERED BY P1

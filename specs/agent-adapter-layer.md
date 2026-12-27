@@ -19,6 +19,7 @@ jira_issue_REQ-AGENTADAPT-006: SSHIP-488
 jira_fingerprint_REQ-AGENTADAPT-006: f0cc08be444bb130
 jira_issue_REQ-AGENTADAPT-007: SSHIP-494
 jira_fingerprint_REQ-AGENTADAPT-007: 3d65e6513967d4d2
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: AGENTADAPT-DOC -->

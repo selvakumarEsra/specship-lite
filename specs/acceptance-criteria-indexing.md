@@ -11,6 +11,7 @@ jira_issue_REQ-ACCEPTANCE-002: SSHIP-8
 jira_fingerprint_REQ-ACCEPTANCE-002: 1a2446f59f35de48
 jira_issue_REQ-ACCEPTANCE-003: SSHIP-12
 jira_fingerprint_REQ-ACCEPTANCE-003: 350fcc813ac0a869
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: ACCEPTANCE-INDEX-DOC -->

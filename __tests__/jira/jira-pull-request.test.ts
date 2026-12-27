@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   raisePullRequest,
+  type GitHostConnector,
   buildPrTitle,
   buildPrBody,
   type ShellRunner,
@@ -87,87 +88,70 @@ describe('buildPrTitle / buildPrBody (A1/A2 — key embedded)', () => {
   });
 });
 
-describe('raisePullRequest', () => {
-  it('gh-missing when `gh --version` fails, and touches nothing destructive', async () => {
-    const { shell, calls } = recordingShell([
-      { match: (c) => c.command === 'gh' && c.args[0] === '--version', result: FAIL },
-    ]);
+describe('raisePullRequest (REQ-LITE-005)', () => {
+  function stubHost(result: { ok: true; url: string } | { ok: false; message: string }) {
+    const created: Array<{ branchName: string; title: string; body: string }> = [];
+    const gitHost: GitHostConnector = {
+      name: 'Stub Host',
+      createPullRequest: async (input) => { created.push(input); return result; },
+    };
+    return { gitHost, created };
+  }
+
+  it('REQ-LITE-005.A2: with no git-host connector nothing is pushed and the outcome names the missing connector', async () => {
+    const { shell, calls } = recordingShell([]);
     const out = await raisePullRequest({ ...BASE, shell });
     expect(out.ok).toBe(false);
-    if (!out.ok) expect(out.reason).toBe('gh-missing');
-    // Bailed before push/create.
-    expect(calls.some((c) => c.args.includes('push'))).toBe(false);
-    expect(calls.some((c) => c.args.includes('create'))).toBe(false);
-    assertNoTeardown(calls);
+    if (!out.ok) {
+      expect(out.reason).toBe('no-git-host-connector');
+      expect(out.message).toMatch(/git-host connector/);
+    }
+    expect(calls).toHaveLength(0);
   });
 
-  it('gh-unauthenticated when `gh auth status` fails', async () => {
-    const { shell, calls } = recordingShell([
-      {
-        match: (c) => c.command === 'gh' && c.args[0] === 'auth' && c.args[1] === 'status',
-        result: FAIL,
-      },
-    ]);
-    const out = await raisePullRequest({ ...BASE, shell });
-    expect(out.ok).toBe(false);
-    if (!out.ok) expect(out.reason).toBe('gh-unauthenticated');
-    expect(calls.some((c) => c.args.includes('push'))).toBe(false);
-    assertNoTeardown(calls);
+  it('REQ-LITE-005.A1: never spawns the gh executable', async () => {
+    const { gitHost } = stubHost({ ok: true, url: 'https://bitbucket.example/pr/1' });
+    const { shell, calls } = recordingShell([]);
+    await raisePullRequest({ ...BASE, shell, gitHost });
+    expect(calls.some((c) => c.command === 'gh')).toBe(false);
   });
 
   it('push-failed when `git push` fails, and leaves branch/worktree intact', async () => {
+    const { gitHost, created } = stubHost({ ok: true, url: 'x' });
     const { shell, calls } = recordingShell([
       { match: (c) => c.command === 'git' && c.args[0] === 'push', result: FAIL },
     ]);
-    const out = await raisePullRequest({ ...BASE, shell });
+    const out = await raisePullRequest({ ...BASE, shell, gitHost });
     expect(out.ok).toBe(false);
     if (!out.ok) expect(out.reason).toBe('push-failed');
-    // Never got to pr create.
-    expect(calls.some((c) => c.args.includes('create'))).toBe(false);
+    expect(created).toHaveLength(0);
     assertNoTeardown(calls);
   });
 
-  it('create-failed when `gh pr create` fails', async () => {
-    const { shell, calls } = recordingShell([
-      {
-        match: (c) => c.command === 'gh' && c.args[0] === 'pr' && c.args[1] === 'create',
-        result: FAIL,
-      },
-    ]);
-    const out = await raisePullRequest({ ...BASE, shell });
+  it('create-failed when the connector refuses the PR', async () => {
+    const { gitHost } = stubHost({ ok: false, message: '403 forbidden' });
+    const { shell, calls } = recordingShell([]);
+    const out = await raisePullRequest({ ...BASE, shell, gitHost });
     expect(out.ok).toBe(false);
-    if (!out.ok) expect(out.reason).toBe('create-failed');
+    if (!out.ok) {
+      expect(out.reason).toBe('create-failed');
+      expect(out.message).toContain('Stub Host');
+    }
     assertNoTeardown(calls);
   });
 
-  it('success: pushes the branch, creates the PR with key-bearing title/body, returns the URL', async () => {
-    const url = 'https://github.com/acme/repo/pull/42';
-    const { shell, calls } = recordingShell([
-      {
-        match: (c) => c.command === 'gh' && c.args[0] === 'pr' && c.args[1] === 'create',
-        result: { status: 0, stdout: `${url}\n`, stderr: '' },
-      },
-    ]);
-    const out = await raisePullRequest({ ...BASE, shell });
-    expect(out.ok).toBe(true);
-    if (out.ok) expect(out.url).toBe(url);
-
-    // Command shapes: push -u origin <branch> from the worktree.
+  it('success: pushes the branch, opens the PR with key-bearing title/body, returns the URL', async () => {
+    const url = 'https://bitbucket.example/projects/P/repos/r/pull-requests/42';
+    const { gitHost, created } = stubHost({ ok: true, url });
+    const { shell, calls } = recordingShell([]);
+    const out = await raisePullRequest({ ...BASE, shell, gitHost });
+    expect(out).toEqual({ ok: true, url });
     const push = calls.find((c) => c.command === 'git' && c.args[0] === 'push');
-    expect(push).toBeDefined();
     expect(push!.args).toEqual(['push', '-u', 'origin', BASE.branchName]);
     expect(push!.cwd).toBe(BASE.worktreePath);
-
-    // gh pr create carries the key in title + body + --head branch.
-    const create = calls.find(
-      (c) => c.command === 'gh' && c.args[0] === 'pr' && c.args[1] === 'create',
-    )!;
-    expect(create.args).toContain('--head');
-    expect(create.args[create.args.indexOf('--head') + 1]).toBe(BASE.branchName);
-    const title = create.args[create.args.indexOf('--title') + 1]!;
-    const body = create.args[create.args.indexOf('--body') + 1]!;
-    expect(title).toContain('PROJ-7'); // A1
-    expect(body).toMatch(/^JIRA: PROJ-7$/m); // A2
+    expect(created[0]!.branchName).toBe(BASE.branchName);
+    expect(created[0]!.title).toContain('PROJ-7');
+    expect(created[0]!.body).toMatch(/^JIRA: PROJ-7$/m);
     assertNoTeardown(calls);
   });
 });
@@ -250,10 +234,10 @@ describe('handleJiraRunCompletion', () => {
     expect(out).toBeNull();
   });
 
-  it('gh-missing → clear message; the branch/worktree are left intact (no teardown here)', async () => {
+  it('no-git-host-connector → clear message; the branch/worktree are left intact (no teardown here)', async () => {
     const raise = vi.fn().mockResolvedValue({
       ok: false,
-      reason: 'gh-missing',
+      reason: 'no-git-host-connector',
       message: 'GitHub CLI (gh) is not installed … left intact.',
     });
     const { d, logs } = deps(raise);
@@ -261,7 +245,7 @@ describe('handleJiraRunCompletion', () => {
     const out = await handleJiraRunCompletion(completedRun(), d);
 
     expect(raise).toHaveBeenCalledTimes(1);
-    expect(out).toMatchObject({ ok: false, reason: 'gh-missing' });
+    expect(out).toMatchObject({ ok: false, reason: 'no-git-host-connector' });
     // The handler never destroys the worktree — it only reports.
     expect(logs.join('\n')).toMatch(/intact/i);
   });

@@ -22,6 +22,7 @@ jira_issue_REQ-DASHINT-008: SSHIP-280
 jira_fingerprint_REQ-DASHINT-008: 7672e29e388dc3d1
 jira_issue_REQ-DASHINT-009: SSHIP-283
 jira_fingerprint_REQ-DASHINT-009: 3310d1e3cc2b0a08
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: DASHINT-DOC -->
@@ -47,9 +48,9 @@ non-zero MUST be re-costed on the next ingest boot (idempotent backfill),
 so historical charts heal without manual intervention.
 
 implementations:
-  - server/src/ingest/pricing.ts:resolvePricing
-  - server/src/ingest/ingestor.ts:loadPricing
-  - server/src/ingest/impact-backfill.ts:backfillDisplaced
+  - src/analytics/ingest/pricing.ts:resolvePricing
+  - src/analytics/ingest/ingestor.ts:loadPricing
+  - src/analytics/ingest/impact-backfill.ts:backfillDisplaced
 
 ## Acceptance
 <!-- id: REQ-DASHINT-001.A1 -->
@@ -175,8 +176,8 @@ of `$0.00`. Aggregates that mix priced and unpriced sessions MUST carry a
 visible marker that the total excludes unpriced usage.
 
 implementations:
-  - server/src/ingest/pricing.ts:computeCost
-  - server/src/ingest/ingestor.ts:ingestFile
+  - src/analytics/ingest/pricing.ts:computeCost
+  - src/analytics/ingest/ingestor.ts:ingestFile
 
 verifies:
   - __tests__/dashint-coverage-unpriced.test.ts:reqDashint007A1
@@ -201,8 +202,8 @@ and the dashboard surfaces the stat (e.g. `312/312 events parsed` /
 skip count is a visible state, not a log line.
 
 implementations:
-  - server/src/ingest/transcripts/claude-jsonl.ts:parseLine
-  - server/src/ingest/ingestor.ts:getLastIngestStats
+  - src/analytics/ingest/transcripts/claude-jsonl.ts:parseLine
+  - src/analytics/ingest/ingestor.ts:getLastIngestStats
 
 ## Acceptance
 <!-- id: REQ-DASHINT-008.A1 -->
@@ -222,7 +223,7 @@ survive upgrades and reseeding. [needs review: exact override surface — the
 Settings page vs a `specship pricing set` subcommand.]
 
 implementations:
-  - server/src/ingest/pricing.ts:resolvePricing
+  - src/analytics/ingest/pricing.ts:resolvePricing
 
 ## Acceptance
 <!-- id: REQ-DASHINT-009.A1 -->

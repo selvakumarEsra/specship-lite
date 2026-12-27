@@ -21,6 +21,7 @@ jira_issue_REQ-DOMAIN-007: SSHIP-370
 jira_fingerprint_REQ-DOMAIN-007: 9cd53e633ca6636b
 jira_issue_REQ-DOMAIN-008: SSHIP-374
 jira_fingerprint_REQ-DOMAIN-008: d36122a2f771f8c3
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: DOMAIN-DOC -->

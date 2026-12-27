@@ -1,0 +1,52 @@
+requirement: REQ-CONFL-002
+criteria:
+  A1: COVERED BY P1
+  A2: EXAMPLE — one indexed project with a linked and an unlinked criterion
+  A3: EXAMPLE — one diagram holding a CDATA terminator
+targets:
+  src/connectors/confluence.ts:markdownToStorage:
+    round-trip: DOES NOT APPLY — a one-way render to markup with no inverse, no state and no access rule; P1 states its invariant
+    idempotence: DOES NOT APPLY — a one-way render to markup with no inverse, no state and no access rule; P1 states its invariant
+    conservation: DOES NOT APPLY — a one-way render to markup with no inverse, no state and no access rule; P1 states its invariant
+    invariant: APPLIES P1
+    metamorphic: DOES NOT APPLY — a one-way render to markup with no inverse, no state and no access rule; P1 states its invariant
+    model: DOES NOT APPLY — a one-way render to markup with no inverse, no state and no access rule; P1 states its invariant
+    monotonic: DOES NOT APPLY — a one-way render to markup with no inverse, no state and no access rule; P1 states its invariant
+    total: COVERED BY P1 — P1 renders every generated line shape, including unterminated fences and stray markup
+    authorization: DOES NOT APPLY — a one-way render to markup with no inverse, no state and no access rule; P1 states its invariant
+    stateful: DOES NOT APPLY — a one-way render to markup with no inverse, no state and no access rule; P1 states its invariant
+  src/connectors/confluence.ts:buildTraceability:
+    round-trip: DOES NOT APPLY — a projection of store rows into a fixed table shape; example A2 covers the linked and unlinked rows
+    idempotence: DOES NOT APPLY — a projection of store rows into a fixed table shape; example A2 covers the linked and unlinked rows
+    conservation: EXAMPLE — A2 checks one row per requirement and per criterion, none dropped or added
+    invariant: DOES NOT APPLY — a projection of store rows into a fixed table shape; example A2 covers the linked and unlinked rows
+    metamorphic: DOES NOT APPLY — a projection of store rows into a fixed table shape; example A2 covers the linked and unlinked rows
+    model: DOES NOT APPLY — a projection of store rows into a fixed table shape; example A2 covers the linked and unlinked rows
+    monotonic: DOES NOT APPLY — a projection of store rows into a fixed table shape; example A2 covers the linked and unlinked rows
+    total: DOES NOT APPLY — a projection of store rows into a fixed table shape; example A2 covers the linked and unlinked rows
+    authorization: DOES NOT APPLY — a projection of store rows into a fixed table shape; example A2 covers the linked and unlinked rows
+    stateful: DOES NOT APPLY — a projection of store rows into a fixed table shape; example A2 covers the linked and unlinked rows
+  src/connectors/confluence.ts:buildSpecPage:
+    round-trip: DOES NOT APPLY — concatenates the panel, the P1 render and the table; examples A1 and A2 cover it
+    idempotence: EXAMPLE — REQ-CONFL-004.A2 publishes the same document twice and the body fingerprint matches
+    conservation: DOES NOT APPLY — concatenates the panel, the P1 render and the table; examples A1 and A2 cover it
+    invariant: COVERED BY P1 — the document part of the body is the P1 render; the panel and table escape every value
+    metamorphic: DOES NOT APPLY — concatenates the panel, the P1 render and the table; examples A1 and A2 cover it
+    model: DOES NOT APPLY — concatenates the panel, the P1 render and the table; examples A1 and A2 cover it
+    monotonic: DOES NOT APPLY — concatenates the panel, the P1 render and the table; examples A1 and A2 cover it
+    total: DOES NOT APPLY — concatenates the panel, the P1 render and the table; examples A1 and A2 cover it
+    authorization: DOES NOT APPLY — concatenates the panel, the P1 render and the table; examples A1 and A2 cover it
+    stateful: DOES NOT APPLY — concatenates the panel, the P1 render and the table; examples A1 and A2 cover it
+  src/connectors/confluence.ts:buildFlowDiagramPage:
+    round-trip: DOES NOT APPLY — wraps the Mermaid text in one CDATA code macro; example A3 covers the CDATA split
+    idempotence: DOES NOT APPLY — wraps the Mermaid text in one CDATA code macro; example A3 covers the CDATA split
+    conservation: DOES NOT APPLY — wraps the Mermaid text in one CDATA code macro; example A3 covers the CDATA split
+    invariant: DOES NOT APPLY — wraps the Mermaid text in one CDATA code macro; example A3 covers the CDATA split
+    metamorphic: DOES NOT APPLY — wraps the Mermaid text in one CDATA code macro; example A3 covers the CDATA split
+    model: DOES NOT APPLY — wraps the Mermaid text in one CDATA code macro; example A3 covers the CDATA split
+    monotonic: DOES NOT APPLY — wraps the Mermaid text in one CDATA code macro; example A3 covers the CDATA split
+    total: DOES NOT APPLY — wraps the Mermaid text in one CDATA code macro; example A3 covers the CDATA split
+    authorization: DOES NOT APPLY — wraps the Mermaid text in one CDATA code macro; example A3 covers the CDATA split
+    stateful: DOES NOT APPLY — wraps the Mermaid text in one CDATA code macro; example A3 covers the CDATA split
+signals:
+  spec:word:REQ-CONFL-002:every: COVERED BY P1

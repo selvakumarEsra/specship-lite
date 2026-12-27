@@ -3,7 +3,6 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { spawnSync } from 'child_process';
-import { claudeTarget } from '../src/installer/targets/claude';
 import { geminiTarget } from '../src/installer/targets/gemini';
 
 /**
@@ -66,38 +65,8 @@ function runHook(command: string, payload: Record<string, unknown>, env: Record<
   return r.stdout.trim();
 }
 
-function claudeTargetSmoke(): void {
-  claudeTarget.install('global', { autoAllow: true });
-  const settings = path.join(home, '.claude', 'settings.json');
-
-  const nudge = JSON.parse(
-    runHook(installedCommand(settings, 'UserPromptSubmit', 'steer-nudge'), {
-      hook_event_name: 'UserPromptSubmit',
-      session_id: 'c1',
-      cwd: project,
-      prompt: 'how does login reach the session store?',
-    }),
-  );
-  expect(nudge.hookSpecificOutput.hookEventName).toBe('UserPromptSubmit');
-  expect(nudge.hookSpecificOutput.additionalContext).toContain('mcp__specship__specship_explore');
-
-  const intercept = JSON.parse(
-    runHook(installedCommand(settings, 'PreToolUse', 'search-intercept'), {
-      hook_event_name: 'PreToolUse',
-      session_id: 'c1',
-      transcript_path: path.join(project, 'none.jsonl'),
-      cwd: project,
-      tool_name: 'Grep',
-      tool_input: { pattern: 'renderScene' },
-    }),
-  );
-  expect(intercept.hookSpecificOutput.hookEventName).toBe('PreToolUse');
-  expect(intercept.hookSpecificOutput.additionalContext).toContain('specship_explore');
-  expect(intercept.decision).toBeUndefined(); // Claude never gets a deny
-}
-
 function geminiTargetSmoke(): void {
-  geminiTarget.install('global', { autoAllow: true });
+  geminiTarget.install('global', {});
   const settings = path.join(home, '.gemini', 'settings.json');
 
   const nudge = JSON.parse(
@@ -134,6 +103,5 @@ function geminiTargetSmoke(): void {
 }
 
 describe('host smoke — install, then run the wired hooks (REQ-THRU-011)', () => {
-  it('Claude Code: installed hooks answer Claude payloads in Claude\'s shape (REQ-THRU-011.A1)', claudeTargetSmoke);
   it('Gemini CLI: installed hooks answer Gemini payloads, incl. a strict top-level deny (REQ-THRU-011.A2)', geminiTargetSmoke);
 });

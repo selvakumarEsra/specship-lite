@@ -15,31 +15,23 @@ import { Language } from '../types';
 export type GrammarLanguage = Exclude<Language, 'svelte' | 'vue' | 'liquid' | 'yaml' | 'twig' | 'xml' | 'properties' | 'unknown'>;
 
 /**
- * WASM filename map — maps each language to its .wasm grammar file
- * in the tree-sitter-wasms package.
+ * WASM filename map — the grammars vendored under `src/extraction/wasm/`.
+ *
+ * SpecShip-lite (REQ-LITE-008) ships exactly the enterprise languages: Java,
+ * TypeScript, TSX, JavaScript (and JSX, which uses the JavaScript grammar),
+ * Python and Go. The files come from tree-sitter-wasms 0.1.13 and are copied
+ * into the repo so no grammar package is resolved at install time. Any other
+ * language has no grammar here: `isLanguageSupported` is false for it and its
+ * files are skipped by the indexer — never a crash.
  */
-const WASM_GRAMMAR_FILES: Record<GrammarLanguage, string> = {
+const WASM_GRAMMAR_FILES: Partial<Record<GrammarLanguage, string>> = {
   typescript: 'tree-sitter-typescript.wasm',
   tsx: 'tree-sitter-tsx.wasm',
   javascript: 'tree-sitter-javascript.wasm',
   jsx: 'tree-sitter-javascript.wasm',
   python: 'tree-sitter-python.wasm',
   go: 'tree-sitter-go.wasm',
-  rust: 'tree-sitter-rust.wasm',
   java: 'tree-sitter-java.wasm',
-  c: 'tree-sitter-c.wasm',
-  cpp: 'tree-sitter-cpp.wasm',
-  csharp: 'tree-sitter-c_sharp.wasm',
-  php: 'tree-sitter-php.wasm',
-  ruby: 'tree-sitter-ruby.wasm',
-  swift: 'tree-sitter-swift.wasm',
-  kotlin: 'tree-sitter-kotlin.wasm',
-  dart: 'tree-sitter-dart.wasm',
-  pascal: 'tree-sitter-pascal.wasm',
-  scala: 'tree-sitter-scala.wasm',
-  lua: 'tree-sitter-lua.wasm',
-  luau: 'tree-sitter-luau.wasm',
-  objc: 'tree-sitter-objc.wasm',
 };
 
 /**
@@ -208,14 +200,7 @@ export async function loadGrammarsForLanguages(languages: Language[]): Promise<v
   for (const lang of toLoad) {
     const wasmFile = WASM_GRAMMAR_FILES[lang];
     try {
-      // Some grammars ship their own WASMs (not in tree-sitter-wasms, or the
-      // tree-sitter-wasms build is too old). Lua: tree-sitter-wasms ships an
-      // ABI-13 build that corrupts the shared WASM heap under web-tree-sitter
-      // 0.25 (drops nested calls/imports on every file after the first); we
-      // vendor the upstream ABI-15 wasm instead.
-      const wasmSource = (lang === 'pascal' || lang === 'scala' || lang === 'lua' || lang === 'luau')
-        ? resolveVendoredGrammar(path.join(__dirname, 'wasm'), wasmFile)
-        : require.resolve(`tree-sitter-wasms/out/${wasmFile}`);
+      const wasmSource = resolveVendoredGrammar(path.join(__dirname, 'wasm'), wasmFile!);
       const language = await WasmLanguage.load(wasmSource);
       languageCache.set(lang, language);
     } catch (error) {

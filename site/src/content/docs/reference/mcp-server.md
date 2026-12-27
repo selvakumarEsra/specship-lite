@@ -12,11 +12,9 @@ specship serve --mcp
 Claude Code (and Gemini CLI, if you opted in with `--target gemini`) launches this automatically once `specship install` has wired it. The core tools are 100% local; the JIRA and Designer groups appear only when you opt in to them at install time.
 
 <!-- GENERATED:mcp-tools START — derived from source by scripts/generate-reference-docs.mjs; do not edit by hand -->
-**Core (always available):** `specship_callees` · `specship_callers` · `specship_drifted` · `specship_explore` · `specship_files` · `specship_health` · `specship_impact` · `specship_link_assert` · `specship_link_verify` · `specship_node` · `specship_search` · `specship_spec` · `specship_status`
+**Core (always available):** `specship_callees` · `specship_callers` · `specship_confluence_preview` · `specship_confluence_publish` · `specship_drifted` · `specship_explore` · `specship_files` · `specship_health` · `specship_impact` · `specship_link_assert` · `specship_link_verify` · `specship_node` · `specship_search` · `specship_spec` · `specship_status`
 
 **JIRA integration (opt-in, `specship install --with-jira`):** `specship_jira_add_task` · `specship_jira_anchor` · `specship_jira_coverage` · `specship_jira_epics` · `specship_jira_issue` · `specship_jira_issues` · `specship_jira_pick` · `specship_jira_publish` · `specship_jira_reconcile` · `specship_jira_regression_pack` · `specship_jira_regression_record` · `specship_jira_start` · `specship_jira_track` · `specship_jira_transition`
-
-**Designer integration (opt-in + experimental, `--with-designer`):** `designer_ask` · `designer_handoff` · `designer_list` · `designer_prompt` · `designer_session` · `designer_snapshot`
 <!-- GENERATED:mcp-tools END -->
 
 ## Code-graph tools
@@ -101,6 +99,21 @@ Opt-in and experimental: enable with `specship install --with-designer`. They dr
 | `designer_list` | List the files/variants in the session. |
 | `designer_snapshot` | Snapshot a design's source byte-for-byte to disk. |
 | `designer_handoff` | Produce a handoff bundle for the implement workflow. |
+
+## Telemetry server (`specship-telemetry`)
+
+A second, separate MCP server sends SpecShip's quality reports and usage events to your organisation's metrics backend. `specship install --with-telemetry` registers it as `specship-telemetry` (off by default), or start it yourself with `specship telemetry serve --mcp`; it stays idle until you run `specship telemetry configure` (endpoint and token, saved to `~/.specship/telemetry.json` with owner-only permissions) or set the `SPECSHIP_TELEMETRY_*` environment variables.
+
+Events are written by SpecShip itself — workflow runs, hooks and `specship telemetry emit` — into a local outbox, and only fields in the published schemas are kept. No prompt, response or source text is ever sent. The reporting level (`off`, `team` or `individual`) comes from the backend's policy; a local setting can only lower it. The agent can look, but not write:
+
+| Tool | Purpose |
+|---|---|
+| `telemetry_status` | Queue depth, last successful send, the active reporting level and the endpoint host. |
+| `telemetry_preview` | The exact lines that would leave this machine, optionally for one workflow run. Sends nothing. |
+| `telemetry_report` | Rebuild a workflow run's quality report from its stored records and queue it. |
+| `telemetry_flush` | Send the queue now. |
+
+On a build agent with no agent session, `specship telemetry flush` sends the same queue headless. `specship telemetry backend` runs a small reference backend for pilots.
 
 ## Which tools a session sees
 

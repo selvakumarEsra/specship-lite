@@ -10,6 +10,7 @@ jira_issue_REQ-FITNESS-002: SSHIP-81
 jira_fingerprint_REQ-FITNESS-002: 3c20d4ef2278d9e9
 jira_issue_REQ-FITNESS-003: SSHIP-86
 jira_fingerprint_REQ-FITNESS-003: 5bc5b65699cd2987
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: FITNESS-DOC -->

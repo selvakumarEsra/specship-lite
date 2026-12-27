@@ -32,7 +32,7 @@ import { newStreamState } from '../agents/types';
 // Kept as this module's exports so existing importers keep working.
 export { newStreamState, summarizeToolInput } from '../agents/types';
 export type { StreamParseState } from '../agents/types';
-export { handleClaudeStreamLine as handleStreamLine } from '../agents/claude';
+export { handleGeminiStreamLine as handleStreamLine } from '../agents/gemini';
 
 const TRANSIENT_PATTERNS = [
   /rate.?limit/i,
@@ -164,8 +164,14 @@ export class PromptRunner implements NodeRunner {
         if (state.sawStream) {
           const text = state.resultText ?? state.assistantText ?? stdout;
           const stats =
-            state.costUsd !== undefined || state.durationMs !== undefined || state.model !== undefined
-              ? { costUsd: state.costUsd, durationMs: state.durationMs, model: state.model }
+            state.costUsd !== undefined || state.durationMs !== undefined || state.model !== undefined || state.tokens !== undefined
+              ? {
+                  costUsd: state.costUsd,
+                  durationMs: state.durationMs,
+                  model: state.model,
+                  // BASE-DOC REQ-BASE-007 — absent when the agent sent no counts.
+                  ...(state.tokens ? { tokens: state.tokens } : {}),
+                }
               : undefined;
           resolve({
             status: 'completed',

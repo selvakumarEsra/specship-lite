@@ -10,6 +10,7 @@ jira_issue_REQ-HEALTH-002: SSHIP-198
 jira_fingerprint_REQ-HEALTH-002: 5bb96b63a44f210e
 jira_issue_REQ-HEALTH-003: SSHIP-202
 jira_fingerprint_REQ-HEALTH-003: 8d1415f1e1aafe50
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: HEALTH-GATEWAY-DOC -->

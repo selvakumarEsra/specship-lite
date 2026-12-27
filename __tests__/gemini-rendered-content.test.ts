@@ -35,7 +35,7 @@ beforeAll(() => {
     ...process.env, HOME: path.join(root, 'home'), USERPROFILE: path.join(root, 'home'),
     SPECSHIP_INSTALL_DIR: path.join(root, 'home', '.specship'), SPECSHIP_GEMINI_VERSION: '0.28.0', SPECSHIP_NO_DAEMON: '1',
   };
-  const r = spawnSync(process.execPath, [BIN, 'install', '--target', 'gemini', '--location', 'local', '--yes', '--skip-index', '--sdd', '--with-jira', '--with-designer'], { cwd: project, env, encoding: 'utf-8' });
+  const r = spawnSync(process.execPath, [BIN, 'install', '--target', 'gemini', '--location', 'local', '--yes', '--skip-index', '--sdd', '--with-jira'], { cwd: project, env, encoding: 'utf-8' });
   if (r.status !== 0) throw new Error(`gemini install failed: ${r.stderr}`);
 });
 afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -57,16 +57,12 @@ describe('REQ-AGENTSWITCH-014 — Gemini-rendered skills and commands', () => {
     expect(hits).toEqual([]);
   }
 
-  it('REQ-AGENTSWITCH-014.A2: with skills installed, /specship:spec keeps the design-md skill and no dangling reference', reqAgentswitch014A2);
-  function reqAgentswitch014A2(): void {
+  it('REQ-LITE-004.A3: /specship:spec offers no design sub-verb and names no design-md skill', reqLite004A3);
+  function reqLite004A3(): void {
     const spec = fs.readFileSync(path.join(project, '.gemini', 'commands', 'specship', 'spec.toml'), 'utf-8');
-    expect(spec).toMatch(/`design-md` skill/);
-    // "use that skill directly" must follow a sentence that names the skill
-    // (it was once left dangling after the name was stripped).
-    for (const m of spec.matchAll(/use that skill directly/g)) {
-      expect(spec.slice(Math.max(0, m.index! - 400), m.index!)).toMatch(/`design-md` skill/);
-    }
-    expect(fs.existsSync(path.join(project, '.gemini', 'skills', 'design-md', 'SKILL.md'))).toBe(true);
+    expect(spec).not.toMatch(/`design-md` skill/);
+    expect(spec).not.toMatch(/\/specship:spec design\b/);
+    expect(fs.existsSync(path.join(project, '.gemini', 'skills', 'design-md'))).toBe(false);
   }
 
   it('REQ-AGENTSWITCH-014.A3: the /specship:check memory-file route names GEMINI.md, not CLAUDE.md', reqAgentswitch014A3);

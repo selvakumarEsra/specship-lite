@@ -1,0 +1,34 @@
+{
+  "$comment": "Enterprise test tooling the target repos need from the curated Nexus (BASE-DOC REQ-BASE-001; design: 'Test stage → Tools by language'). Reviewed data: each entry is pinned to an exact version. Versions are the stable releases known on 2026-12-28, not read from any target repo — each team confirms or edits them before filing onboarding requests [needs review]. `specship nexus audit` checks every entry; `--tooling <file>` replaces this list.",
+  "reviewed": "2026-12-28",
+  "tools": [
+    { "language": "java", "tool": "JUnit 5", "ecosystem": "maven", "name": "org.junit.jupiter:junit-jupiter", "version": "5.11.4" },
+    { "language": "java", "tool": "Surefire", "ecosystem": "maven", "name": "org.apache.maven.plugins:maven-surefire-plugin", "version": "3.5.2" },
+    { "language": "java", "tool": "jqwik", "ecosystem": "maven", "name": "net.jqwik:jqwik", "version": "1.9.2" },
+    { "language": "java", "tool": "JaCoCo", "ecosystem": "maven", "name": "org.jacoco:jacoco-maven-plugin", "version": "0.8.12" },
+    { "language": "java", "tool": "PIT", "ecosystem": "maven", "name": "org.pitest:pitest-maven", "version": "1.17.4" },
+    { "language": "java", "tool": "PIT JUnit 5 plugin", "ecosystem": "maven", "name": "org.pitest:pitest-junit5-plugin", "version": "1.2.1" },
+    { "language": "java", "tool": "Checkstyle", "ecosystem": "maven", "name": "org.apache.maven.plugins:maven-checkstyle-plugin", "version": "3.6.0" },
+    { "language": "java", "tool": "Checkstyle engine", "ecosystem": "maven", "name": "com.puppycrawl.tools:checkstyle", "version": "10.21.1" },
+    { "language": "java", "tool": "SpotBugs", "ecosystem": "maven", "name": "com.github.spotbugs:spotbugs-maven-plugin", "version": "4.8.6.6" },
+    { "language": "java", "tool": "Maven compiler plugin", "ecosystem": "maven", "name": "org.apache.maven.plugins:maven-compiler-plugin", "version": "3.13.0" },
+
+    { "language": "typescript", "tool": "vitest", "ecosystem": "npm", "name": "vitest", "version": "2.1.9" },
+    { "language": "typescript", "tool": "fast-check", "ecosystem": "npm", "name": "fast-check", "version": "4.10.2" },
+    { "language": "typescript", "tool": "@vitest/coverage-v8", "ecosystem": "npm", "name": "@vitest/coverage-v8", "version": "2.1.9" },
+    { "language": "typescript", "tool": "StrykerJS", "ecosystem": "npm", "name": "@stryker-mutator/core", "version": "8.7.1" },
+    { "language": "typescript", "tool": "StrykerJS vitest runner", "ecosystem": "npm", "name": "@stryker-mutator/vitest-runner", "version": "8.7.1" },
+    { "language": "typescript", "tool": "ESLint", "ecosystem": "npm", "name": "eslint", "version": "9.17.0" },
+
+    { "language": "python", "tool": "pytest", "ecosystem": "pypi", "name": "pytest", "version": "8.3.4" },
+    { "language": "python", "tool": "Hypothesis", "ecosystem": "pypi", "name": "hypothesis", "version": "6.122.3" },
+    { "language": "python", "tool": "coverage", "ecosystem": "pypi", "name": "coverage", "version": "7.6.10" },
+    { "language": "python", "tool": "mutmut", "ecosystem": "pypi", "name": "mutmut", "version": "3.2.2" },
+    { "language": "python", "tool": "ruff", "ecosystem": "pypi", "name": "ruff", "version": "0.8.4" },
+    { "language": "python", "tool": "mypy", "ecosystem": "pypi", "name": "mypy", "version": "1.14.1" },
+
+    { "language": "go", "tool": "rapid", "ecosystem": "go", "name": "pgregory.net/rapid", "version": "v1.1.0" },
+    { "language": "go", "tool": "gremlins", "ecosystem": "go", "name": "github.com/go-gremlins/gremlins", "version": "v0.5.0" },
+    { "language": "go", "tool": "staticcheck", "ecosystem": "go", "name": "honnef.co/go/tools", "version": "v0.5.1" }
+  ]
+}

@@ -13,6 +13,7 @@ jira_issue_REQ-ALEARN-003: SSHIP-132
 jira_fingerprint_REQ-ALEARN-003: fb6e48555f8de1f3
 jira_issue_REQ-ALEARN-004: SSHIP-136
 jira_fingerprint_REQ-ALEARN-004: 0922aa8016e97466
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: ALEARN-DOC -->

@@ -1,19 +1,15 @@
 /**
  * REQ-LINKACC-011 (specs/link-evidence-accuracy.md): an asserted link MUST NOT
- * exist only in the index. `specship_link_assert` — and the dashboard's
- * POST /api/spec/link-assert, which shares the rule through
- * `SpecShip.assertSpecLink` — records a link only after writing it into the
- * spec file. A refused write-back records nothing and names the bullet to add.
+ * exist only in the index. `specship_link_assert` — and
+ * `SpecShip.assertSpecLink`, which carries the rule — records a link only
+ * after writing it into the spec file. A refused write-back records nothing and names the bullet to add.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import Fastify from 'fastify';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
 import SpecShip from '../src';
 import { handleSpecshipLinkAssert } from '../src/mcp/spec-tools';
-import { registerSpecRoutes } from '../server/src/routes/spec';
 
 const fts5Available = (() => {
   for (const load of [
@@ -83,7 +79,6 @@ const text = (r: { content?: Array<{ text?: string }> }): string => r.content?.[
 describe.skipIf(!fts5Available)('REQ-LINKACC-011 — asserted links are written to the spec or not recorded', () => {
   let dir: string;
   let cg: SpecShip;
-  let app: FastifyInstance;
 
   const write = (rel: string, content: string): void => {
     const abs = path.join(dir, rel);
@@ -112,14 +107,9 @@ describe.skipIf(!fts5Available)('REQ-LINKACC-011 — asserted links are written 
     write('src/total.ts', CODE);
     cg = await SpecShip.init(dir);
     await cg.indexAll();
-    app = Fastify({ logger: false });
-    app.decorate('activeCg', async (_req: FastifyRequest) => cg);
-    await registerSpecRoutes(app);
-    await app.ready();
   });
 
   afterEach(async () => {
-    await app.close();
     cg?.close();
     fs.rmSync(dir, { recursive: true, force: true });
   });
@@ -146,16 +136,12 @@ describe.skipIf(!fts5Available)('REQ-LINKACC-011 — asserted links are written 
     expect(crit.isError).toBeFalsy();
     expect(specOnDisk()).toContain('  - src/total.ts:clamp');
 
-    // The dashboard route follows the same path.
-    const reply = await app.inject({
-      method: 'POST',
-      url: '/api/spec/link-assert',
-      payload: { spec_id: 'REQ-WB-002', target_file_path: 'src/total.ts', target_qualified_name: 'rounded' },
-    });
-    expect(reply.statusCode).toBe(200);
-    expect(reply.json()).toMatchObject({ ok: true, state: 'implemented', writeBack: 'persisted' });
+    // SpecShip.assertSpecLink (the rule the tool shares) follows the same path.
+    const direct = await cg.assertSpecLink({ specId: 'REQ-WB-002', targetFilePath: 'src/total.ts', targetQualifiedName: 'rounded' });
+    expect(direct).toMatchObject({ ok: true, writeBack: 'persisted' });
     expect(specOnDisk()).toContain('  - src/total.ts:rounded');
     expect(linkFor('REQ-WB-002', 'rounded')).toBeDefined();
+    expect(linkFor('REQ-WB-002', 'rounded')?.state).toBe('implemented');
   }
   it('REQ-LINKACC-011.A1: an assert that writes into the spec records the link', reqLinkacc011A1);
 
@@ -178,14 +164,10 @@ describe.skipIf(!fts5Available)('REQ-LINKACC-011 — asserted links are written 
     expect(linkFor('REQ-WB-002', 'rounded')).toBeUndefined();
     expect(specOnDisk()).toBe(before);
 
-    // The dashboard route refuses the same way and records nothing.
-    const reply = await app.inject({
-      method: 'POST',
-      url: '/api/spec/link-assert',
-      payload: { spec_id: 'REQ-WB-002', target_file_path: 'src/total.ts', target_qualified_name: 'rounded' },
-    });
-    expect(reply.statusCode).toBe(409);
-    expect(reply.json()).toMatchObject({
+    // SpecShip.assertSpecLink refuses the same way and records nothing.
+    const direct = await cg.assertSpecLink({ specId: 'REQ-WB-002', targetFilePath: 'src/total.ts', targetQualifiedName: 'rounded' });
+    expect(direct).toMatchObject({
+      ok: false,
       code: 'write_back_failed',
       bullet: '- src/total.ts:rounded',
       blockName: 'implementations',
@@ -255,15 +237,10 @@ describe.skipIf(!fts5Available)('REQ-LINKACC-011 — asserted links are written 
     const spec = fs.readFileSync(path.join(dir, 'specs', 'wb.md'), 'utf8');
     expect(spec).toContain('- Sums two numbers.\n  implementations:\n    - src/total.ts:clamp\n  verifies:\n    - src/total.ts:rounded');
 
-    await app.close();
     cg.close();
     fs.rmSync(path.join(dir, '.specship'), { recursive: true, force: true });
     cg = await SpecShip.init(dir);
     await cg.indexAll();
-    app = Fastify({ logger: false });
-    app.decorate('activeCg', async (_req: FastifyRequest) => cg);
-    await registerSpecRoutes(app);
-    await app.ready();
 
     for (const [specId, symbol, kind] of asserts) {
       const l = cg.getSpecQueries().getLinksBySpec(specId).find((x) => x.targetQualifiedName === symbol && x.kind === kind);

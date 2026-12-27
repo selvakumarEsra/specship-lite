@@ -1,23 +1,14 @@
 /**
  * SQLite Adapter
  *
- * Thin wrapper over a SQLite engine, exposed through a small
- * better-sqlite3-shaped interface so the rest of the codebase is
- * storage-agnostic.
+ * Thin wrapper over Node's built-in `node:sqlite` (`DatabaseSync`), exposed
+ * through a small better-sqlite3-shaped interface so the rest of the codebase
+ * is storage-agnostic.
  *
- * Backend selection (tried in order, first that loads wins):
- *   1. `better-sqlite3` — present only when the host has installed it (a
- *      devDependency in this repo, optional in user installs). Ships its
- *      own SQLite compiled with FTS5, so it's the only path that works on
- *      dev machines whose system Node was built without FTS5.
- *   2. `node:sqlite` — Node's built-in module (Node 22.5+, the supported
- *      floor). Published packages bundle no runtime — they run on the
- *      user's installed Node (>=22.5 <25) — and `node:sqlite` only ships
- *      FTS5 on Node 24, so Node 22/23 users without better-sqlite3 lack FTS5.
- *
- * Tests, dev runs from source, and contributors get FTS5 via better-sqlite3.
- * End users get FTS5 via better-sqlite3 (optional dependency) or Node 24's
- * `node:sqlite`.
+ * SpecShip-lite (REQ-LITE-002) has exactly one backend: the optional native
+ * `better-sqlite3` addon is removed (it downloaded a binary at install time,
+ * which the curated Nexus refuses), and the runtime is pinned to Node 24, whose
+ * built-in SQLite ships FTS5.
  */
 
 export interface SqliteStatement {
@@ -46,7 +37,7 @@ export interface SqliteDatabase {
  * The active SQLite backend. Reported per-instance so `specship status`
  * and the per-instance reporting have a stable shape.
  */
-export type SqliteBackend = 'node-sqlite' | 'better-sqlite3';
+export type SqliteBackend = 'node-sqlite';
 
 /**
  * Wraps Node's built-in `node:sqlite` (`DatabaseSync`) to match the
@@ -116,16 +107,36 @@ class NodeSqliteAdapter implements SqliteDatabase {
     return row;
   }
 
+  /** Open transaction depth: 0 = none, 1 = BEGIN, >1 = nested savepoints. */
+  private _txDepth = 0;
+
+  /**
+   * better-sqlite3 semantics: the outermost call runs BEGIN/COMMIT, a call
+   * made inside another becomes a SAVEPOINT that rolls back on its own
+   * without aborting the outer transaction. `node:sqlite` is the only backend
+   * in SpecShip-lite, so nesting must work here (e.g. `deleteSpecFile` →
+   * `deleteSpecsByFile`).
+   */
   transaction<T>(fn: (...args: any[]) => T): (...args: any[]) => T {
     return (...args: any[]) => {
-      this._db.exec('BEGIN');
+      const depth = this._txDepth;
+      const savepoint = `specship_sp_${depth}`;
+      this._db.exec(depth === 0 ? 'BEGIN' : `SAVEPOINT ${savepoint}`);
+      this._txDepth = depth + 1;
       try {
         const result = fn(...args);
-        this._db.exec('COMMIT');
+        this._db.exec(depth === 0 ? 'COMMIT' : `RELEASE ${savepoint}`);
         return result;
       } catch (error) {
-        this._db.exec('ROLLBACK');
+        if (depth === 0) {
+          this._db.exec('ROLLBACK');
+        } else {
+          this._db.exec(`ROLLBACK TO ${savepoint}`);
+          this._db.exec(`RELEASE ${savepoint}`);
+        }
         throw error;
+      } finally {
+        this._txDepth = depth;
       }
     };
   }
@@ -138,122 +149,16 @@ class NodeSqliteAdapter implements SqliteDatabase {
 }
 
 /**
- * Wraps `better-sqlite3` to match the same interface. better-sqlite3 already
- * implements `.pragma()`, `.transaction()`, and `.open`, so this adapter is
- * mostly an interface-shape passthrough.
- *
- * better-sqlite3 ships its own SQLite (built with FTS5), so it's the dev /
- * test / contributor backend on hosts whose system Node was compiled without
- * FTS5 (common on Node 22.x macOS builds).
- */
-class BetterSqlite3Adapter implements SqliteDatabase {
-  private _db: any;
-
-  constructor(dbPath: string) {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const Database = require('better-sqlite3');
-    this._db = new Database(dbPath);
-  }
-
-  get open(): boolean {
-    return this._db.open;
-  }
-
-  prepare(sql: string): SqliteStatement {
-    const stmt = this._db.prepare(sql);
-    return {
-      run(...params: any[]) {
-        const r = stmt.run(...params);
-        return {
-          changes: Number(r?.changes ?? 0),
-          lastInsertRowid: r?.lastInsertRowid ?? 0,
-        };
-      },
-      get(...params: any[]) {
-        return stmt.get(...params);
-      },
-      all(...params: any[]) {
-        return stmt.all(...params);
-      },
-      iterate(...params: any[]) {
-        return stmt.iterate(...params);
-      },
-    };
-  }
-
-  exec(sql: string): void {
-    this._db.exec(sql);
-  }
-
-  pragma(str: string, options?: { simple?: boolean }): any {
-    return this._db.pragma(str, options);
-  }
-
-  transaction<T>(fn: (...args: any[]) => T): (...args: any[]) => T {
-    return this._db.transaction(fn);
-  }
-
-  close(): void {
-    if (this._db.open) this._db.close();
-  }
-}
-
-/**
- * Determine whether better-sqlite3 is available without actually opening
- * a DB. `require.resolve` throws when the package is absent.
- */
-function isBetterSqlite3Available(): boolean {
-  try {
-    require.resolve('better-sqlite3');
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Create a database connection. Prefers `better-sqlite3` (which ships its
- * own SQLite with FTS5) when available, falls back to Node's built-in
- * `node:sqlite`. Returns the active backend alongside the db so each
- * `DatabaseConnection` can report it per-instance — MCP can open multiple
- * project DBs in one process, so a process-global would race.
- *
- * Override the choice with the env var:
- *   SPECSHIP_SQLITE_BACKEND=node-sqlite     # force node:sqlite
- *   SPECSHIP_SQLITE_BACKEND=better-sqlite3  # force better-sqlite3
+ * Open a database connection on `node:sqlite`. Returns the backend alongside
+ * the db so `specship status` keeps its per-instance shape.
  */
 export function createDatabase(dbPath: string): { db: SqliteDatabase; backend: SqliteBackend } {
-  const forced = process.env.SPECSHIP_SQLITE_BACKEND;
-  const tryBetter = forced ? forced === 'better-sqlite3' : isBetterSqlite3Available();
-
-  const errors: string[] = [];
-
-  if (tryBetter && forced !== 'node-sqlite') {
-    try {
-      return { db: new BetterSqlite3Adapter(dbPath), backend: 'better-sqlite3' };
-    } catch (error) {
-      errors.push(`better-sqlite3: ${error instanceof Error ? error.message : String(error)}`);
-      // Only fall through to node:sqlite if the user didn't FORCE better-sqlite3.
-      if (forced === 'better-sqlite3') {
-        throw new Error(
-          `Failed to open SQLite via better-sqlite3 (forced).\nUnderlying error: ${errors[0]}`
-        );
-      }
-    }
-  }
-
   try {
     return { db: new NodeSqliteAdapter(dbPath), backend: 'node-sqlite' };
   } catch (error) {
-    errors.push(`node:sqlite: ${error instanceof Error ? error.message : String(error)}`);
     throw new Error(
-      'Failed to open SQLite.\n' +
-      'SpecShip tries better-sqlite3 first (when installed), then falls back to\n' +
-      "Node's built-in node:sqlite (Node 22.5+; FTS5 ships in node:sqlite only on\n" +
-      'Node 24). Run on Node 24, or install better-sqlite3\n' +
-      '(`npm install --save-dev better-sqlite3`) so FTS5 works on hosts whose\n' +
-      'Node was built without it.\n' +
-      `Backend errors:\n${errors.map((e) => `  - ${e}`).join('\n')}`
+      "Failed to open SQLite through Node's built-in node:sqlite. SpecShip-lite needs Node 24.\n" +
+      `Underlying error: ${error instanceof Error ? error.message : String(error)}`
     );
   }
 }

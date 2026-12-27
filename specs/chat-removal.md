@@ -9,6 +9,7 @@ jira_issue_REQ-CHATRM-002: SSHIP-133
 jira_fingerprint_REQ-CHATRM-002: 04251532fd8dc813
 jira_issue_REQ-CHATRM-003: SSHIP-136
 jira_fingerprint_REQ-CHATRM-003: caf2941a4a112ebb
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: CHAT-REMOVE-DOC -->

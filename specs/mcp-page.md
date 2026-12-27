@@ -17,6 +17,7 @@ jira_issue_REQ-MCP-006: SSHIP-813
 jira_fingerprint_REQ-MCP-006: 7952792dee48a14a
 jira_issue_REQ-MCP-007: SSHIP-818
 jira_fingerprint_REQ-MCP-007: f3e11915732a27c8
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: MCP-PAGE-DOC -->

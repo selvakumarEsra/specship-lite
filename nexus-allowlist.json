@@ -1,0 +1,36 @@
+{
+  "$comment": "SpecShip-lite runtime dependency allowlist (REQ-LITE-001). Every runtime package must be listed here at the exact pinned version, and that version must already be served by the curated Nexus. This file doubles as the Nexus onboarding request list. Changing it needs review.",
+  "runtime": {
+    "web-tree-sitter": {
+      "version": "0.25.10",
+      "why": "Parsing: tree-sitter runtime in pure JS + wasm (no native build)."
+    },
+    "commander": {
+      "version": "14.0.3",
+      "why": "CLI argument parsing; no dependencies of its own."
+    },
+    "yaml": {
+      "version": "2.5.0",
+      "why": "Workflow definitions and spec frontmatter."
+    },
+    "ignore": {
+      "version": "7.0.5",
+      "why": ".gitignore matching for the indexer."
+    },
+    "picomatch": {
+      "version": "4.0.4",
+      "why": "Glob matching for include/exclude and fitness rules."
+    }
+  },
+  "buildOnly": {
+    "$comment": "Build/test tooling: never shipped in the bundle, still requested from Nexus. If vitest (esbuild/rollup native binaries) is refused, the fallback is node:test.",
+    "packages": [
+      "typescript",
+      "vitest",
+      "@vitest/coverage-v8",
+      "fast-check",
+      "@types/node",
+      "@types/picomatch"
+    ]
+  }
+}

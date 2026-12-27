@@ -2,9 +2,11 @@
  * MEMLESSON-DOC (specs/lessons-memory.md) — capture lessons to memory.
  *
  * REQ-MEMLESSON-001: an explicit lesson-capture door produces a human-gated
- * `memory_rule` proposal targeting a portable ~/.claude memory note (default)
- * or a marked block in the project CLAUDE.md — nothing on disk until applied,
- * deduped by content hash, empty content refused.
+ * `memory_rule` proposal targeting a marked block in the user-wide
+ * ~/.gemini/GEMINI.md (portable, default — Gemini CLI has no memory-notes
+ * directory) or in the project GEMINI.md (SpecShip-lite is Gemini-only,
+ * REQ-LITE-010.A5) — nothing on disk until applied, deduped by content hash,
+ * empty content refused.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
@@ -45,32 +47,34 @@ afterEach(() => {
 const LESSON = 'The verify leg false-fails on a fresh worktree; always run tests under node 24.';
 
 describe('REQ-MEMLESSON-001 — capture a lesson as a human-gated memory rule', () => {
-  it('A1: a portable capture creates an open memory_rule proposal targeting a ~/.claude memory note, writing nothing', () => {
+  it('A1: a portable capture creates an open memory_rule proposal targeting a marked block in ~/.gemini/GEMINI.md, writing nothing', () => {
     const p = captureLesson(db, ctx, { title: 'Verify needs node 24', content: LESSON, scope: 'portable' });
 
     expect(p.type).toBe('memory_rule');
-    expect(p.targetKind).toBe('memory_note');
+    // Gemini CLI has no memory-notes dir: portable rules are a marked block in
+    // the user-wide memory file, never anything under ~/.claude.
+    expect(p.targetKind).toBe('claude_md');
     expect(p.state).toBe('open');
-    // Target is under ~/.claude/memory, not the project.
-    expect(p.targetPath.startsWith(path.join(ctx.homeDir, '.claude', 'memory'))).toBe(true);
+    expect(p.targetPath).toBe(path.join(ctx.homeDir, '.gemini', 'GEMINI.md'));
+    expect(p.targetPath).not.toContain(`${path.sep}.claude`);
 
-    // Preview shows the note + index line apply would write; nothing on disk yet.
+    // Preview shows the marked block apply would write; nothing on disk yet.
     const prev = previewProposal(p);
     expect(prev.after).toContain(LESSON);
+    expect(prev.after).toMatch(/SPECSHIP_LEARNING/);
     expect(fs.existsSync(p.targetPath)).toBe(false);
-    // MEMORY.md index line is part of the memory_note payload.
-    if (p.payload.kind === 'memory_note') {
-      expect(p.payload.indexLine).toMatch(/Verify needs node 24/);
+    if (p.payload.kind === 'claude_md') {
+      expect(p.payload.block).toContain(LESSON);
     } else {
-      throw new Error('expected a memory_note payload');
+      throw new Error('expected a claude_md (marked-block) payload');
     }
   });
 
-  it('A2: a claude-md capture targets a marked block in the project CLAUDE.md', () => {
+  it('A2: a project capture targets a marked block in the project GEMINI.md', () => {
     const p = captureLesson(db, ctx, { title: 'Verify needs node 24', content: LESSON, scope: 'project' });
     expect(p.type).toBe('memory_rule');
     expect(p.targetKind).toBe('claude_md');
-    expect(p.targetPath).toBe(path.join(ctx.projectRoot, 'CLAUDE.md'));
+    expect(p.targetPath).toBe(path.join(ctx.projectRoot, 'GEMINI.md'));
     const prev = previewProposal(p);
     expect(prev.after).toContain(LESSON);
     expect(prev.after).toMatch(/SPECSHIP_LEARNING/); // marked block
@@ -94,7 +98,7 @@ describe('REQ-MEMLESSON-001 — capture a lesson as a human-gated memory rule', 
     expect(all).toHaveLength(1);
   });
 
-  it('portable and claude-md targets are distinct proposals (different target → different hash)', () => {
+  it('portable and project targets are distinct proposals (different target → different hash)', () => {
     const a = captureLesson(db, ctx, { title: 'T', content: LESSON, scope: 'portable' });
     const b = captureLesson(db, ctx, { title: 'T', content: LESSON, scope: 'project' });
     expect(a.contentHash).not.toBe(b.contentHash);
@@ -120,8 +124,9 @@ describe('REQ-MEMLESSON-002 — review the stored memory items', () => {
     applyAndStore('MD lesson', 'Always X before Y.', 'project');
     const items = new ReflectStore(db).list('applied').filter((p) => p.type === 'memory_rule');
     expect(items).toHaveLength(2);
-    expect(items.some((p) => p.targetKind === 'memory_note')).toBe(true);
-    expect(items.some((p) => p.targetKind === 'claude_md')).toBe(true);
+    // Both are marked blocks under Gemini; the target file labels them.
+    expect(items.some((p) => p.targetPath === path.join(ctx.homeDir, '.gemini', 'GEMINI.md'))).toBe(true);
+    expect(items.some((p) => p.targetPath === path.join(ctx.projectRoot, 'GEMINI.md'))).toBe(true);
   });
   it('A2: an empty store lists nothing (reported cleanly, not an error)', () => {
     expect(new ReflectStore(db).list('applied').filter((p) => p.type === 'memory_rule')).toEqual([]);
@@ -134,15 +139,22 @@ function removeApplied(p: Proposal): string {
 }
 
 describe('REQ-MEMLESSON-003 — remove or update a stored memory item', () => {
-  it('A1: removing an applied memory note strips exactly the note file', () => {
+  it('A1: removing an applied portable rule strips exactly its block from ~/.gemini/GEMINI.md', () => {
+    const userMd = path.join(ctx.homeDir, '.gemini', 'GEMINI.md');
+    fs.mkdirSync(path.dirname(userMd), { recursive: true });
+    fs.writeFileSync(userMd, '# My global rules\n\nUser content.\n');
     const p = applyAndStore('Removable', LESSON, 'portable');
-    expect(fs.existsSync(p.targetPath)).toBe(true);
+    expect(p.targetPath).toBe(userMd);
+    expect(fs.readFileSync(userMd, 'utf-8')).toContain(LESSON);
     expect(removeApplied(p)).toBe('undone');
-    expect(fs.existsSync(p.targetPath)).toBe(false);
+    const after = fs.readFileSync(userMd, 'utf-8');
+    expect(after).toContain('User content.');
+    expect(after).not.toContain(LESSON);
+    expect(after).not.toMatch(/SPECSHIP_LEARNING/);
   });
 
-  it('A1: removing an applied CLAUDE.md rule strips only its marked block, leaving surrounding content', () => {
-    const mdPath = path.join(ctx.projectRoot, 'CLAUDE.md');
+  it('A1: removing an applied GEMINI.md rule strips only its marked block, leaving surrounding content', () => {
+    const mdPath = path.join(ctx.projectRoot, 'GEMINI.md');
     fs.writeFileSync(mdPath, '# Keep me\n\nSurrounding content.\n');
     const p = applyAndStore('MD rule', 'Rule body here.', 'project');
     expect(fs.readFileSync(mdPath, 'utf-8')).toContain('Rule body here.');

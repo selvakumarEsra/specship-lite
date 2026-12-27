@@ -40,20 +40,23 @@ describe('REQ-AGENTSWITCH-013 — install wires the agent it runs under', () => 
     expect(fs.existsSync(path.join(project, '.mcp.json'))).toBe(false);
   }
 
-  it('REQ-AGENTSWITCH-013.A2: with no agent, or both claimed, no --target wires Claude Code', reqAgentswitch013A2);
+  it('REQ-AGENTSWITCH-013.A2: whatever agent env is set, no --target wires Gemini CLI (REQ-LITE-006.A3)', reqAgentswitch013A2);
   function reqAgentswitch013A2(): void {
-    expect(resolveInstallTargets(undefined, {}).map((t) => t.id)).toEqual(['claude']);
-    expect(resolveInstallTargets(undefined, { GEMINI_CLI: '1', CLAUDECODE: '1' }).map((t) => t.id)).toEqual(['claude']);
-    expect(resolveInstallTargets('auto', { CLAUDECODE: '1' }).map((t) => t.id)).toEqual(['claude']);
-    expect(resolveInstallTargets('all', { GEMINI_CLI: '1' }).map((t) => t.id)).toEqual(['claude']);
+    expect(resolveInstallTargets(undefined).map((t) => t.id)).toEqual(['gemini']);
+    expect(resolveInstallTargets('auto').map((t) => t.id)).toEqual(['gemini']);
+    expect(resolveInstallTargets('all').map((t) => t.id)).toEqual(['gemini']);
+    const r = install({ CLAUDECODE: '1' }, []);
+    expect(r.status, String(r.stderr)).toBe(0);
+    expect(fs.existsSync(path.join(project, '.gemini', 'settings.json'))).toBe(true);
+    expect(fs.existsSync(path.join(project, '.mcp.json'))).toBe(false);
   }
 
-  it('REQ-AGENTSWITCH-013.A3: --target claude from a Gemini shell wires Claude Code', reqAgentswitch013A3);
+  it('REQ-AGENTSWITCH-013.A3: --target claude is refused and wires nothing (REQ-LITE-006.A2)', reqAgentswitch013A3);
   function reqAgentswitch013A3(): void {
-    expect(resolveInstallTargets('claude', { GEMINI_CLI: '1' }).map((t) => t.id)).toEqual(['claude']);
+    expect(() => resolveInstallTargets('claude')).toThrow(/'gemini'/);
     const r = install({ GEMINI_CLI: '1' }, ['--target', 'claude']);
-    expect(r.status, String(r.stderr)).toBe(0);
-    expect(fs.existsSync(path.join(project, '.mcp.json'))).toBe(true);
+    expect(r.status).not.toBe(0);
+    expect(fs.existsSync(path.join(project, '.mcp.json'))).toBe(false);
     expect(fs.existsSync(path.join(project, '.gemini', 'settings.json'))).toBe(false);
   }
 });

@@ -1,0 +1,31 @@
+requirement: REQ-TELEM-008
+criteria:
+  A1: EXAMPLE — two fixed tokens, one per identity kind
+  A2: PROPERTY P1
+  A3: EXAMPLE — a fixed registry with three majors and one malformed envelope
+targets:
+  src/telemetry/backend.ts:startTelemetryBackend:
+    round-trip: "DOES NOT APPLY — server lifecycle; request handling is the ingestLine target"
+    idempotence: "DOES NOT APPLY — server lifecycle; request handling is the ingestLine target"
+    conservation: "DOES NOT APPLY — server lifecycle; request handling is the ingestLine target"
+    invariant: "DOES NOT APPLY — server lifecycle; request handling is the ingestLine target"
+    metamorphic: "DOES NOT APPLY — server lifecycle; request handling is the ingestLine target"
+    model: "DOES NOT APPLY — server lifecycle; request handling is the ingestLine target"
+    monotonic: "DOES NOT APPLY — server lifecycle; request handling is the ingestLine target"
+    total: "DOES NOT APPLY — server lifecycle; request handling is the ingestLine target"
+    authorization: "DOES NOT APPLY — server lifecycle; request handling is the ingestLine target"
+    stateful: "DOES NOT APPLY — server lifecycle; request handling is the ingestLine target"
+  src/telemetry/backend.ts:ingestLine:
+    round-trip: "DOES NOT APPLY — storage drops unknown fields, so no inverse"
+    idempotence: APPLIES P1
+    conservation: "COVERED BY P1 — stored count equals distinct ids"
+    invariant: "COVERED BY P1"
+    metamorphic: "DOES NOT APPLY — no ordered output"
+    model: "COVERED BY P1 — the model is a set of event ids"
+    monotonic: "DOES NOT APPLY — stated by P1 exactly, not as a bound"
+    total: "NOT APPLICABLE — malformed lines are fixed examples under A3"
+    authorization: "NOT APPLICABLE — auth happens before ingestLine and is the A1 example"
+    stateful: "COVERED BY P1 — replayed batch sequences are the command sequence"
+signals:
+  "spec:word:REQ-TELEM-008:only": EXAMPLE — the backend's own allowlist is shared with the client and covered by REQ-TELEM-002.P1
+  "spec:number:REQ-TELEM-008.A1:401": EXAMPLE — one unauthenticated request

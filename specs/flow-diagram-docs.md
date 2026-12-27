@@ -12,6 +12,7 @@ jira_issue_REQ-FLOWDIAG-003: SSHIP-1836
 jira_fingerprint_REQ-FLOWDIAG-003: 1ad6e5f8421659ab
 jira_issue_REQ-FLOWDIAG-004: SSHIP-1839
 jira_fingerprint_REQ-FLOWDIAG-004: 6b9f2a5b93610dc8
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: FLOWDIAG-DOC -->

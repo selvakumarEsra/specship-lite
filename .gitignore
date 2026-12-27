@@ -85,3 +85,4 @@ AGENTS.md
 
 # Built by scripts/build-gemini-extension.mjs (REQ-AGENTSWITCH-016)
 gemini-extension/
+.npmrc

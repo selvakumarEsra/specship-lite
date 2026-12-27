@@ -10,6 +10,7 @@ jira_issue_REQ-MAINT-002: SSHIP-777
 jira_fingerprint_REQ-MAINT-002: 44979663c6fb77c1
 jira_issue_REQ-MAINT-003: SSHIP-782
 jira_fingerprint_REQ-MAINT-003: a76d49961aa3580b
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: MAINT-DOC -->

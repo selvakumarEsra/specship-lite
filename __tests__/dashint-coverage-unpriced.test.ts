@@ -3,8 +3,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { openMemoryDb } from './helpers/memory-db';
-import { ingestAll, getLastIngestStats } from '../server/src/ingest/ingestor';
-import type { IngestDb } from '../server/src/ingest/ingestor';
+import { ingestAll, getLastIngestStats } from '../src/analytics/ingest/ingestor';
+import type { IngestDb } from '../src/analytics/ingest/ingestor';
 
 /**
  * REQ-DASHINT-007 / REQ-DASHINT-008 (specs/dashboard-data-integrity.md):

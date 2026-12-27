@@ -22,6 +22,7 @@ jira_issue_REQ-SURF-008: SSHIP-278
 jira_fingerprint_REQ-SURF-008: 348b324a3d15746e
 jira_issue_REQ-SURF-009: SSHIP-281
 jira_fingerprint_REQ-SURF-009: ebb57479f9cd02bc
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: SURF-DOC -->

@@ -68,14 +68,13 @@ describe('published package contents (SLIM-DOC)', () => {
 
   it('REQ-SLIM-002.A1: oversized grammars ship compressed, small ones raw', () => {
     const wasm = manifest.files.filter((f) => f.path.startsWith('dist/extraction/wasm/'));
-    const names = wasm.map((f) => f.path.replace('dist/extraction/wasm/', ''));
-    expect(names).toContain('tree-sitter-scala.wasm.gz');
-    expect(names).toContain('tree-sitter-pascal.wasm.gz');
-    expect(names).not.toContain('tree-sitter-scala.wasm');
-    expect(names).not.toContain('tree-sitter-pascal.wasm');
-    // Below the threshold — compressing these would only add a decode step.
-    expect(names).toContain('tree-sitter-lua.wasm');
-    expect(names).toContain('tree-sitter-luau.wasm');
+    const names = wasm.map((f) => f.path.replace('dist/extraction/wasm/', '')).sort();
+    // SpecShip-lite vendors exactly six grammars (java/ts/tsx/js/python/go).
+    // Every one is above the 200 KB gzip threshold, so all six ship compressed
+    // and none ships raw — there is no "small one" left to stay uncompressed.
+    const grammars = ['go', 'java', 'javascript', 'python', 'tsx', 'typescript'];
+    expect(names).toEqual(grammars.map((g) => `tree-sitter-${g}.wasm.gz`));
+    for (const g of grammars) expect(names).not.toContain(`tree-sitter-${g}.wasm`);
   });
 });
 

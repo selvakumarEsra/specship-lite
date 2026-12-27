@@ -329,7 +329,7 @@ describe('handleJiraRunCompletion status push (REQ-JIRA-007.A2)', () => {
     const log: string[] = [];
     const deps = completionDeps(
       fakeMake(cc),
-      { ok: false, reason: 'gh-missing', message: 'gh is not installed' },
+      { ok: false, reason: 'no-git-host-connector', message: 'No git-host connector is configured' },
       log,
     );
 

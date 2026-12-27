@@ -39,6 +39,15 @@ specs/auth.md
 | `spec_orphan_acceptance_parent` | An `.A<N>` criterion names a parent requirement that isn't in the file. |
 | `spec_requirement_without_acceptance` | A requirement has no acceptance criteria — nothing can verify it. |
 | `spec_needs_review_marker` | A `[needs review]` marker was left inside an acceptance criterion. |
+| `prop_missing` | A requirement declares no property and carries no `properties: none — <reason>` waiver. |
+| `prop_ledger_incomplete` | A criterion, a target-and-kind pair or a harvested signal has no disposition in `specs/ledgers/<REQ-ID>.yaml`. |
+| `prop_business_missing` | The targets touch money, permissions or status fields and no property is tagged `business` (indexed projects). |
+| `prop_target_unresolved` | A property's `target` matches no symbol or more than one, and is not marked `new:`. Without an index, its file does not exist. |
+| `prop_target_unrelated` | A property's `target` is neither an implementation nor within two call hops of one (indexed projects). |
+| `prop_inputs_missing` | A property gives no inputs, a numeric or string input has no bounds, or a `QUESTION` is still open. |
+| `prop_oracle_tautology` | A property has no oracle, its oracle calls the target with the same arguments on both sides, or it restates the statement. |
+| `prop_kind_unknown` | A property's kind is outside the ten-kind catalog, or a `stateful` property lacks `model` and `commands`. |
+| `prop_uncovered_invariant` | A criterion that says never, always, at most and the like is covered by no property. |
 
 **Warnings** (reported, exit code stays 0):
 
@@ -51,6 +60,10 @@ specs/auth.md
 | `spec_bare_path_ref` | An `implementations:` / `verifies:` bullet has no `:Symbol`, so it creates no link. |
 | `spec_stranded_id` | An ID marker isn't followed by a heading or bullet. |
 | `spec_acceptance_parent_mismatch` | A criterion sits under one requirement but its ID names another. |
+| `prop_duplicate` | Two properties share target, kind and oracle. |
+| `prop_excess` | A requirement declares more than five properties — split the requirement rather than drop properties. |
+
+The `prop_*` rules are the property contract: see the spec-author skill's `references/properties.md` for the `## Properties` format, the ten kinds and the ledger, and `specship properties harvest|ledger|prompt` for the discovery tools.
 
 Idea briefs (`brief.md`), design hand-off transcripts (`source.md`), and domain facts are not held to a spec's shape and are skipped. Every authoring path in `/specship:spec` runs the lint on the spec it just wrote and won't hand off a spec that still has errors.
 

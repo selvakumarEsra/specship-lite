@@ -1,0 +1,85 @@
+requirement: REQ-CONN-001
+criteria:
+  A1: EXAMPLE — one owner-only file write and one env override, against a temp HOME
+  A2: EXAMPLE — one repo config with a credential key; the key list is fixed
+  A3: PROPERTY P1
+  A4: COVERED BY P2
+  A5: EXAMPLE — one TLS stub signed by the fixture CA, with and without the bundle
+  A6: EXAMPLE — three clients each make one probe against the stub
+targets:
+  src/connectors/http.ts:ConnectorHttp:
+    round-trip: DOES NOT APPLY — I/O against a server; the stub examples A3-A6 cover the status mapping
+    idempotence: DOES NOT APPLY — I/O against a server; the stub examples A3-A6 cover the status mapping
+    conservation: DOES NOT APPLY — I/O against a server; the stub examples A3-A6 cover the status mapping
+    invariant: COVERED BY P1 — every request URL goes through resolveRequestUrl, which P1 checks
+    metamorphic: DOES NOT APPLY — I/O against a server; the stub examples A3-A6 cover the status mapping
+    model: DOES NOT APPLY — I/O against a server; the stub examples A3-A6 cover the status mapping
+    monotonic: DOES NOT APPLY — I/O against a server; the stub examples A3-A6 cover the status mapping
+    total: DOES NOT APPLY — I/O against a server; the stub examples A3-A6 cover the status mapping
+    authorization: DOES NOT APPLY — I/O against a server; the stub examples A3-A6 cover the status mapping
+    stateful: DOES NOT APPLY — I/O against a server; the stub examples A3-A6 cover the status mapping
+  src/connectors/http.ts:resolveRequestUrl:
+    round-trip: DOES NOT APPLY — one URL join and an origin check; P1 states the property
+    idempotence: DOES NOT APPLY — one URL join and an origin check; P1 states the property
+    conservation: DOES NOT APPLY — one URL join and an origin check; P1 states the property
+    invariant: APPLIES P1
+    metamorphic: DOES NOT APPLY — one URL join and an origin check; P1 states the property
+    model: DOES NOT APPLY — one URL join and an origin check; P1 states the property
+    monotonic: DOES NOT APPLY — one URL join and an origin check; P1 states the property
+    total: COVERED BY P1 — P1 feeds arbitrary strings and every one resolves or is refused
+    authorization: COVERED BY P1 — the host lock is the only access rule and P1 states it
+    stateful: DOES NOT APPLY — one URL join and an origin check; P1 states the property
+  src/connectors/http.ts:redactSecret:
+    round-trip: DOES NOT APPLY — a string replacement with a fixed mask; P2 states the property
+    idempotence: COVERED BY P2 — after one pass the token is absent, so a second pass changes nothing
+    conservation: DOES NOT APPLY — a string replacement with a fixed mask; P2 states the property
+    invariant: APPLIES P2
+    metamorphic: DOES NOT APPLY — a string replacement with a fixed mask; P2 states the property
+    model: DOES NOT APPLY — a string replacement with a fixed mask; P2 states the property
+    monotonic: DOES NOT APPLY — a string replacement with a fixed mask; P2 states the property
+    total: COVERED BY P2 — P2 runs printable-ASCII text of any shape
+    authorization: DOES NOT APPLY — a string replacement with a fixed mask; P2 states the property
+    stateful: DOES NOT APPLY — a string replacement with a fixed mask; P2 states the property
+  src/connectors/config.ts:resolveConnectorSettings:
+    round-trip: DOES NOT APPLY — a merge of three fixed sources read once; examples A1 and A2 cover it
+    idempotence: DOES NOT APPLY — a merge of three fixed sources read once; examples A1 and A2 cover it
+    conservation: DOES NOT APPLY — a merge of three fixed sources read once; examples A1 and A2 cover it
+    invariant: DOES NOT APPLY — a merge of three fixed sources read once; examples A1 and A2 cover it
+    metamorphic: DOES NOT APPLY — a merge of three fixed sources read once; examples A1 and A2 cover it
+    model: DOES NOT APPLY — a merge of three fixed sources read once; examples A1 and A2 cover it
+    monotonic: DOES NOT APPLY — a merge of three fixed sources read once; examples A1 and A2 cover it
+    total: DOES NOT APPLY — a merge of three fixed sources read once; examples A1 and A2 cover it
+    authorization: DOES NOT APPLY — a merge of three fixed sources read once; examples A1 and A2 cover it
+    stateful: DOES NOT APPLY — a merge of three fixed sources read once; examples A1 and A2 cover it
+  src/connectors/config.ts:saveConnectorConfig:
+    round-trip: DOES NOT APPLY — one file write with a fixed mode; example A1 covers it
+    idempotence: DOES NOT APPLY — one file write with a fixed mode; example A1 covers it
+    conservation: DOES NOT APPLY — one file write with a fixed mode; example A1 covers it
+    invariant: DOES NOT APPLY — one file write with a fixed mode; example A1 covers it
+    metamorphic: DOES NOT APPLY — one file write with a fixed mode; example A1 covers it
+    model: DOES NOT APPLY — one file write with a fixed mode; example A1 covers it
+    monotonic: DOES NOT APPLY — one file write with a fixed mode; example A1 covers it
+    total: DOES NOT APPLY — one file write with a fixed mode; example A1 covers it
+    authorization: DOES NOT APPLY — one file write with a fixed mode; example A1 covers it
+    stateful: DOES NOT APPLY — one file write with a fixed mode; example A1 covers it
+  src/connectors/types.ts:skippedLane:
+    round-trip: DOES NOT APPLY — maps an error to a fixed lane shape; example A4 covers every kind
+    idempotence: DOES NOT APPLY — maps an error to a fixed lane shape; example A4 covers every kind
+    conservation: DOES NOT APPLY — maps an error to a fixed lane shape; example A4 covers every kind
+    invariant: DOES NOT APPLY — maps an error to a fixed lane shape; example A4 covers every kind
+    metamorphic: DOES NOT APPLY — maps an error to a fixed lane shape; example A4 covers every kind
+    model: DOES NOT APPLY — maps an error to a fixed lane shape; example A4 covers every kind
+    monotonic: DOES NOT APPLY — maps an error to a fixed lane shape; example A4 covers every kind
+    total: DOES NOT APPLY — maps an error to a fixed lane shape; example A4 covers every kind
+    authorization: DOES NOT APPLY — maps an error to a fixed lane shape; example A4 covers every kind
+    stateful: DOES NOT APPLY — maps an error to a fixed lane shape; example A4 covers every kind
+signals:
+  spec:word:REQ-CONN-001:every: COVERED BY P1
+  spec:word:REQ-CONN-001:only: COVERED BY P1
+  spec:word:REQ-CONN-001:never: COVERED BY P2
+  spec:number:REQ-CONN-001.A1:0600: EXAMPLE — the mode is one constant checked in A1
+  spec:word:REQ-CONN-001.A2:never: EXAMPLE — the credential key list is fixed; A2 checks one
+  spec:number:REQ-CONN-001.A4:401: EXAMPLE — one status per kind in A4
+  spec:number:REQ-CONN-001.A4:403: EXAMPLE — one status per kind in A4
+  spec:number:REQ-CONN-001.A4:404: EXAMPLE — one status per kind in A4
+  spec:word:REQ-CONN-001.A6:only: COVERED BY P1

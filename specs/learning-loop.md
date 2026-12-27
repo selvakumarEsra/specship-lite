@@ -11,6 +11,7 @@ jira_issue_REQ-LEARN-003: SSHIP-727
 jira_fingerprint_REQ-LEARN-003: a9a7082e90ae4b4d
 jira_issue_REQ-LEARN-004: SSHIP-731
 jira_fingerprint_REQ-LEARN-004: d94b9105355dde24
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: LEARN-DOC -->

@@ -16,7 +16,6 @@
  * touching the network.
  */
 
-import * as fs from 'fs';
 import * as path from 'path';
 import { execFile } from 'child_process';
 import { getSpecShipDir } from '../directory';
@@ -79,11 +78,16 @@ export interface PulseOptions {
    * hint). Default: the short run id parsed from the branch/dir name.
    */
   runIdForWorktree?: (workingPath: string, branch: string) => string | undefined;
+  /**
+   * The Jenkins job's last build for the release lane (CONN-DOC,
+   * REQ-CONN-003.A5). Default: the configured Jenkins connector, or null when
+   * Jenkins is not configured.
+   */
+  jenkinsLastBuild?: () => Promise<{ number: number; result: string | null; building: boolean } | null>;
 }
 
 const DEFAULT_COMMAND_TIMEOUT_MS = 3000;
 const DEFAULT_TOTAL_BUDGET_MS = 5000;
-const FAILED_CONCLUSIONS = new Set(['failure', 'timed_out', 'startup_failure', 'cancelled']);
 
 export function pulseCachePath(projectRoot: string): string {
   return path.join(getSpecShipDir(projectRoot), 'pulse.json');
@@ -166,13 +170,6 @@ function skipReason(tool: string, r: CommandResult): string {
   return `${tool} check unavailable (offline or not authenticated)`;
 }
 
-function parseJson<T>(s: string): T | null {
-  try {
-    return JSON.parse(s) as T;
-  } catch {
-    return null;
-  }
-}
 
 function dateOnly(iso: string | undefined): string {
   if (!iso) return 'unknown date';
@@ -196,51 +193,47 @@ export function compareVersions(a: string, b: string): number {
 // Checks
 // ---------------------------------------------------------------------------
 
-async function checkRelease(projectRoot: string, exec: Exec): Promise<PulseItem> {
-  const wf = path.join(projectRoot, '.github', 'workflows', 'release.yml');
-  if (!fs.existsSync(wf)) {
-    return { id: 'release', status: 'skipped', message: 'Release: no .github/workflows/release.yml' };
+// SpecShip-lite (REQ-LITE-005.A3): the release lane read GitHub Actions through
+// `gh`. Repos live on Bitbucket and build on Jenkins, so the lane reads the
+// Jenkins job's last build when the connector is configured (REQ-CONN-003.A5)
+// and reports skipped otherwise.
+export async function checkRelease(
+  projectRoot: string,
+  jenkinsLastBuild?: PulseOptions['jenkinsLastBuild'],
+): Promise<PulseItem> {
+  const read = jenkinsLastBuild ?? (() => defaultJenkinsLastBuild(projectRoot));
+  let build: Awaited<ReturnType<NonNullable<PulseOptions['jenkinsLastBuild']>>>;
+  try {
+    build = await read();
+  } catch (err) {
+    return { id: 'release', status: 'skipped', message: `Release: Jenkins not reachable (${err instanceof Error ? err.message : String(err)})` };
   }
-  const r = await exec('gh', [
-    'run', 'list', '--workflow=release.yml', '--limit', '1',
-    '--json', 'conclusion,createdAt,displayTitle,databaseId',
-  ]);
-  if (!r.ok) {
-    return { id: 'release', status: 'skipped', message: `Release: ${skipReason('gh', r)}` };
+  if (!build) {
+    return {
+      id: 'release',
+      status: 'skipped',
+      message: 'Release: no CI connector configured (GitHub lanes are not part of SpecShip-lite)',
+    };
   }
-  const runs = parseJson<Array<{ conclusion?: string; createdAt?: string; displayTitle?: string; databaseId?: number }>>(r.stdout);
-  if (!runs) return { id: 'release', status: 'skipped', message: 'Release: unreadable gh output' };
-  const run = runs[0];
-  if (!run) return { id: 'release', status: 'ok', message: 'Release: no runs yet' };
-  const title = run.displayTitle ? ` (${run.displayTitle})` : '';
-  const when = dateOnly(run.createdAt);
-  if (!run.conclusion) {
-    return { id: 'release', status: 'ok', message: `Release: run in progress${title}, started ${when}` };
+  if (build.building || !build.result) {
+    return { id: 'release', status: 'skipped', message: `Release: Jenkins build #${build.number} is still running` };
   }
-  if (!FAILED_CONCLUSIONS.has(run.conclusion)) {
-    return { id: 'release', status: 'ok', message: `Release: last run ${run.conclusion}${title} on ${when}` };
-  }
-  // Failing step — one extra cheap call; omitted when unavailable.
-  let step = '';
-  if (typeof run.databaseId === 'number') {
-    const v = await exec('gh', ['run', 'view', String(run.databaseId), '--json', 'jobs']);
-    if (v.ok) {
-      const data = parseJson<{ jobs?: Array<{ name?: string; conclusion?: string; steps?: Array<{ name?: string; conclusion?: string }> }> }>(v.stdout);
-      for (const job of data?.jobs ?? []) {
-        const s = (job.steps ?? []).find((x) => x.conclusion && FAILED_CONCLUSIONS.has(x.conclusion));
-        if (s?.name) {
-          step = ` at step "${s.name}"${job.name ? ` (job ${job.name})` : ''}`;
-          break;
-        }
-      }
-    }
+  if (build.result === 'SUCCESS') {
+    return { id: 'release', status: 'ok', message: `Release: Jenkins build #${build.number} succeeded` };
   }
   return {
     id: 'release',
     status: 'fail',
-    message: `Release workflow ${run.conclusion} on ${when}${title}${step}`,
-    hint: 'gh run list --workflow=release.yml',
+    message: `Release: Jenkins build #${build.number} ended ${build.result}`,
+    hint: 'specship jenkins last',
   };
+}
+
+async function defaultJenkinsLastBuild(projectRoot: string): Promise<{ number: number; result: string | null; building: boolean } | null> {
+  const { isConnectorConfigured } = await import('../connectors/config');
+  if (!isConnectorConfigured('jenkins', projectRoot)) return null;
+  const { JenkinsClient } = await import('../connectors/jenkins');
+  return JenkinsClient.fromConfig(projectRoot).lastBuild();
 }
 
 async function checkNpm(projectRoot: string, exec: Exec): Promise<PulseItem> {
@@ -250,26 +243,14 @@ async function checkNpm(projectRoot: string, exec: Exec): Promise<PulseItem> {
   if (!pkg?.name || pkg.private) {
     return { id: 'npm', status: 'skipped', message: 'npm: no published package.json' };
   }
-  const [npmRes, ghRes] = await Promise.all([
-    exec('npm', ['view', pkg.name, 'version']),
-    exec('gh', ['release', 'list', '--limit', '1', '--json', 'tagName']),
-  ]);
+  const npmRes = await exec('npm', ['view', pkg.name, 'version']);
   if (!npmRes.ok) {
     return { id: 'npm', status: 'skipped', message: `npm: ${skipReason('npm', npmRes)}` };
   }
   const published = npmRes.stdout.trim().split(/\s+/).pop() ?? '';
   if (!published) return { id: 'npm', status: 'skipped', message: 'npm: no published version' };
 
-  let releaseTag: string | undefined;
-  if (ghRes.ok) {
-    const rel = parseJson<Array<{ tagName?: string }>>(ghRes.stdout);
-    releaseTag = rel?.[0]?.tagName;
-  }
-
   const lags: string[] = [];
-  if (releaseTag && compareVersions(releaseTag, published) > 0) {
-    lags.push(`latest GitHub release is ${releaseTag}`);
-  }
   if (pkg.version && compareVersions(pkg.version, published) > 0) {
     lags.push(`package.json is ${pkg.version}`);
   }
@@ -281,8 +262,7 @@ async function checkNpm(projectRoot: string, exec: Exec): Promise<PulseItem> {
       hint: 'check the release workflow\'s publish step',
     };
   }
-  const relNote = releaseTag ? `, matches release ${releaseTag}` : ghRes.ok ? '' : ' (GitHub release not checked)';
-  return { id: 'npm', status: 'ok', message: `npm ${pkg.name} at ${published}${relNote}` };
+  return { id: 'npm', status: 'ok', message: `npm ${pkg.name} at ${published}` };
 }
 
 function checkJira(projectRoot: string): PulseItem {
@@ -421,7 +401,7 @@ export async function computePulse(opts: PulseOptions): Promise<PulseResult> {
 
   // Network checks run concurrently so the total stays within budget.
   const items = await Promise.all([
-    safe('release', 'Release', () => checkRelease(root, exec)),
+    safe('release', 'Release', () => checkRelease(root, opts.jenkinsLastBuild)),
     safe('npm', 'npm', () => checkNpm(root, exec)),
     safe('jira', 'JIRA auto-publish', () => checkJira(root)),
     safe('worktrees', 'Worktrees', () => checkWorktrees(exec, opts.runIdForWorktree)),

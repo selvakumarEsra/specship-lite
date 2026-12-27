@@ -34,6 +34,11 @@
 import { createHash } from 'crypto';
 import { ExtractionError, Spec, NodeKind, SpecLinkKind } from '../../types';
 import { SpecExtractionResult, SpecLinkCandidate } from './types';
+import {
+  isPropertiesContainerHeading,
+  parsePropertyFields,
+  parsePropertyParentId,
+} from '../../properties/parse';
 
 /**
  * Pattern: <!-- id: SOMETHING --> (whitespace tolerant). Anchored to its own
@@ -171,6 +176,12 @@ export class MarkdownSpecExtractor {
       linkBlockLines: string[];
       /** 1-indexed line of `linkBlockLines[0]` (for error reporting). */
       linkBlockStartLine: number;
+      /**
+       * The bullet's text then its raw continuation lines, indentation kept —
+       * a property bullet (`.P<N>`) reads its `field: value` lines from these
+       * (REQ-PROP-001).
+       */
+      rawLines: string[];
     }
 
     const pendingSections: PendingSection[] = [];
@@ -212,6 +223,8 @@ export class MarkdownSpecExtractor {
           // `## Acceptance` with no id is the canonical container — exempt from
           // the missing-id error, and emits no node (REQ-ACCEPTANCE-002.A1).
           if (isAcceptanceContainerHeading(title)) continue;
+          // `## Properties` is the same kind of container (REQ-PROP-001.A1).
+          if (isPropertiesContainerHeading(title)) continue;
           // Any other heading without an embedded ID — load-bearing error per v1
           // (REQ-ACCEPTANCE-002.A2).
           errors.push({
@@ -245,6 +258,7 @@ export class MarkdownSpecExtractor {
         const bulletMatch = line.match(BULLET);
         if (bulletMatch && bulletMatch[1]) {
           const parts = [bulletMatch[1].trim()];
+          const rawLines = [bulletMatch[1].trim()];
           const linkBlockLines: string[] = [];
           let linkBlockStartIdx = -1;
           let inLinkBlock = false;
@@ -277,6 +291,7 @@ export class MarkdownSpecExtractor {
             // prose continuation of the bullet.
             if (inLinkBlock) break;
             parts.push(cont.trim());
+            rawLines.push(cont);
             endIdx = j;
           }
           acceptanceBullets.push({
@@ -287,6 +302,7 @@ export class MarkdownSpecExtractor {
             enclosingRequirementId: lastSectionId,
             linkBlockLines,
             linkBlockStartLine: linkBlockStartIdx + 1,
+            rawLines,
           });
           pendingId = null;
           pendingIdLine = -1;
@@ -458,6 +474,45 @@ export class MarkdownSpecExtractor {
     // (REQ-ACCEPTANCE-001). Parent from the id suffix, falling back to the
     // enclosing requirement when there's no `.A<N>` suffix (A2 / A4).
     for (const ab of acceptanceBullets) {
+      // A `.P<N>` bullet is a property, not a criterion (REQ-PROP-001.A2).
+      const propertyParent = parsePropertyParentId(ab.id);
+      if (propertyParent) {
+        const parentId = propertyParent;
+        if (ab.enclosingRequirementId && propertyParent !== ab.enclosingRequirementId) {
+          errors.push({
+            message: `Property ${ab.id} is placed under ${ab.enclosingRequirementId} but its id names ${propertyParent} as its parent`,
+            filePath: this.filePath,
+            line: ab.startLine,
+            severity: 'warning',
+            code: 'spec_acceptance_parent_mismatch',
+          });
+        }
+        const { statement, fields } = parsePropertyFields(ab.rawLines, propertyParent);
+        const body = ab.rawLines.map((l) => l.trim()).join('\n');
+        const title = statement.length > 120 ? `${statement.slice(0, 117)}…` : statement;
+        specs.push({
+          id: ab.id,
+          kind: 'property',
+          title,
+          body,
+          format: 'markdown',
+          sourcePath: this.filePath,
+          startLine: ab.startLine,
+          endLine: ab.endLine,
+          parentId,
+          contentHash: hash(body),
+          version: 1,
+          metadata: { ...fields },
+          createdAt: now,
+          updatedAt: now,
+        });
+        if (ab.linkBlockLines.length > 0) {
+          linkCandidates.push(
+            ...this.extractImplementationRefs(ab.id, ab.linkBlockLines, ab.linkBlockStartLine, errors, 'indented')
+          );
+        }
+        continue;
+      }
       const suffixParent = parseAcceptanceParentId(ab.id);
       const parentId = suffixParent ?? ab.enclosingRequirementId ?? docId;
 

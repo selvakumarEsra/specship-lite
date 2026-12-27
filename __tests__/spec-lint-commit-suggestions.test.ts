@@ -36,7 +36,7 @@ afterEach(() => {
 function specFile(id: string, key: string | null, links: string[], extra = ''): string {
   const fm = key ? `---\nid: DOC-T\ntitle: T\njira_issue_${id}: ${key}\n---\n\n` : '';
   const impl = links.length ? `implementations:\n${links.map((l) => `  - ${l}`).join('\n')}\n\n` : '';
-  return `${fm}<!-- id: DOC-T -->\n# T\n\nNon-goals: none. verifies: none.\n\n<!-- id: ${id} -->\n## The thing MUST work\n\nBody.\n\n${impl}## Acceptance\n<!-- id: ${id}.A1 -->\n- It does not fail.\n${extra}`;
+  return `${fm}<!-- id: DOC-T -->\n# T\n\nNon-goals: none. verifies: none.\n\n<!-- id: ${id} -->\n## The thing MUST work\n\nBody.\n\nproperties: none — fixture predates the property contract\n\n${impl}## Acceptance\n<!-- id: ${id}.A1 -->\n- It does not fail.\n${extra}`;
 }
 
 function writeSpecs(dir: string, files: Record<string, string>): void {

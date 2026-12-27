@@ -48,38 +48,7 @@ function unknownBaseIsAnError(): void {
   expect(resolveExtends(loop, () => loop).errors[0]!.message).toContain('extends cycle');
 }
 
-function mixedMatchesBaseExceptModels(): void {
-  const { workflows, errors } = discoverWorkflows(os.tmpdir());
-  expect(errors).toEqual([]);
-  const get = (name: string) => workflows.find((w) => w.workflow.name === name)!.workflow;
-  const mixed = get('spec-implement-mixed');
-  const impl = get('spec-implement');
-  const strip = (n: Record<string, unknown>) => {
-    const { model: _m, ...rest } = n;
-    return rest;
-  };
-  expect(mixed.nodes.map((n) => strip(n as unknown as Record<string, unknown>))).toEqual(
-    impl.nodes.map((n) => strip(n as unknown as Record<string, unknown>)),
-  );
-  const models = Object.fromEntries(
-    (mixed.nodes as unknown as Array<{ id: string; model?: string }>).filter((n) => n.model).map((n) => [n.id, n.model]),
-  );
-  expect(models).toEqual({
-    fetch_spec: 'haiku',
-    plan: 'sonnet',
-    implement: 'haiku',
-    fix_quality: 'haiku',
-    link: 'haiku',
-    adversarial_review: 'sonnet',
-  });
-  // Shared top-level guidance is inherited (it had drifted when duplicated).
-  expect((mixed as unknown as { systemPromptAppend?: string }).systemPromptAppend).toBe(
-    (impl as unknown as { systemPromptAppend?: string }).systemPromptAppend,
-  );
-}
-
 describe('workflow extends (REQ-THRU-004)', () => {
   it('a workflow extending another inherits nodes and applies overrides (REQ-THRU-004.A1)', extendsInheritsAndOverrides);
   it('extending an unknown workflow is a load error (REQ-THRU-004.A2)', unknownBaseIsAnError);
-  it('spec-implement-mixed equals spec-implement except its models (REQ-THRU-004.A3)', mixedMatchesBaseExceptModels);
 });

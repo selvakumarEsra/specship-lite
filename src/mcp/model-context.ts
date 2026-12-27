@@ -135,6 +135,11 @@ const TIER_RULES: Array<{ match: RegExp; tier: ModelTier }> = [
   { match: /haiku/, tier: 'lite' },
   // `[\s\w.-]*` so both ids (`gemini-2.5-flash`) and display names
   // (`Gemini 2.5 Flash`) match — the marker can carry either.
+  // Gemini 3.8 Flash is SpecShip-lite's one model and is built for
+  // long-horizon software work, so it gets the standard tier, not the trim
+  // made for much weaker models (REQ-LITE-011.A3). Its Flash-Lite sibling —
+  // and every older Flash — keeps the lite tier via the next row.
+  { match: /gemini[\s.-]*3\.8[\s.-]*flash(?![\s.-]*lite)/, tier: 'standard' },
   { match: /gemini[\s\w.-]*flash/, tier: 'lite' }, // flash and flash-lite
   { match: /sonnet/, tier: 'standard' },
   { match: /gemini[\s\w.-]*pro/, tier: 'full' },

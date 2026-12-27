@@ -12,6 +12,7 @@ jira_issue_REQ-HTMLLEX-002: SSHIP-591
 jira_fingerprint_REQ-HTMLLEX-002: 0e8b8b75af1fcc02
 jira_issue_REQ-HTMLLEX-003: SSHIP-596
 jira_fingerprint_REQ-HTMLLEX-003: c951760120cc49ab
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: HTMLLEX-DOC -->

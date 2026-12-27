@@ -39,7 +39,7 @@ export const HOST_LITERALS = [
 ] as const;
 
 /** Shared-code roots, relative to the repo root. */
-export const SHARED_ROOTS = ['src', 'server/src', 'ui/src'];
+export const SHARED_ROOTS = ['src'];
 
 /**
  * The adapter layer: host specifics are allowed here, and only here.
@@ -49,8 +49,8 @@ export const ADAPTER_PATHS = [
   'src/installer/targets/',
   'src/workflows/agents/',
   'src/activation/hook-output.ts',
-  'server/src/host-profiles.ts',
-  'server/src/ingest/transcripts/',
+  'src/analytics/host-profiles.ts',
+  'src/analytics/ingest/transcripts/',
   // The status line is a Claude Code-only surface by design (REQ-AGENTSWITCH-010).
   'src/statusline/',
   // Runs only behind SPECSHIP_HOST=gemini, which the Gemini target sets.

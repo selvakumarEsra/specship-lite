@@ -7,7 +7,6 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { spawnSync } from 'child_process';
-import { enumerate } from '../server/src/routes/projects';
 import { pickRecentInitializedProject } from '../src/agents/recent-project';
 import { mineProposals } from '../src/reflect/miner';
 import { GEMINI_CLI_TRAITS } from '../src/activation/hook-output';
@@ -50,41 +49,11 @@ function recordedProject(name: string, agent: string, recordedAt: string): strin
 }
 
 describe('REQ-AGENTSWITCH-011 — project discovery covers every agent', () => {
-  it('REQ-AGENTSWITCH-011.A1: a Gemini-only machine lists its recorded project in the dashboard picker', reqAgentswitch011A1);
-  async function reqAgentswitch011A1(): Promise<void> {
-    const p = recordedProject('gem-proj', 'gemini', '2026-11-05T00:00:00Z');
-    expect(fs.existsSync(path.join(home, '.claude'))).toBe(false);
-    const listed = await enumerate(path.join(home, '.claude', 'projects'), {
-      claudeJsonPath: path.join(home, '.claude.json'),
-      recordPath: path.join(installDir, 'installed-agents.json'),
-    });
-    expect(listed.map((e) => e.path)).toEqual([p]);
-    expect(listed[0]).toMatchObject({ exists: true, initialized: true });
-  }
-
   it('REQ-AGENTSWITCH-011.A2: specship desktop auto-picks the recorded Gemini project', reqAgentswitch011A2);
   async function reqAgentswitch011A2(): Promise<void> {
     recordedProject('older', 'gemini', '2026-11-01T00:00:00Z');
     const newer = recordedProject('newer', 'gemini', '2026-11-05T00:00:00Z');
     expect(await pickRecentInitializedProject()).toBe(newer);
-  }
-
-  it('REQ-AGENTSWITCH-011.A3: a Claude-only machine lists exactly its Claude projects', reqAgentswitch011A3);
-  async function reqAgentswitch011A3(): Promise<void> {
-    const q = path.join(tmp, 'claude-proj');
-    fs.mkdirSync(path.join(q, '.specship'), { recursive: true });
-    const slug = q.replace(/[^A-Za-z0-9]/g, '-');
-    const claudeRoot = path.join(home, '.claude', 'projects');
-    fs.mkdirSync(path.join(claudeRoot, slug), { recursive: true });
-    fs.writeFileSync(path.join(claudeRoot, slug, 's1.jsonl'), '{}\n');
-    fs.writeFileSync(path.join(home, '.claude.json'), JSON.stringify({ projects: { [q]: {} } }));
-    const listed = await enumerate(claudeRoot, {
-      claudeJsonPath: path.join(home, '.claude.json'),
-      claudeRoot,
-      recordPath: path.join(installDir, 'installed-agents.json'),
-    });
-    expect(listed.map((e) => e.path)).toEqual([q]);
-    expect(listed[0]!.sessionCount).toBe(1);
   }
 });
 

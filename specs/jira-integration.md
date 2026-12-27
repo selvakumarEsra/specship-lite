@@ -22,6 +22,7 @@ jira_issue_REQ-JIRA-008: SSHIP-563
 jira_fingerprint_REQ-JIRA-008: 4fed47d753d22a16
 jira_issue_REQ-JIRA-009: SSHIP-567
 jira_fingerprint_REQ-JIRA-009: 6b74da264a54a249
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: JIRA-DOC -->

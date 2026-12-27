@@ -21,6 +21,7 @@ jira_issue_REQ-REFLECT-007: SSHIP-934
 jira_fingerprint_REQ-REFLECT-007: c620559544c73e02
 jira_issue_REQ-REFLECT-008: SSHIP-939
 jira_fingerprint_REQ-REFLECT-008: 937a6cd7d3d6b252
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: REFLECT-DOC -->

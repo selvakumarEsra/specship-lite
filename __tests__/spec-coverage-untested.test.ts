@@ -1,7 +1,7 @@
 /**
  * REQ-LINKACC-007 — a verified requirement shows which of its criteria have no
- * test. `specship_spec` (detail + list) and the Review screen read the count
- * from the coverage rollup, so they agree.
+ * test. `specship_spec` (detail + list) reads the count from the coverage
+ * rollup.
  *
  * Real SQLite, seeded specs + links. Skipped where SQLite lacks FTS5.
  */
@@ -14,8 +14,6 @@ import * as os from 'os';
 import SpecShip from '../src';
 import { handleSpecshipSpec, inventoryRows } from '../src/mcp/spec-tools';
 import { untestedCriteria, formatVerifiedSuffix } from '../src/graph/spec-coverage';
-import { classifyRequirement, untestedCriteriaCount } from '../ui/src/review-groups';
-import type { RequirementCoverage as UiRequirementCoverage } from '../ui/src/api';
 import type { Spec, SpecLink, SpecLinkKind, SpecLinkState } from '../src/types';
 
 const fts5Available = (() => {
@@ -151,24 +149,17 @@ async function reqLinkacc007A3(): Promise<void> {
   seedReq('REQ-V-4', { n: 3, tested: 3 });
   seedReq('REQ-V-5', { n: 3, tested: 1, implState: 'implemented' });
 
-  for (const id of ['REQ-V-3', 'REQ-V-4', 'REQ-V-5']) {
-    const cov = coverageOf(id);
-    // One rollup fed to both surfaces' rules: the same answer.
-    const core = untestedCriteria(cov);
-    const ui = untestedCriteriaCount(cov as unknown as UiRequirementCoverage);
-    expect(ui).toEqual(core ? { untested: core.untested.length, total: core.total } : null);
-    const review = classifyRequirement(cov as unknown as UiRequirementCoverage, []);
-    expect(review.untestedCount ?? null).toEqual(ui);
-  }
-  // …and the specship_spec text names the same count Review would show.
-  const ui3 = untestedCriteriaCount(coverageOf('REQ-V-3') as unknown as UiRequirementCoverage);
-  expect(ui3).toEqual({ untested: 3, total: 4 });
-  expect(await detail('REQ-V-3')).toContain(`verified · ${ui3!.untested} of ${ui3!.total} criteria untested`);
+  // Only a verified requirement with untested criteria carries a count.
+  expect(untestedCriteria(coverageOf('REQ-V-4'))).toBeNull();
+  expect(untestedCriteria(coverageOf('REQ-V-5'))).toBeNull();
+  // …and the specship_spec text names the rollup's count.
+  const core3 = untestedCriteria(coverageOf('REQ-V-3'));
+  expect(core3 && { untested: core3.untested.length, total: core3.total }).toEqual({ untested: 3, total: 4 });
+  expect(await detail('REQ-V-3')).toContain(`verified · ${core3!.untested.length} of ${core3!.total} criteria untested`);
 }
 
-// Review once judged "verified" from implements/tests links only, while
-// specship_spec counted every kind, so a requirement with one unverified
-// `validates` link got a pill on Review and no count in specship_spec.
+// A requirement with one unverified `validates` link is not "verified", so
+// it carries no count; a verified one does.
 async function reqLinkacc007A3OtherLinkKinds(): Promise<void> {
   seedReq('REQ-V-6', { n: 3, tested: 1 });
   link('REQ-V-6', 'validates', 'implemented', 'contract');
@@ -179,15 +170,12 @@ async function reqLinkacc007A3OtherLinkKinds(): Promise<void> {
   const cov6 = coverageOf('REQ-V-6');
   expect(cov6.otherLinks).toEqual({ count: 1, states: { implemented: 1 } });
   expect(untestedCriteria(cov6)).toBeNull();
-  expect(untestedCriteriaCount(cov6 as unknown as UiRequirementCoverage)).toBeNull();
-  expect(classifyRequirement(cov6 as unknown as UiRequirementCoverage, []).untestedCount ?? null).toBeNull();
   expect(await detail('REQ-V-6')).not.toMatch(/criteria untested/);
 
   // Verified other-kind link: the same count everywhere.
   const cov7 = coverageOf('REQ-V-7');
-  const ui7 = untestedCriteriaCount(cov7 as unknown as UiRequirementCoverage);
-  expect(ui7).toEqual({ untested: 2, total: 3 });
-  expect(classifyRequirement(cov7 as unknown as UiRequirementCoverage, []).untestedCount).toEqual(ui7);
+  const core7 = untestedCriteria(cov7);
+  expect(core7 && { untested: core7.untested.length, total: core7.total }).toEqual({ untested: 2, total: 3 });
   expect(await detail('REQ-V-7')).toContain('verified · 2 of 3 criteria untested');
 }
 
@@ -228,8 +216,6 @@ async function reqLinkacc007A4(): Promise<void> {
 
   const cov = coverageOf('REQ-N-1');
   expect(untestedCriteria(cov)).toBeNull();
-  expect(untestedCriteriaCount(cov as unknown as UiRequirementCoverage)).toBeNull();
-  expect(classifyRequirement(cov as unknown as UiRequirementCoverage, []).untestedCount).toBeUndefined();
 }
 
 describe.skipIf(!fts5Available)('verified requirement untested-criteria count (REQ-LINKACC-007)', () => {
@@ -244,8 +230,8 @@ describe.skipIf(!fts5Available)('verified requirement untested-criteria count (R
 
   it('REQ-LINKACC-007.A1: a verified requirement with 2 of 4 criteria tested shows the count and names the untested two', reqLinkacc007A1);
   it('REQ-LINKACC-007.A2: a verified requirement whose criteria are all tested shows plain "verified"', reqLinkacc007A2);
-  it('REQ-LINKACC-007.A3: the count comes from the coverage rollup, so Review and specship_spec agree', reqLinkacc007A3);
-  it('REQ-LINKACC-007.A3: a link of another kind decides "verified" the same way on every surface', reqLinkacc007A3OtherLinkKinds);
+  it('REQ-LINKACC-007.A3: the count comes from the coverage rollup, so specship_spec agrees with it', reqLinkacc007A3);
+  it('REQ-LINKACC-007.A3: a link of another kind decides "verified" the same way as the rollup', reqLinkacc007A3OtherLinkKinds);
   it('REQ-LINKACC-007.A1: the specship spec list command shows the count, as text and as JSON', reqLinkacc007A1SpecListCli);
   it('REQ-LINKACC-007.A4: a requirement that is not verified shows no untested-criteria count', reqLinkacc007A4);
 });

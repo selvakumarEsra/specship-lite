@@ -20,6 +20,10 @@ import type { Spec, SpecLink } from '../types';
 import { lintSpecSource, type LintFinding } from '../spec-lint/lint';
 import { requiredEvidenceKind, type EvidenceKind } from './evidence-kind';
 import { findSpecFile, requirementBlock, linkBullets } from './postcheck';
+import { MarkdownSpecExtractor } from '../extraction/specs/markdown-spec-extractor';
+import { propertyPlan, type PropertyPlanLine } from '../properties/plan';
+import { requirementWaiver } from '../properties/lint';
+import type { PropertyCodeView } from '../properties/code-view';
 
 /** UI source files — same rule the behaviour surface uses for Playwright targets. */
 const UI_FILE = /\.(tsx|jsx|vue|svelte|astro)$/i;
@@ -39,6 +43,10 @@ export interface ReadinessResult {
   /** Why the requirement is not ready (empty when ready). */
   reasons: string[];
   plan: EvidencePlanLine[];
+  /** One line per property, business first (REQ-PROP-009). */
+  properties: PropertyPlanLine[];
+  /** The waiver's reason when the requirement waives properties (REQ-PROP-009.A4). */
+  propertyWaiver?: string;
 }
 
 export interface ReadinessInput {
@@ -49,6 +57,10 @@ export interface ReadinessInput {
   implementsLinks: SpecLink[];
   /** Lint findings for the requirement's spec file. */
   lintFindings: LintFinding[];
+  /** The requirement's property nodes (PROP-DOC). */
+  properties?: Spec[];
+  /** The reason of the waiver covering the requirement, when it waives properties. */
+  propertyWaiver?: string | null;
 }
 
 /** Criterion bullet text as stored by the extractor (title, falling back to body). */
@@ -76,7 +88,7 @@ export function assessReadiness(input: ReadinessInput): ReadinessResult {
   const reasons: string[] = [];
 
   if (!requirement) {
-    return { requirementId, ready: false, reasons: [`no spec with id ${requirementId}`], plan: [] };
+    return { requirementId, ready: false, reasons: [`no spec with id ${requirementId}`], plan: [], properties: [] };
   }
 
   const lintErrors = lintFindings.filter((f) => f.severity === 'error');
@@ -101,7 +113,10 @@ export function assessReadiness(input: ReadinessInput): ReadinessResult {
     testName: suggestedTestName(c.id),
   }));
 
-  return { requirementId, ready: reasons.length === 0, reasons, plan };
+  const properties = propertyPlan(input.properties ?? []);
+  const result: ReadinessResult = { requirementId, ready: reasons.length === 0, reasons, plan, properties };
+  if (properties.length === 0 && input.propertyWaiver) result.propertyWaiver = input.propertyWaiver;
+  return result;
 }
 
 /** Human / prompt-facing rendering. The READY marker is the machine contract. */
@@ -117,6 +132,16 @@ export function formatEvidencePlan(result: ReadinessResult): string {
       'Write each test as a NAMED function passed to it(), put the criterion id in the it() title, ' +
         'and list it under the requirement\'s `verifies:` block.',
     );
+    if (result.properties.length > 0) {
+      lines.push('Property plan (property → kind → framework → suggested test → generator; business first):');
+      for (const p of result.properties) {
+        lines.push(
+          `- ${p.propertyId}${p.business ? ' [business]' : ''} → ${p.kind} → ${p.framework} → ${p.testName} → ${p.generator}  — ${p.statement} (target ${p.target})`,
+        );
+      }
+    } else if (result.propertyWaiver) {
+      lines.push(`Properties: none — waived: ${result.propertyWaiver}`);
+    }
   } else {
     lines.push(`READY=no ${result.requirementId}`);
     for (const r of result.reasons) lines.push(`- ${r}`);
@@ -136,21 +161,28 @@ export function assessReadinessFromIndex(
   sq: ReadinessSpecQueries,
   projectRoot: string,
   requirementId: string,
+  codeView: PropertyCodeView | null = null,
 ): ReadinessResult {
   const requirement = sq.getSpecById(requirementId);
   if (!requirement) {
     return assessReadiness({ requirementId, requirement: null, criteria: [], implementsLinks: [], lintFindings: [] });
   }
-  const criteria = sq.getSpecsByParent(requirementId).filter((s) => s.kind === 'acceptance');
+  const children = sq.getSpecsByParent(requirementId);
+  const criteria = children.filter((s) => s.kind === 'acceptance');
+  const properties = children.filter((s) => s.kind === 'property');
   const implementsLinks = [requirementId, ...criteria.map((c) => c.id)]
     .flatMap((id) => sq.getLinksBySpec(id))
     .filter((l) => l.kind === 'implements');
   let lintFindings: LintFinding[] = [];
+  let propertyWaiver: string | null = null;
   const abs = path.isAbsolute(requirement.sourcePath)
     ? requirement.sourcePath
     : path.join(projectRoot, requirement.sourcePath);
   try {
-    lintFindings = lintSpecSource(requirement.sourcePath, fs.readFileSync(abs, 'utf-8'));
+    const source = fs.readFileSync(abs, 'utf-8');
+    lintFindings = lintSpecSource(requirement.sourcePath, source, { projectRoot, codeView });
+    const parsed = new MarkdownSpecExtractor(requirement.sourcePath, source).extract();
+    propertyWaiver = requirementWaiver(parsed, source, requirementId)?.reason || null;
   } catch (err) {
     lintFindings = [
       {
@@ -163,9 +195,9 @@ export function assessReadinessFromIndex(
   }
   // Only findings about THIS requirement (or file-level ones) gate it — a
   // sibling requirement's lint error must not block an unrelated implement.
-  const ownIds = new Set([requirementId, ...criteria.map((c) => c.id)]);
+  const ownIds = new Set([requirementId, ...criteria.map((c) => c.id), ...properties.map((p) => p.id)]);
   lintFindings = lintFindings.filter((f) => !f.specId || ownIds.has(f.specId));
-  return assessReadiness({ requirementId, requirement, criteria, implementsLinks, lintFindings });
+  return assessReadiness({ requirementId, requirement, criteria, implementsLinks, lintFindings, properties, propertyWaiver });
 }
 
 const ID_MARKER = /^<!--\s*id:\s*([A-Za-z0-9._-]+)\s*-->\s*$/;
@@ -200,6 +232,7 @@ export function assessReadinessFromFile(
   projectRoot: string,
   requirementId: string,
   routeTargets: Set<string> = new Set(),
+  codeView: PropertyCodeView | null = null,
 ): ReadinessResult {
   const specFile = findSpecFile(projectRoot, requirementId);
   const source = specFile ? fs.readFileSync(specFile, 'utf-8') : null;
@@ -224,14 +257,18 @@ export function assessReadinessFromFile(
       kind: 'implements',
     } as unknown as SpecLink;
   });
-  const ownIds = new Set([requirementId, ...criteria.map((c) => c.id)]);
-  const lintFindings = lintSpecSource(rel, source).filter((f) => !f.specId || ownIds.has(f.specId));
+  const parsed = new MarkdownSpecExtractor(rel, source).extract();
+  const properties = parsed.specs.filter((s) => s.kind === 'property' && s.parentId === requirementId);
+  const ownIds = new Set([requirementId, ...criteria.map((c) => c.id), ...properties.map((p) => p.id)]);
+  const lintFindings = lintSpecSource(rel, source, { projectRoot, codeView }).filter((f) => !f.specId || ownIds.has(f.specId));
   return assessReadiness({
     requirementId,
     requirement: asSpec(requirementId, requirementId, 'requirement'),
     criteria,
     implementsLinks,
     lintFindings,
+    properties,
+    propertyWaiver: requirementWaiver(parsed, source, requirementId)?.reason || null,
   });
 }
 

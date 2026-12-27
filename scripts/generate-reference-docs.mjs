@@ -11,7 +11,7 @@
 // Usage:
 //   node scripts/generate-reference-docs.mjs           # rewrite the blocks
 //   node scripts/generate-reference-docs.mjs --check   # exit 1 on drift
-import { readFileSync, writeFileSync, readdirSync } from 'fs';
+import { readFileSync, writeFileSync, readdirSync, existsSync } from 'fs';
 import { join, basename } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -26,7 +26,15 @@ const end = (id) => `<!-- GENERATED:${id} END -->`;
 
 /** CLI commands + their one-line descriptions, from the commander program. */
 export function cliCommandsBlock(root = ROOT) {
-  const src = readFileSync(join(root, 'src', 'bin', 'specship.ts'), 'utf-8');
+  // Command groups registered from their own module (`registerTelemetryCommand`)
+  // are read after the main program so they render under their group.
+  const src = [
+    join(root, 'src', 'bin', 'specship.ts'),
+    join(root, 'src', 'telemetry', 'cli.ts'),
+  ]
+    .filter((f) => existsSync(f))
+    .map((f) => readFileSync(f, 'utf-8'))
+    .join('\n');
   const rows = [];
   // Capture the registration receiver so sub-commands render under their
   // group (`const jira = program.command('jira')` → `jira.command('test')`
@@ -71,20 +79,17 @@ export function mcpToolsBlock(root = ROOT) {
   for (const f of readdirSync(dir)) {
     if (!f.endsWith('.ts')) continue;
     const src = readFileSync(join(dir, f), 'utf-8');
-    const re = /^\s*name: '((?:specship_|designer_)[a-z_0-9]+)',$/gm;
+    const re = /^\s*name: '(specship_[a-z_0-9]+)',$/gm;
     let m;
     while ((m = re.exec(src)) !== null) names.add(m[1]);
   }
   const all = [...names].sort();
-  const core = all.filter((n) => !n.startsWith('specship_jira_') && !n.startsWith('designer_'));
+  const core = all.filter((n) => !n.startsWith('specship_jira_'));
   const jira = all.filter((n) => n.startsWith('specship_jira_'));
-  const designer = all.filter((n) => n.startsWith('designer_'));
   const lines = [];
   lines.push('**Core (always available):** ' + core.map((n) => `\`${n}\``).join(' · '));
   lines.push('');
   lines.push('**JIRA integration (opt-in, `specship install --with-jira`):** ' + jira.map((n) => `\`${n}\``).join(' · '));
-  lines.push('');
-  lines.push('**Designer integration (opt-in + experimental, `--with-designer`):** ' + designer.map((n) => `\`${n}\``).join(' · '));
   return lines.join('\n');
 }
 
@@ -103,7 +108,6 @@ export function envVarsBlock(root = ROOT) {
     }
   };
   walk(join(root, 'src'));
-  walk(join(root, 'server', 'src'));
   // Internal test/plumbing knobs that aren't user surface.
   const internal = new Set(['SPECSHIP_SECTION_START', 'SPECSHIP_SECTION_END', 'SPECSHIP_SDD_START', 'SPECSHIP_SDD_END']);
   return [...vars].filter((v) => !internal.has(v)).sort().map((v) => `- \`${v}\``).join('\n');

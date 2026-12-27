@@ -9,6 +9,7 @@ jira_issue_REQ-STICKYLINK-001: SSHIP-1613
 jira_fingerprint_REQ-STICKYLINK-001: f8506c93c63e9728
 jira_issue_REQ-STICKYLINK-002: SSHIP-1624
 jira_fingerprint_REQ-STICKYLINK-002: 819112dc7bc6b35b
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: STICKYLINK-DOC -->

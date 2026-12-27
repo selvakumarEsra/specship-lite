@@ -20,6 +20,7 @@ jira_issue_REQ-PIPETRUST-007: SSHIP-402
 jira_fingerprint_REQ-PIPETRUST-007: 3711406a7e8ca556
 jira_issue_REQ-PIPETRUST-008: SSHIP-500
 jira_fingerprint_REQ-PIPETRUST-008: de6b4dbd74baa937
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: PIPETRUST-DOC -->

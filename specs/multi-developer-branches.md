@@ -18,6 +18,7 @@ jira_fingerprint_REQ-MULTIDEV-004: 6953e12d2b6c3a2b
 jira_issue_REQ-MULTIDEV-005: SSHIP-624
 jira_fingerprint_REQ-MULTIDEV-005: a71d8111395be015
 jira_issue_REQ-MULTIDEV-006: SSHIP-694
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: MULTIDEV-DOC -->

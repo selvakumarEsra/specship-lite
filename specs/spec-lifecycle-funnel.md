@@ -18,6 +18,7 @@ jira_issue_REQ-FUNNEL-006: SSHIP-1097
 jira_fingerprint_REQ-FUNNEL-006: e2cf8f29890aa414
 jira_issue_REQ-FUNNEL-007: SSHIP-1102
 jira_fingerprint_REQ-FUNNEL-007: 9f7bbe86fb20249c
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: SPEC-FUNNEL-DOC -->

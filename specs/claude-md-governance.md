@@ -11,6 +11,7 @@ jira_issue_REQ-CLAUDEMD-003: SSHIP-171
 jira_fingerprint_REQ-CLAUDEMD-003: 3a4d01a5da91aafb
 jira_issue_REQ-CLAUDEMD-004: SSHIP-174
 jira_fingerprint_REQ-CLAUDEMD-004: 85074963f73fba9b
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: CLAUDEMD-DOC -->

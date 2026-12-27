@@ -75,9 +75,9 @@ describe('REQ-AUDFIX-001 — --skip-index is honored on a project-local install'
     const capture = (chunk: unknown) => { out += String(chunk); return true; };
     vi.spyOn(process.stdout, 'write').mockImplementation(capture as typeof process.stdout.write);
     vi.spyOn(process.stderr, 'write').mockImplementation(capture as typeof process.stderr.write);
-    const clack = await import('@clack/prompts');
+    const clack = await import('../src/ui/prompts');
     const outcome = await runInstallerWithOptions(
-      { target: 'claude', location: 'local', yes: true, skipIndex },
+      { target: 'gemini', location: 'local', yes: true, skipIndex },
       { clack },
     );
     vi.restoreAllMocks();
@@ -95,7 +95,7 @@ describe('REQ-AUDFIX-001 — --skip-index is honored on a project-local install'
     expect(outcome?.indexed).toBe(false);
     expect(fs.existsSync(path.join(tmpCwd, '.specship'))).toBe(false);
     // The wiring itself still happened.
-    expect(fs.existsSync(path.join(tmpCwd, '.mcp.json'))).toBe(true);
+    expect(fs.existsSync(path.join(tmpCwd, '.gemini', 'settings.json'))).toBe(true);
   }, 60_000);
 
   it('REQ-AUDFIX-001.A2: the summary names the skip as the user\'s choice and the closing hint says how to index later', async () => {

@@ -620,6 +620,10 @@ export const SPEC_KINDS = [
   // rules/invariants, decisions, and constraints. Its `type` (term / rule /
   // decision / constraint) lives in the spec's `metadata` (REQ-DOMAIN-001).
   'domain',
+  // A property (`REQ-X.P<N>` under `## Properties`) — a statement that must
+  // hold for every valid input, with kind / target / inputs / oracle / covers
+  // in its metadata (PROP-DOC, REQ-PROP-001).
+  'property',
 ] as const;
 
 export type SpecKind = (typeof SPEC_KINDS)[number];
@@ -948,7 +952,7 @@ export interface WorkflowEvent {
  * Kinds of nodes a workflow DAG can contain (v1 subset — no `command` or
  * `loop` per the Archon adoption plan).
  */
-export type WorkflowNodeKind = 'prompt' | 'bash' | 'script' | 'approval' | 'cancel';
+export type WorkflowNodeKind = 'prompt' | 'bash' | 'script' | 'approval' | 'cancel' | 'gate';
 
 /**
  * An isolation environment (git worktree) owned by a workflow run.

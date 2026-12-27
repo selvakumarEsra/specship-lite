@@ -26,6 +26,7 @@ jira_issue_REQ-GEMINI-010: SSHIP-70
 jira_fingerprint_REQ-GEMINI-010: c6eadc7467e6773f
 jira_issue_REQ-GEMINI-011: SSHIP-76
 jira_fingerprint_REQ-GEMINI-011: f1c62d153309609d
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: GEMINI-TARGET-DOC -->

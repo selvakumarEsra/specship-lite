@@ -468,3 +468,22 @@ CREATE TABLE IF NOT EXISTS reflect_proposals (
 
 CREATE INDEX IF NOT EXISTS idx_reflect_proposals_state ON reflect_proposals(state);
 CREATE INDEX IF NOT EXISTS idx_reflect_proposals_severity ON reflect_proposals(severity);
+
+-- Telemetry outbox (TELEM-DOC, REQ-TELEM-001): versioned JSON events written by
+-- deterministic sources (`specship telemetry emit`, the run report) and drained
+-- by one sender (`specship-telemetry` MCP server or `specship telemetry flush`).
+-- `envelope` is the already-allowlisted event; status is
+-- pending | sent | rejected | withheld. Mirrors migration 14.
+CREATE TABLE IF NOT EXISTS telemetry_outbox (
+    event_id    TEXT PRIMARY KEY,
+    schema      TEXT NOT NULL,
+    run_id      TEXT,
+    envelope    TEXT NOT NULL,
+    status      TEXT NOT NULL DEFAULT 'pending',
+    attempts    INTEGER NOT NULL DEFAULT 0,
+    last_error  TEXT,
+    created_at  INTEGER NOT NULL,
+    sent_at     INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_telemetry_outbox_status ON telemetry_outbox(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_telemetry_outbox_run ON telemetry_outbox(run_id);

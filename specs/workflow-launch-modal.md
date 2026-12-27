@@ -9,6 +9,7 @@ jira_issue_REQ-WF-LAUNCH-002: SSHIP-1788
 jira_fingerprint_REQ-WF-LAUNCH-002: 28ec6d8711e636eb
 jira_issue_REQ-WF-LAUNCH-003: SSHIP-1797
 jira_fingerprint_REQ-WF-LAUNCH-003: c3517ebe6ff94eed
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: WF-LAUNCH-DOC -->

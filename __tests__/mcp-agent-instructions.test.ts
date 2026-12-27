@@ -1,11 +1,10 @@
 /**
  * REQ-AGENTSWITCH-002 — agent-facing text names the active agent's tools and
- * files. The MCP `initialize` instructions are chosen from the connecting
- * client: Gemini CLI sees its own read/search tools and `GEMINI.md`; Claude
- * Code and an unknown client get today's text byte for byte. The session
- * cheatsheet follows the same rule.
+ * files. SpecShip-lite is Gemini-only (REQ-LITE-010.A5): Gemini CLI, a client
+ * that names another agent, and an unknown client all get the Gemini-shaped
+ * text — its own read/search tools and `GEMINI.md`, never Claude Code's. The
+ * session cheatsheet follows the same rule.
  */
-
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createHash } from 'crypto';
 import * as fs from 'fs';
@@ -21,12 +20,12 @@ import {
   renderServerInstructions,
   resolveServerInstructions,
 } from '../src/mcp/server-instructions';
-import { CLAUDE_CODE_TRAITS, GEMINI_CLI_TRAITS } from '../src/activation/hook-output';
+import { GEMINI_CLI_TRAITS } from '../src/activation/hook-output';
 import { CHEATSHEET_TEXT, buildCheatsheetPayload, cheatsheetText } from '../src/activation/cheatsheet';
 
-/** sha256 of the instruction text as shipped before REQ-AGENTSWITCH-002. */
-const SHIPPED_FULL_SHA = 'b59ced64020e2731ee340b0b10354525427c1444910a5fa2565bc9ea519eb1b0';
-const SHIPPED_LITE_SHA = '8738e69c5ae0d539670bf61ca28f12cfdb34cf63b67644accf12dd5ba0ad4f1d';
+/** sha256 of the Gemini-shaped default instruction text (SpecShip-lite, REQ-LITE-010.A5). */
+const SHIPPED_FULL_SHA = '30e3f89992be14c965475a997f50c0eae3dfe2e856c1d9a1b90f0cbd0d9688aa';
+const SHIPPED_LITE_SHA = '21be39e3f06f82e23cfcff9ff82954821c263cc1171412bd7dd5e101c70c6eb7';
 const sha = (s: string): string => createHash('sha256').update(s).digest('hex');
 
 function fakeTransport() {
@@ -82,46 +81,50 @@ describe('MCP instructions follow the connecting client (REQ-AGENTSWITCH-002)', 
     return results[0]?.instructions ?? '';
   }
 
+  const CLAUDE_WORDING = /Read\/Grep|Grep\/Glob\/Read|Read-ing|CLAUDE\.md|Claude Code/;
+
   async function reqAgentswitch002A1(): Promise<void> {
     // Gemini CLI: its own read/search tools and memory file; none of Claude's.
     const gemini = await instructionsFor({ name: 'gemini-cli-mcp-client', version: '0.28.0' });
     for (const name of ['read_file', 'grep_search', 'glob', 'GEMINI.md', 'Gemini CLI']) {
       expect(gemini).toContain(name);
     }
-    expect(gemini).not.toMatch(/Read\/Grep|Grep\/Glob\/Read|Read-ing|CLAUDE\.md|Claude Code/);
+    expect(gemini).not.toMatch(CLAUDE_WORDING);
+    expect(gemini).toBe(SERVER_INSTRUCTIONS);
 
-    // Claude Code and an unknown client: today's text byte for byte.
+    // Any other client — even one naming Claude Code — and no client at all
+    // get the same Gemini-shaped default text (Gemini is the only host).
     expect(await instructionsFor({ name: 'claude-code', version: '2.1.0' })).toBe(SERVER_INSTRUCTIONS);
     expect(await instructionsFor({ name: 'some-other-client' })).toBe(SERVER_INSTRUCTIONS);
     expect(await instructionsFor(undefined)).toBe(SERVER_INSTRUCTIONS);
     expect(sha(SERVER_INSTRUCTIONS)).toBe(SHIPPED_FULL_SHA);
     expect(sha(LITE_SERVER_INSTRUCTIONS)).toBe(SHIPPED_LITE_SHA);
 
-    // Every tier: the default host is untouched, Gemini gets its own names.
+    // Every tier: the default host is Gemini, and its text names Gemini's tools.
     expect(renderServerInstructions('lite')).toBe(LITE_SERVER_INSTRUCTIONS);
-    expect(renderServerInstructions('lite', CLAUDE_CODE_TRAITS)).toBe(LITE_SERVER_INSTRUCTIONS);
-    expect(renderServerInstructions('full', CLAUDE_CODE_TRAITS)).toBe(SERVER_INSTRUCTIONS);
-    const liteGemini = renderServerInstructions('lite', GEMINI_CLI_TRAITS);
-    expect(liteGemini).toContain('`grep_search`/`glob`/`read_file`');
-    expect(liteGemini).toContain('GEMINI.md');
-    expect(liteGemini).not.toMatch(/Grep\/Glob\/Read/);
+    expect(renderServerInstructions('lite', GEMINI_CLI_TRAITS)).toBe(LITE_SERVER_INSTRUCTIONS);
+    expect(renderServerInstructions('full', GEMINI_CLI_TRAITS)).toBe(SERVER_INSTRUCTIONS);
+    expect(LITE_SERVER_INSTRUCTIONS).toContain('`grep_search`/`glob`/`read_file`');
+    expect(LITE_SERVER_INSTRUCTIONS).toContain('GEMINI.md');
+    expect(LITE_SERVER_INSTRUCTIONS).not.toMatch(CLAUDE_WORDING);
 
     // The proxy's handshake path resolves through the same function.
-    expect(resolveServerInstructions(null, 'gemini')).toBe(renderServerInstructions('full', GEMINI_CLI_TRAITS));
+    expect(resolveServerInstructions(null, 'gemini')).toBe(SERVER_INSTRUCTIONS);
     expect(resolveServerInstructions(null, 'claude')).toBe(SERVER_INSTRUCTIONS);
     expect(resolveServerInstructions(null)).toBe(SERVER_INSTRUCTIONS);
   }
 
-  it('REQ-AGENTSWITCH-002.A1: Gemini gets its tools and GEMINI.md; Claude/unknown get today\'s text', reqAgentswitch002A1);
+  it('REQ-AGENTSWITCH-002.A1: Gemini, any other client and an unknown client all get Gemini\'s tools and GEMINI.md', reqAgentswitch002A1);
 
   function cheatsheetFollowsHost(): void {
     expect(cheatsheetText()).toBe(CHEATSHEET_TEXT);
-    expect(cheatsheetText(CLAUDE_CODE_TRAITS)).toBe(CHEATSHEET_TEXT);
+    expect(cheatsheetText(GEMINI_CLI_TRAITS)).toBe(CHEATSHEET_TEXT);
     expect(buildCheatsheetPayload({}, {})?.systemMessage).toBe(CHEATSHEET_TEXT);
     const gemini = buildCheatsheetPayload({}, {}, GEMINI_CLI_TRAITS)?.systemMessage ?? '';
     expect(gemini).toContain('Explore before you read_file/grep_search:');
     expect(gemini).not.toContain('Read/Grep');
+    expect(CHEATSHEET_TEXT).not.toContain('Read/Grep');
   }
 
-  it('REQ-AGENTSWITCH-002: the cheatsheet names the host\'s tools; no host keeps today\'s text', cheatsheetFollowsHost);
+  it('REQ-AGENTSWITCH-002: the cheatsheet names Gemini\'s tools, with or without a host', cheatsheetFollowsHost);
 });

@@ -1,6 +1,7 @@
 /**
- * REQ-AGENTSWITCH-016 (specs/agent-switch.md) — the Claude Code plugin and the
- * Gemini CLI extension match what `specship install` wires.
+ * REQ-AGENTSWITCH-016 (specs/agent-switch.md) — the Gemini CLI extension
+ * matches what `specship install` wires. SpecShip-lite ships no Claude Code
+ * plugin (REQ-LITE-012.A1).
  */
 import { describe, it, expect } from 'vitest';
 import * as fs from 'fs';
@@ -15,25 +16,7 @@ function geminiAvailable(): boolean {
   try { execFileSync('gemini', ['--version'], { stdio: 'ignore', timeout: 20000 }); return true; } catch { return false; }
 }
 
-describe('REQ-AGENTSWITCH-016 — plugin and extension parity', () => {
-  it('REQ-AGENTSWITCH-016.A1: the plugin hooks equal what install --target claude writes', reqAgentswitch016A1);
-  function reqAgentswitch016A1(): void {
-    const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'sync-claude-plugin.mjs'), '--check'], { encoding: 'utf-8' });
-    expect(r.status, r.stderr || r.stdout).toBe(0);
-    const commands = JSON.stringify(read('hooks/hooks.json'));
-    for (const c of ['specship sync --quiet', 'specship cheatsheet', 'specship spec-nudge', 'specship steer-nudge', 'specship search-intercept', '--drift-summary']) {
-      expect(commands).toContain(c);
-    }
-  }
-
-  it('REQ-AGENTSWITCH-016.A2: the plugin enables no integration and carries the package version', reqAgentswitch016A2);
-  function reqAgentswitch016A2(): void {
-    const plugin = read('.claude-plugin/plugin.json');
-    expect(plugin.version).toBe(pkg.version);
-    expect(plugin.mcpServers?.specship?.command).toBe('specship');
-    expect(plugin.mcpServers.specship.env?.SPECSHIP_INTEGRATIONS).toBeUndefined();
-  }
-
+describe('REQ-AGENTSWITCH-016 — extension parity', () => {
   it('REQ-AGENTSWITCH-016.A3: the built Gemini extension carries the MCP server, commands, skills, agent and context', reqAgentswitch016A3, 120_000);
   function reqAgentswitch016A3(): void {
     const dir = path.join(ROOT, 'gemini-extension');
@@ -45,7 +28,7 @@ describe('REQ-AGENTSWITCH-016 — plugin and extension parity', () => {
     for (const cmd of ['spec', 'check', 'explore', 'learn', 'day']) {
       expect(fs.existsSync(path.join(dir, 'commands', 'specship', `${cmd}.toml`)), cmd).toBe(true);
     }
-    for (const f of ['skills/spec-author/SKILL.md', 'skills/design-md/SKILL.md', 'agents/specship-explorer.md', 'GEMINI.md', 'hooks/hooks.json']) {
+    for (const f of ['skills/spec-author/SKILL.md', 'agents/specship-explorer.md', 'GEMINI.md', 'hooks/hooks.json']) {
       expect(fs.existsSync(path.join(dir, f)), f).toBe(true);
     }
     expect(read('gemini-extension/hooks/hooks.json').hooks.BeforeAgent).toBeDefined();
@@ -53,6 +36,37 @@ describe('REQ-AGENTSWITCH-016 — plugin and extension parity', () => {
     if (geminiAvailable()) {
       const v = spawnSync('gemini', ['extensions', 'validate', dir], { encoding: 'utf-8', env: { ...process.env, GEMINI_API_KEY: process.env.GEMINI_API_KEY || 'placeholder-not-used' }, timeout: 60000 });
       expect(`${v.stdout}${v.stderr}`).toMatch(/successfully validated/);
+    }
+  }
+
+  it('REQ-LITE-012.A1: no Claude plugin manifest, Claude hook manifest or statusline command ships', reqLite012A1);
+  function reqLite012A1(): void {
+    expect(fs.existsSync(path.join(ROOT, '.claude-plugin'))).toBe(false);
+    expect(fs.existsSync(path.join(ROOT, 'hooks', 'hooks.json'))).toBe(false);
+    expect(pkg.files).not.toContain('.claude-plugin');
+    const cli = fs.readFileSync(path.join(ROOT, 'src', 'bin', 'specship.ts'), 'utf-8');
+    expect(cli).not.toMatch(/\.command\('statusline'\)/);
+  }
+
+  it('REQ-LITE-012.A2: the extension ships exactly the spec-author skill', reqLite012A2);
+  function reqLite012A2(): void {
+    const skills = fs.readdirSync(path.join(ROOT, 'gemini-extension', 'skills'));
+    expect(skills).toEqual(['spec-author']);
+  }
+
+  it('REQ-LITE-012.A4: no shipped command or skill names a Claude tool prefix, Claude path or designer tool', reqLite012A4);
+  function reqLite012A4(): void {
+    const dir = path.join(ROOT, 'gemini-extension');
+    const files = (fs.readdirSync(dir, { recursive: true }) as string[])
+      .map(String)
+      .filter((f) => f.startsWith('commands') || f.startsWith('skills'))
+      .filter((f) => fs.statSync(path.join(dir, f)).isFile());
+    expect(files.length).toBeGreaterThan(5);
+    for (const f of files) {
+      const body = fs.readFileSync(path.join(dir, f), 'utf-8');
+      expect(body, f).not.toMatch(/mcp__specship__/);
+      expect(body, f).not.toMatch(/~\/\.claude\b|(^|[\s`(])\.claude\//m);
+      expect(body, f).not.toMatch(/\bdesigner_\w+/);
     }
   }
 });

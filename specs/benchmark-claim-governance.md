@@ -9,6 +9,7 @@ jira_issue_REQ-BENCH-002: SSHIP-116
 jira_fingerprint_REQ-BENCH-002: 48aec1747c6aaa65
 jira_issue_REQ-BENCH-003: SSHIP-120
 jira_fingerprint_REQ-BENCH-003: 62e92bf483f0ac06
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: BENCH-CLAIM-DOC -->

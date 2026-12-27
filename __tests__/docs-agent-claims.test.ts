@@ -14,9 +14,9 @@ import { spawnSync } from 'child_process';
 
 const ROOT = path.join(__dirname, '..');
 
-/** README.md, CLAUDE.md and every .md/.mdx page of the documentation site. */
+/** README.md, GEMINI.md and every .md/.mdx page of the documentation site. */
 function agentClaimDocs(): string[] {
-  const out = [path.join(ROOT, 'README.md'), path.join(ROOT, 'CLAUDE.md')];
+  const out = [path.join(ROOT, 'README.md'), path.join(ROOT, 'GEMINI.md')];
   const walk = (dir: string): void => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const p = path.join(dir, e.name);
@@ -52,14 +52,6 @@ function reqAgentswitch015A1(): void {
     });
   }
   expect(offenders, `stale agent claims:\n${offenders.join('\n')}`).toEqual([]);
-}
-
-function reqAgentswitch015A2(): void {
-  for (const rel of ['README.md', 'site/src/content/docs/getting-started/configuration.md']) {
-    const text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-    expect(text, `${rel} documents SPECSHIP_AUTO_MIGRATE`).toContain('SPECSHIP_AUTO_MIGRATE');
-    expect(text, `${rel} documents "autoMigrate"`).toContain('autoMigrate');
-  }
 }
 
 function reqAgentswitch015A3(): void {
@@ -110,6 +102,5 @@ function reqAgentswitch015A3(): void {
 
 describe('docs describe what each agent gets (AGENTSWITCH-DOC)', () => {
   it('REQ-AGENTSWITCH-015.A1: no page calls Gemini MCP-only or SpecShip Claude Code only', reqAgentswitch015A1);
-  it('REQ-AGENTSWITCH-015.A2: README and configuration reference document the auto-migrate opt-out', reqAgentswitch015A2);
   it('REQ-AGENTSWITCH-015.A3: the offline wrappers forward the agent choice to the bundle installer', reqAgentswitch015A3);
 });

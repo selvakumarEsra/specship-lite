@@ -15,6 +15,7 @@ jira_issue_REQ-TRIAGE-004: SSHIP-1144
 jira_fingerprint_REQ-TRIAGE-004: 3dfd970272c937aa
 jira_issue_REQ-TRIAGE-005: SSHIP-1148
 jira_fingerprint_REQ-TRIAGE-005: 271d98c9d0dbfa84
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: TRIAGE-DOC -->

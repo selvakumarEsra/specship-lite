@@ -1,0 +1,54 @@
+requirement: REQ-GATE-002
+criteria:
+  A1: EXAMPLE — a missing and a corrupt file, two fixed cases
+  A2: PROPERTY P1
+  A3: EXAMPLE — atomic rename and history append, one sequence
+targets:
+  src/guard/work-state.ts:applyTransition:
+    round-trip: DOES NOT APPLY — a table lookup; P1 checks it against an independent table model
+    idempotence: DOES NOT APPLY — a table lookup; P1 checks it against an independent table model
+    conservation: DOES NOT APPLY — a table lookup; P1 checks it against an independent table model
+    invariant: DOES NOT APPLY — a table lookup; P1 checks it against an independent table model
+    metamorphic: DOES NOT APPLY — a table lookup; P1 checks it against an independent table model
+    model: COVERED BY P1 — P1 compares against a lookup-table model
+    monotonic: DOES NOT APPLY — a table lookup; P1 checks it against an independent table model
+    total: COVERED BY P1 — P1 draws every state and every command
+    authorization: DOES NOT APPLY — a table lookup; P1 checks it against an independent table model
+    stateful: APPLIES P1
+  src/guard/work-state.ts:transitionWorkState:
+    round-trip: DOES NOT APPLY — the file-backed transition; P1 drives it through command sequences
+    idempotence: DOES NOT APPLY — the file-backed transition; P1 drives it through command sequences
+    conservation: DOES NOT APPLY — the file-backed transition; P1 drives it through command sequences
+    invariant: COVERED BY P1 — a refused command leaves the stored state unchanged
+    metamorphic: DOES NOT APPLY — the file-backed transition; P1 drives it through command sequences
+    model: DOES NOT APPLY — the file-backed transition; P1 drives it through command sequences
+    monotonic: DOES NOT APPLY — the file-backed transition; P1 drives it through command sequences
+    total: DOES NOT APPLY — the file-backed transition; P1 drives it through command sequences
+    authorization: DOES NOT APPLY — the file-backed transition; P1 drives it through command sequences
+    stateful: APPLIES P1
+  src/guard/work-state.ts:readWorkState:
+    round-trip: DOES NOT APPLY — reads one file; A1 covers missing and corrupt
+    idempotence: DOES NOT APPLY — reads one file; A1 covers missing and corrupt
+    conservation: DOES NOT APPLY — reads one file; A1 covers missing and corrupt
+    invariant: DOES NOT APPLY — reads one file; A1 covers missing and corrupt
+    metamorphic: DOES NOT APPLY — reads one file; A1 covers missing and corrupt
+    model: DOES NOT APPLY — reads one file; A1 covers missing and corrupt
+    monotonic: DOES NOT APPLY — reads one file; A1 covers missing and corrupt
+    total: DOES NOT APPLY — reads one file; A1 covers missing and corrupt
+    authorization: DOES NOT APPLY — reads one file; A1 covers missing and corrupt
+    stateful: COVERED BY P1 — P1 reads the stored state after every command
+  src/guard/work-state.ts:writeWorkState:
+    round-trip: COVERED BY P1 — every command writes then reads the state back
+    idempotence: DOES NOT APPLY — one atomic write; A3 covers it
+    conservation: DOES NOT APPLY — one atomic write; A3 covers it
+    invariant: DOES NOT APPLY — one atomic write; A3 covers it
+    metamorphic: DOES NOT APPLY — one atomic write; A3 covers it
+    model: DOES NOT APPLY — one atomic write; A3 covers it
+    monotonic: DOES NOT APPLY — one atomic write; A3 covers it
+    total: DOES NOT APPLY — one atomic write; A3 covers it
+    authorization: DOES NOT APPLY — one atomic write; A3 covers it
+    stateful: DOES NOT APPLY — one atomic write; A3 covers it
+signals:
+  spec:word:REQ-GATE-002:only: COVERED BY P1
+  spec:word:REQ-GATE-002:every: COVERED BY P1
+  spec:word:REQ-GATE-002.A2:only: COVERED BY P1

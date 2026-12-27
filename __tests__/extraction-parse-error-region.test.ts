@@ -45,14 +45,15 @@ const CLEAN = [
   '',
 ].join('\n');
 
-/** Files that lost declarations before REQ-HTMLLEX-001. */
+/**
+ * Files that lost declarations before REQ-HTMLLEX-001. The three design-md
+ * files on the original list were removed with the designer surface
+ * (REQ-LITE-004); these are the survivors.
+ */
 const PREVIOUSLY_AFFECTED = [
   'src/activation/cheatsheet.ts',
-  'src/design-md/extract.ts',
-  'src/design-md/check.ts',
   'src/jira/spec-generator.ts',
   'src/extraction/tree-sitter.ts',
-  '__tests__/design-md-upkeep.test.ts',
   '__tests__/docs-reference.test.ts',
   '__tests__/installer-targets.test.ts',
   '__tests__/criterion-ids.test.ts',
@@ -170,6 +171,6 @@ describe('parse-error-region warnings (REQ-HTMLLEX-003)', () => {
   it('a malformed function yields a parse_error_region warning with file and start line (REQ-HTMLLEX-003.A1)', reqHtmllex003A1);
   it('local constants inside a program-level error region do not mask the warning (REQ-HTMLLEX-003.A1)', reqHtmllex003A1LocalsDoNotMask);
   it('an error region enclosed by an extracted function stays silent (REQ-HTMLLEX-003.A1)', reqHtmllex003A1EnclosedRegionSilent);
-  it('clean files and the nine previously affected files emit no warning (REQ-HTMLLEX-003.A2)', reqHtmllex003A2);
+  it('clean files and the previously affected files emit no warning (REQ-HTMLLEX-003.A2)', reqHtmllex003A2);
   it('index and sync report the warned-file count, store all nodes, persist no count (REQ-HTMLLEX-003.A3)', reqHtmllex003A3, 60_000);
 });

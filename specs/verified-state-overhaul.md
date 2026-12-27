@@ -16,6 +16,7 @@ jira_issue_REQ-VSTATE-005: SSHIP-342
 jira_fingerprint_REQ-VSTATE-005: 7172e041c6528554
 jira_issue_REQ-VSTATE-006: SSHIP-346
 jira_fingerprint_REQ-VSTATE-006: c5ac0e16f2b908cc
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: VSTATE-DOC -->

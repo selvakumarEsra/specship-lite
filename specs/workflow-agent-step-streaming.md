@@ -10,6 +10,7 @@ jira_issue_REQ-WFSTREAM-002: SSHIP-1669
 jira_fingerprint_REQ-WFSTREAM-002: 04c5dad551fd0e70
 jira_issue_REQ-WFSTREAM-003: SSHIP-1678
 jira_fingerprint_REQ-WFSTREAM-003: c34b2ba32f60b4c4
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: WF-STREAM-DOC -->

@@ -28,6 +28,7 @@ jira_issue_REQ-THRU-011: SSHIP-474
 jira_fingerprint_REQ-THRU-011: 570634fb70a9272a
 jira_issue_REQ-THRU-012: SSHIP-477
 jira_fingerprint_REQ-THRU-012: 2182df356040399e
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: THROUGHPUT-DOC -->

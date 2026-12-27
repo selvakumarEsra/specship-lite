@@ -82,6 +82,22 @@ export function buildHookDenyDecision(reason: string): string {
 }
 
 /**
+ * Environment variables a host sets on the shell commands its agent runs
+ * (GUARD-DOC, REQ-GUARD-007). Gemini CLI sets `GEMINI_CLI=1`. The approval
+ * commands refuse to run when one is present, so an agent cannot record an
+ * approval even through a shell the hook did not see.
+ */
+export const AGENT_SHELL_ENV_MARKERS: readonly string[] = ['GEMINI_CLI'];
+
+/** True when the environment says an agent's shell is running this process. */
+export function isAgentShell(env: NodeJS.ProcessEnv = process.env): boolean {
+  return AGENT_SHELL_ENV_MARKERS.some((k) => {
+    const v = env[k];
+    return v !== undefined && v !== '' && v !== '0';
+  });
+}
+
+/**
  * Host-shaped traits derived from a hook payload — the one place that peeks
  * at `hook_event_name` to decide whether we're serving Claude Code or Gemini
  * CLI. Shared code (`search-intercept`, `bin/specship`) consumes the traits
@@ -222,10 +238,16 @@ export const GEMINI_CLI_TRAITS: HostTraits = {
  * The profile code uses when no host is known (REQ-AGENTSWITCH-001): Claude
  * Code, so every pre-adapter caller keeps its exact output.
  */
-export const DEFAULT_HOST_TRAITS: HostTraits = CLAUDE_CODE_TRAITS;
+/**
+ * SpecShip-lite is Gemini-first (REQ-LITE-010.A5): Gemini CLI is the default
+ * and the only registered host. The Claude Code profile stays defined so a
+ * transcript or payload that names it can still be read, but nothing
+ * defaults to it, installs for it, or writes its memory file.
+ */
+export const DEFAULT_HOST_TRAITS: HostTraits = GEMINI_CLI_TRAITS;
 
 /** Every host profile, in registry order. */
-export const ALL_HOST_TRAITS: readonly HostTraits[] = [CLAUDE_CODE_TRAITS, GEMINI_CLI_TRAITS];
+export const ALL_HOST_TRAITS: readonly HostTraits[] = [GEMINI_CLI_TRAITS];
 
 /**
  * The profile for an agent id (`claude`, `gemini`); {@link DEFAULT_HOST_TRAITS}
@@ -238,8 +260,8 @@ export function hostTraitsFor(id: string | null | undefined): HostTraits {
 /**
  * The agents a project is set up for (REQ-AGENTSWITCH-003): every host whose
  * root memory file or project config directory exists at `projectRoot`, in
- * registry order. A project carrying neither is treated as Claude Code's, the
- * default host, so pre-adapter projects keep their exact behaviour.
+ * registry order. A project carrying neither is treated as the default host's
+ * (Gemini CLI).
  */
 export function agentsInProject(projectRoot: string): HostTraits[] {
   const present = ALL_HOST_TRAITS.filter(
@@ -253,9 +275,8 @@ export function agentsInProject(projectRoot: string): HostTraits[] {
 const GEMINI_EVENTS = new Set(['BeforeAgent', 'BeforeTool', 'AfterTool']);
 
 /**
- * How to FORMAT the reply to a hook payload. Falls back to Claude Code traits
- * for payloads naming no (or a shared) event — the backward-compatibility
- * contract of REQ-AGENTADAPT-002.A2. That fallback is a formatting default,
+ * How to FORMAT the reply to a hook payload. Falls back to the default host
+ * (Gemini CLI) for payloads naming no (or a shared) event. That fallback is a formatting default,
  * not evidence: use {@link detectHookAgent} to ask which agent sent it.
  */
 export function deriveHostTraits(payload: HookPayload): HostTraits {

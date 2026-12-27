@@ -21,6 +21,7 @@ jira_issue_REQ-AUDFIX-008: SSHIP-168
 jira_fingerprint_REQ-AUDFIX-008: 49a84385ea5ce48b
 jira_issue_REQ-AUDFIX-009: SSHIP-171
 jira_fingerprint_REQ-AUDFIX-009: f4f190bb333019c5
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: AUDFIX-DOC -->

@@ -17,6 +17,7 @@ jira_issue_REQ-LOWEND-006: SSHIP-211
 jira_fingerprint_REQ-LOWEND-006: ab6ef643e795e0cf
 jira_issue_REQ-LOWEND-007: SSHIP-215
 jira_fingerprint_REQ-LOWEND-007: 799a94360f749a19
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: LOWEND-DOC -->

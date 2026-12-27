@@ -11,6 +11,7 @@ jira_issue_REQ-EXTSIZE-002: SSHIP-908
 jira_fingerprint_REQ-EXTSIZE-002: 9c9f575f7a901ab3
 jira_issue_REQ-EXTSIZE-003: SSHIP-913
 jira_fingerprint_REQ-EXTSIZE-003: 8fd881ae5a771cb1
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: EXTSIZE-DOC -->

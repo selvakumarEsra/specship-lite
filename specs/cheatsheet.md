@@ -18,6 +18,7 @@ jira_issue_REQ-CHEAT-006: SSHIP-156
 jira_fingerprint_REQ-CHEAT-006: a3620abf62f0bc8c
 jira_issue_REQ-CHEAT-007: SSHIP-159
 jira_fingerprint_REQ-CHEAT-007: 5be39b1beeb9e4fd
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: CHEATSHEET-DOC -->

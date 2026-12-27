@@ -7,6 +7,7 @@ jira_issue_REQ-INSTALL-INTEG-001: SSHIP-494
 jira_fingerprint_REQ-INSTALL-INTEG-001: d3eaae2ebfeb54bf
 jira_issue_REQ-INSTALL-INTEG-002: SSHIP-500
 jira_fingerprint_REQ-INSTALL-INTEG-002: 3262d68ac96c58cd
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: INSTALL-INTEG-SETUP-DOC -->

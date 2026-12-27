@@ -1,0 +1,44 @@
+requirement: REQ-GUARD-002
+criteria:
+  A1: COVERED BY P2
+  A2: PROPERTY P1
+  A3: EXAMPLE — the hook output shape for one deny and one allow
+targets:
+  src/guard/guardrails.ts:decideWrite:
+    round-trip: DOES NOT APPLY — a path and state decision; P1 and P2 state it
+    idempotence: DOES NOT APPLY — a path and state decision; P1 and P2 state it
+    conservation: DOES NOT APPLY — a path and state decision; P1 and P2 state it
+    invariant: DOES NOT APPLY — a path and state decision; P1 and P2 state it
+    metamorphic: DOES NOT APPLY — a path and state decision; P1 and P2 state it
+    model: DOES NOT APPLY — a path and state decision; P1 and P2 state it
+    monotonic: DOES NOT APPLY — a path and state decision; P1 and P2 state it
+    total: COVERED BY P2 — every state, bypass flag and generated path is decided
+    authorization: APPLIES P1, P2
+    stateful: DOES NOT APPLY — a path and state decision; P1 and P2 state it
+  src/guard/guardrails.ts:isGuardFile:
+    round-trip: DOES NOT APPLY — a fixed list match; P1 runs it through decideWrite
+    idempotence: DOES NOT APPLY — a fixed list match; P1 runs it through decideWrite
+    conservation: DOES NOT APPLY — a fixed list match; P1 runs it through decideWrite
+    invariant: DOES NOT APPLY — a fixed list match; P1 runs it through decideWrite
+    metamorphic: DOES NOT APPLY — a fixed list match; P1 runs it through decideWrite
+    model: DOES NOT APPLY — a fixed list match; P1 runs it through decideWrite
+    monotonic: DOES NOT APPLY — a fixed list match; P1 runs it through decideWrite
+    total: DOES NOT APPLY — a fixed list match; P1 runs it through decideWrite
+    authorization: COVERED BY P1 — every guard path P1 generates passes through isGuardFile
+    stateful: DOES NOT APPLY — a fixed list match; P1 runs it through decideWrite
+  src/guard/hook.ts:runGuardHook:
+    round-trip: DOES NOT APPLY — parses a payload and calls decideWrite; the A3 example covers the wiring
+    idempotence: DOES NOT APPLY — parses a payload and calls decideWrite; the A3 example covers the wiring
+    conservation: DOES NOT APPLY — parses a payload and calls decideWrite; the A3 example covers the wiring
+    invariant: DOES NOT APPLY — parses a payload and calls decideWrite; the A3 example covers the wiring
+    metamorphic: DOES NOT APPLY — parses a payload and calls decideWrite; the A3 example covers the wiring
+    model: DOES NOT APPLY — parses a payload and calls decideWrite; the A3 example covers the wiring
+    monotonic: DOES NOT APPLY — parses a payload and calls decideWrite; the A3 example covers the wiring
+    total: DOES NOT APPLY — parses a payload and calls decideWrite; the A3 example covers the wiring
+    authorization: DOES NOT APPLY — parses a payload and calls decideWrite; the A3 example covers the wiring
+    stateful: DOES NOT APPLY — parses a payload and calls decideWrite; the A3 example covers the wiring
+signals:
+  spec:word:REQ-GUARD-002:every: COVERED BY P1
+  spec:word:REQ-GUARD-002:only: COVERED BY P2
+  spec:word:REQ-GUARD-002:always: COVERED BY P2
+  spec:word:REQ-GUARD-002.A2:every: COVERED BY P1

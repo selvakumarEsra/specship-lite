@@ -42,3 +42,6 @@ export const FILE_WRITE_TOOLS: readonly string[] = [CANONICAL_TOOLS.edit, CANONI
 export function sqlToolList(names: readonly string[]): string {
   return names.map((n) => `'${n.replace(/'/g, "''")}'`).join(',');
 }
+
+/** The MCP server name SpecShip registers under (e.g. `specship`). */
+export const specshipServerName: string = data.specshipServer;

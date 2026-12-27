@@ -11,6 +11,7 @@ jira_issue_REQ-VEVID-003: SSHIP-1649
 jira_fingerprint_REQ-VEVID-003: b920d109d4c34f73
 jira_issue_REQ-VEVID-004: SSHIP-1654
 jira_fingerprint_REQ-VEVID-004: 2cff6f728a5cb63a
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: VERIFY-EVID-DOC -->

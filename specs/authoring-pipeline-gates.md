@@ -20,6 +20,7 @@ jira_issue_REQ-AUTHG-007: SSHIP-121
 jira_fingerprint_REQ-AUTHG-007: d0690a42ee1d4b9f
 jira_issue_REQ-AUTHG-008: SSHIP-357
 jira_fingerprint_REQ-AUTHG-008: 60a88c1a2ed52f18
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: AUTHG-DOC -->

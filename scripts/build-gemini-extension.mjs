@@ -29,8 +29,8 @@ try {
   process.env.SPECSHIP_INSTALL_DIR = path.join(scratch, 'home', '.specship');
   process.env.SPECSHIP_GEMINI_VERSION = '0.28.0'; // the verified baseline: skills + subagent included
   process.chdir(project);
-  const { geminiTarget } = require(path.join(root, 'dist/installer/targets/gemini.js'));
-  geminiTarget.install('local', { sdd: true, autoAllow: false, installStatusLine: false });
+  const { geminiTarget, renderGeminiAdminPolicyToml } = require(path.join(root, 'dist/installer/targets/gemini.js'));
+  geminiTarget.install('local', { sdd: true });
 
   const gem = path.join(project, '.gemini');
   const settings = JSON.parse(fs.readFileSync(path.join(gem, 'settings.json'), 'utf-8'));
@@ -44,6 +44,11 @@ try {
     fs.rmSync(path.join(out, 'skills', String(marker)));
   }
   fs.copyFileSync(path.join(project, 'GEMINI.md'), path.join(out, 'GEMINI.md'));
+  // REQ-GUARD-015: the managed administrator policy ships with the pack for an
+  // administrator to place in Gemini CLI's system policies directory. It sits in
+  // admin/, not policies/, so the extension itself never loads it.
+  fs.mkdirSync(path.join(out, 'admin'), { recursive: true });
+  fs.writeFileSync(path.join(out, 'admin', 'specship-admin.toml'), renderGeminiAdminPolicyToml());
   fs.writeFileSync(path.join(out, 'hooks', 'hooks.json'), JSON.stringify({ hooks: settings.hooks ?? {} }, null, 2) + '\n');
   const manifest = {
     name: 'specship',

@@ -24,7 +24,7 @@ import {
   geminiVersionSupports,
   renderGeminiExplorerAgent,
 } from '../src/installer/targets/gemini';
-import { SHIPPED_SKILLS } from '../src/installer/targets/claude';
+import { SHIPPED_SKILLS } from '../src/installer/targets/pack';
 
 const ENV_KEYS = ['HOME', 'USERPROFILE', 'APPDATA', 'XDG_CONFIG_HOME', 'SPECSHIP_GEMINI_VERSION'] as const;
 const BIN = path.resolve(__dirname, '../dist/bin/specship.js');
@@ -73,7 +73,7 @@ function reqAgentswitch005A1(): void {
   fs.mkdirSync(path.dirname(userSkill), { recursive: true });
   fs.writeFileSync(userSkill, userBody);
 
-  const result = geminiTarget.install('local', { autoAllow: false });
+  const result = geminiTarget.install('local', {});
   for (const name of SHIPPED_SKILLS) {
     const file = path.join(skills, name);
     expect(fs.existsSync(file), file).toBe(true);
@@ -81,11 +81,12 @@ function reqAgentswitch005A1(): void {
     expect(fs.readFileSync(file, 'utf-8')).not.toMatch(/mcp__specship__/);
   }
   expect(fs.existsSync(path.join(skills, 'spec-author', 'SKILL.md'))).toBe(true);
-  expect(fs.existsSync(path.join(skills, 'design-md', 'SKILL.md'))).toBe(true);
+  // REQ-LITE-012.A2: the skill set is exactly spec-author.
+  expect(fs.readdirSync(skills).filter((d) => d !== 'my-skill')).toEqual(['spec-author']);
   expect((result.notes ?? []).join('\n')).not.toMatch(/skipped skills/);
 
   // Re-running is idempotent.
-  const again = geminiTarget.install('local', { autoAllow: false });
+  const again = geminiTarget.install('local', {});
   for (const name of SHIPPED_SKILLS) {
     expect(again.files.find((f) => f.path === path.join(skills, name))?.action).toBe('unchanged');
   }
@@ -93,7 +94,6 @@ function reqAgentswitch005A1(): void {
   geminiTarget.uninstall('local');
   for (const name of SHIPPED_SKILLS) expect(fs.existsSync(path.join(skills, name))).toBe(false);
   expect(fs.existsSync(path.join(skills, 'spec-author'))).toBe(false);
-  expect(fs.existsSync(path.join(skills, 'design-md'))).toBe(false);
   expect(fs.readFileSync(userSkill, 'utf-8')).toBe(userBody);
 
   // A second uninstall finds nothing of ours left.
@@ -130,7 +130,7 @@ function reqAgentswitch005A2(): void {
 
   // The file install actually writes satisfies the same property.
   process.env.SPECSHIP_GEMINI_VERSION = GEMINI_MIN_AGENTS;
-  const result = geminiTarget.install('local', { autoAllow: false });
+  const result = geminiTarget.install('local', {});
   const agentFile = path.join(geminiAgentsDir('local'), 'specship-explorer.md');
   const written = fs.readFileSync(agentFile, 'utf-8');
   expect(written).toBe(rendered);
@@ -146,16 +146,16 @@ function reqAgentswitch005A3(): void {
   process.env.SPECSHIP_GEMINI_VERSION = '0.27.9';
   expect(geminiVersionSupports('0.27.9', GEMINI_MIN_AGENTS)).toBe(false);
   let result!: ReturnType<typeof geminiTarget.install>;
-  expect(() => { result = geminiTarget.install('local', { autoAllow: false }); }).not.toThrow();
+  expect(() => { result = geminiTarget.install('local', {}); }).not.toThrow();
   expect(fs.existsSync(path.join(geminiAgentsDir('local'), 'specship-explorer.md'))).toBe(false);
   expect(fs.existsSync(geminiSkillsDir('local'))).toBe(false);
   const notes = (result.notes ?? []).join('\n');
   expect(notes).toMatch(new RegExp(`skipped subagent specship-explorer — needs Gemini CLI >= ${GEMINI_MIN_AGENTS.replace(/\./g, '\\.')} \\(found 0\\.27\\.9\\)`));
-  expect(notes).toContain('skipped skills spec-author, design-md');
+  expect(notes).toContain('skipped skill spec-author');
 
   // Unknown version (Gemini not on PATH) is skipped too, never guessed.
   process.env.SPECSHIP_GEMINI_VERSION = 'none';
-  const unknown = (geminiTarget.install('local', { autoAllow: false }).notes ?? []).join('\n');
+  const unknown = (geminiTarget.install('local', {}).notes ?? []).join('\n');
   expect(unknown).toMatch(/skipped subagent specship-explorer — needs Gemini CLI >= 0\.28\.0 \(Gemini CLI version not found\)/);
 
   // CLI level: the real binary prints the skip and exits 0.
@@ -186,20 +186,16 @@ function reqAgentswitch005A1UserSkillKept(): void {
   fs.mkdirSync(path.dirname(mine), { recursive: true });
   fs.writeFileSync(mine, body);
 
-  const installed = geminiTarget.install('local', { autoAllow: false });
+  const installed = geminiTarget.install('local', {});
   expect(fs.readFileSync(mine, 'utf-8')).toBe(body);
   expect(installed.files.find((f) => f.path === mine)?.action).toBe('kept');
-  // The other shipped skill (no user copy) is installed and marked.
-  expect(fs.existsSync(path.join(skills, 'design-md', 'SKILL.md'))).toBe(true);
-  expect(fs.existsSync(path.join(skills, 'design-md', GEMINI_SKILL_MARKER_FILE))).toBe(true);
 
   geminiTarget.uninstall('local');
   expect(fs.readFileSync(mine, 'utf-8')).toBe(body);
-  expect(fs.existsSync(path.join(skills, 'design-md'))).toBe(false);
 }
 
 describe('REQ-AGENTSWITCH-005 — Gemini skills + explorer subagent', () => {
-  it('REQ-AGENTSWITCH-005.A1: a skills-capable Gemini gets spec-author + design-md; uninstall leaves user skills', reqAgentswitch005A1);
+  it('REQ-AGENTSWITCH-005.A1: a skills-capable Gemini gets spec-author; uninstall leaves user skills', reqAgentswitch005A1);
   it('REQ-AGENTSWITCH-005.A1: a user-authored skill at a shipped path is kept by install and uninstall', reqAgentswitch005A1UserSkillKept);
   it('REQ-AGENTSWITCH-005.A2: the installed subagent names specship_explore, never mcp__specship__specship_explore', reqAgentswitch005A2);
   it('REQ-AGENTSWITCH-005.A3: without subagent support the install names the skipped subagent + needed version and exits 0', reqAgentswitch005A3, 90_000);

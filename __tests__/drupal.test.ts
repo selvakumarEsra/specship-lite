@@ -12,6 +12,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { SpecShip } from '../src';
 import { initGrammars, loadAllGrammars } from '../src/extraction/grammars';
 import { drupalResolver } from '../src/resolution/frameworks/drupal';
+import { itIfGrammar } from './helpers/grammar-gate';
 import type { ResolutionContext } from '../src/resolution/types';
 
 // ---------------------------------------------------------------------------
@@ -544,7 +545,8 @@ describe('Drupal end-to-end — route node linked to controller method', () => {
     tmpDir = undefined;
   });
 
-  it('creates a route→controller edge from routing.yml to PHP class', async () => {
+  // The controller is a PHP file — gated on the PHP grammar (REQ-LITE-008).
+  itIfGrammar('php')('creates a route→controller edge from routing.yml to PHP class', async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-drupal-'));
 
     // Minimal composer.json to trigger Drupal detection

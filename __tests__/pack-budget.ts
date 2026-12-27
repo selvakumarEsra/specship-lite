@@ -78,7 +78,21 @@ export const MAX_UNPACKED_BYTES = 6_900_000;
 // design-md skill add 17 files; checked for stale dist files first — none.
 // Raised 600 → 640 (2026-11-05, REQ-AGENTSWITCH-016): 622 files on a clean
 // build — the Gemini extension adds 17.
-export const MAX_FILE_COUNT = 640;
+// Raised 640 → 720 (2026-12-28, CONN-DOC / GATE-DOC / GUARD-DOC, Phase 6):
+// `npm pack --dry-run` lists 709 files after removing six stale carve-out
+// modules from dist/ (installer/auto-migrate, targets/claude*, feature-parity,
+// workflows/agents/claude). Phase 6 adds 49: dist/connectors 16, dist/guard 12,
+// dist/lifecycle 12, the gate runner 2, the specship-build workflow 1, and the
+// start/build/status commands 3 + their Gemini extension TOMLs 3. The other
+// ~20 over 640 came from the Phase 3–5 modules (dist/properties, dist/telemetry,
+// dist/stacks). Packed 2,097,643 B and unpacked 6,075,070 B stay inside budget.
+// Raised 720 → 740 (2026-12-28, BASE-DOC, Phase 0 tooling): a clean build
+// (dist/ deleted first) packs 726 files. BASE-DOC adds 15: dist/nexus 10
+// (config, inventory, check, audit, cli + their .d.ts), dist/baseline 4
+// (report, cli + .d.ts) and nexus-tooling.json, the reviewed tooling list the
+// audit reads by default. Packed 2,136,334 B and unpacked 6,217,376 B stay
+// inside budget; no stale dist files.
+export const MAX_FILE_COUNT = 740;
 
 /** REQ-SLIM-002.A4's own ceiling, independent of the ratchet above. */
 export const SLIM_A4_UNPACKED_CEILING = 7_000_000;

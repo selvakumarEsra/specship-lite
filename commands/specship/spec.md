@@ -1,7 +1,7 @@
 ---
-description: Intent door — view, list, capture or review ideas, author, fast-path, design, implement, review, or extend a spec. No arg = the spec funnel; a SPEC_ID = that spec's detail; `idea`/`ideas`/`list`/`new`/`fast`/`design`/`implement`/`review`/`triage`/`behaviour`/`domain` run the matching flow.
-argument-hint: "<SPEC_ID> | idea <one-liner> | ideas | list | new <desc> | fast <desc> | design <URL | intent> | implement <ID> | review <ID> | triage <prompt> | behaviour <ID> | domain"
-allowed-tools: Read, Edit, Write, Bash, mcp__specship__specship_spec, mcp__specship__specship_node, mcp__specship__specship_explore, mcp__specship__specship_search, mcp__specship__specship_link_assert, mcp__specship__specship_link_verify, mcp__specship__specship_drifted, mcp__specship__designer_session, mcp__specship__designer_prompt, mcp__specship__designer_ask, mcp__specship__designer_list, mcp__specship__designer_snapshot, mcp__specship__designer_handoff
+description: Intent door — view, list, capture or review ideas, author, fast-path, implement, review, or extend a spec. No arg = the spec funnel; a SPEC_ID = that spec's detail; `idea`/`ideas`/`list`/`new`/`fast`/`design`/`implement`/`review`/`triage`/`behaviour`/`domain` run the matching flow.
+argument-hint: "<SPEC_ID> | idea <one-liner> | ideas | list | new <desc> | fast <desc> | implement <ID> | review <ID> | triage <prompt> | behaviour <ID> | domain"
+allowed-tools: Read, Edit, Write, Bash, mcp__specship__specship_spec, mcp__specship__specship_node, mcp__specship__specship_explore, mcp__specship__specship_search, mcp__specship__specship_link_assert, mcp__specship__specship_link_verify, mcp__specship__specship_drifted
 ---
 
 # SpecShip Spec: `$ARGUMENTS`
@@ -42,9 +42,6 @@ lost.
   written spec points back at the brief. Plain text still opens a blank
   interview — the seeded path is additive.
 - **`fast <description>`** → the **fast-path** (see below).
-- **`design <URL | intent>`** → author from visually-expressed intent: a
-  `claude.ai/design` URL, a `figma.com` URL, or no URL (taste loop first). See
-  *Design* below.
 - **`implement <SPEC_ID>`** → run the bundled workflow:
   `specship workflow run spec-implement --input SPEC_ID=<ID>` (plan → approve →
   implement → verify → link, in an isolated worktree). **If the session is in
@@ -61,7 +58,7 @@ lost.
   acceptance criteria; see below.
 - **`domain`** → capture a human-confirmed domain fact; see below.
 - **any other free text** (not empty, not a `SPEC_ID`, not a known sub-route
-  verb — the known verbs are `idea`, `ideas`, `list`, `new`, `fast`, `design`,
+  verb — the known verbs are `idea`, `ideas`, `list`, `new`, `fast`,
   `implement`, `review`, `triage`, `behaviour`, `domain`, so `idea …` routes to
   the capture flow above and `ideas` to the review view, never reaching this
   disambiguation — REQ-IDEAS-001.A6, REQ-IDEAS-002.A5)
@@ -227,7 +224,7 @@ stale `[needs review]`/TODO). End with a one-line verdict.
 ## Post-write review (automatic, every authoring path)
 
 The uniform review backstop — **no spec reaches disk unreviewed**. After **any**
-authoring path (`new`, `fast`, `design`) has written and `specship sync`-ed a
+authoring path (`new`, `fast`) has written and `specship sync`-ed a
 spec, run the same rubric pass automatically. This is not a separate interview
 and not the opt-in `review <SPEC_ID>` route; it always runs, once, on the
 just-written spec:
@@ -349,64 +346,6 @@ gap-question interview (REQ-DOORS-002):
 
 The fast-path still produces a well-formed spec that indexes cleanly and is ready
 for implementation + linking — it trades the interview for speed, not correctness.
-
-## Design (`design <URL | intent>`)
-
-Author from **visually-expressed intent** — a third authoring modality alongside
-`new` and `fast`. Route on the argument's shape; each path ends by feeding the
-bundled `claude-design-implement` workflow, which snapshots the design byte-for-byte,
-extracts tokens, drafts a spec (contract only — no hex/pixels), and pauses at a
-gap-fill approval gate before writing. Keep this entry thin: delegate to the
-workflow and the `designer-loop` skill rather than re-explaining either.
-
-- **`claude.ai/design` URL** → the import path. The URL is of the form
-  `https://claude.ai/design/p/<project-id>/?file=<File+Name>.html`; derive `SLUG`
-  from the `file=` query param (`Data+Flow.html` → `data-flow`) unless a second
-  token overrides it. Run:
-  ```bash
-  specship workflow run claude-design-implement \
-    --input CONNECTOR_URL="<URL>" \
-    --input FILE_LABEL="<File Name>" \
-    --input SLUG="<slug>"
-  ```
-  Add `--input OWNER="<team>"` / `--input PRIORITY="high|medium|low"` to populate
-  frontmatter; otherwise they surface as `[needs review]` at the gap-fill gate.
-- **`figma.com` URL** → the Figma import path via the remote Figma MCP. **Probe
-  for the Figma MCP first.** If it is **not** installed, tell the user to run
-  `claude mcp add --transport http figma https://mcp.figma.com/mcp` and **stop** —
-  never blind-`fetch` the URL. If it **is** present, snapshot/import the Figma
-  design through it, then feed the same `claude-design-implement` workflow with
-  the imported bundle (`--input HANDOFF_DIR=…`).
-- **no URL (bare intent, or empty)** → run the **taste loop first**, then import.
-  Follow the **`designer-loop` skill** (`~/.claude/skills/designer-loop/SKILL.md`)
-  — it is the authority. In brief: probe the designer runtime with
-  `designer_session({ action: "status" })` (if it errors "CDP not up"/"Not signed
-  in", tell the user to run `designer setup` and stop — the loop needs the live
-  browser, never a blind fetch); survey the repo's capabilities with
-  `specship_explore`/`specship_search` and relay them verbatim into the prompt;
-  drive `claude.ai/design` through `designer_prompt`/`designer_ask` while the
-  **human tastes** the variants (you relay, you don't propose your own); iterate
-  until the human says **"that's it"** (Gate 1). Then `designer_handoff` the
-  chosen variant and feed its bundle into the same workflow via its `HANDOFF_DIR`
-  input:
-  ```bash
-  specship workflow run claude-design-implement \
-    --input HANDOFF_DIR="<absolute path to handoff-<ts>/>" \
-    --input CHOSEN_FILE="<chosen variant>.html" \
-    --input FILE_LABEL="<File Label>" \
-    --input SLUG="<slug>"
-  ```
-
-Every path also writes `specs/<slug>/design.md` — the pixel-exact design
-reference (every value verbatim, extracted by `specship design extract`, checked
-by `specship design check`; follow the **`design-md` skill**). To capture or
-refresh a design reference without authoring a spec, use that skill directly.
-
-When the workflow finishes it hands off with `/specship:spec implement <first REQ ID>`;
-the implementer builds the UI from `specs/<slug>/design.md` (the spec's `design:`
-frontmatter), with `snapshot.html` as the raw source. After the
-spec is written and synced, the shared **Post-write review** (above) runs like any
-other authoring path.
 
 ## Triage (`triage <prompt>`)
 

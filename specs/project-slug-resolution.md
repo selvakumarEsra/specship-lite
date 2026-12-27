@@ -12,6 +12,7 @@ jira_issue_REQ-SLUGRES-003: SSHIP-906
 jira_fingerprint_REQ-SLUGRES-003: 95397a188159e5a4
 jira_issue_REQ-SLUGRES-004: SSHIP-908
 jira_fingerprint_REQ-SLUGRES-004: 317db5cb4c57ee20
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: SLUGRES-DOC -->
@@ -62,8 +63,8 @@ cheap. Failures reading either source MUST degrade to the next source, never
 throw.
 
 implementations:
-  - server/src/ingest/project-paths.ts:resolveProjectSlug
-  - server/src/ingest/project-paths.ts:createSlugResolver
+  - src/analytics/ingest/project-paths.ts:resolveProjectSlug
+  - src/analytics/ingest/project-paths.ts:createSlugResolver
 
 ## Acceptance
 <!-- id: REQ-SLUGRES-001.A1 -->

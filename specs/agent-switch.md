@@ -44,6 +44,7 @@ jira_issue_REQ-AGENTSWITCH-018: SSHIP-768
 jira_fingerprint_REQ-AGENTSWITCH-018: 188d7a0c10b2afa4
 jira_issue_REQ-AGENTSWITCH-019: SSHIP-775
 jira_fingerprint_REQ-AGENTSWITCH-019: e5d46873f1b957f9
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: AGENTSWITCH-DOC -->
@@ -243,21 +244,21 @@ implementations:
   - src/analytics/canonical-tools.ts:canonicalMcpToolName
   - src/analytics/canonical-tools.ts:sqlToolList
   - server/src/canonical-tools.ts:canonicalMcpToolName
-  - server/src/ingest/transcripts/types.ts:normalizeToolName
+  - src/analytics/ingest/transcripts/types.ts:normalizeToolName
   - server/src/ingest/transcripts/claude.ts:claudeTranscriptAdapter
-  - server/src/ingest/transcripts/claude.ts:listClaudeTranscriptFiles
-  - server/src/ingest/transcripts/gemini.ts:geminiProjectHash
+  - src/analytics/ingest/transcripts/claude.ts:listClaudeTranscriptFiles
+  - src/analytics/ingest/transcripts/gemini.ts:geminiProjectHash
   - server/src/ingest/transcripts/gemini.ts:geminiTranscriptAdapter
-  - server/src/ingest/transcripts/gemini.ts:normalizeGeminiToolName
-  - server/src/ingest/transcripts/gemini.ts:parseGeminiSession
-  - server/src/ingest/transcripts/gemini.ts:listGeminiTranscriptFiles
-  - server/src/ingest/transcripts/index.ts:transcriptAdapters
-  - server/src/ingest/ingestor.ts:ingestAll
-  - server/src/ingest/ingestor.ts:ingestFile
-  - server/src/ingest/ingestor.ts:resolveIngestRoots
-  - server/src/ingest/watcher.ts:startWatcher
+  - src/analytics/ingest/transcripts/gemini.ts:normalizeGeminiToolName
+  - src/analytics/ingest/transcripts/gemini.ts:parseGeminiSession
+  - src/analytics/ingest/transcripts/gemini.ts:listGeminiTranscriptFiles
+  - src/analytics/ingest/transcripts/index.ts:transcriptAdapters
+  - src/analytics/ingest/ingestor.ts:ingestAll
+  - src/analytics/ingest/ingestor.ts:ingestFile
+  - src/analytics/ingest/ingestor.ts:resolveIngestRoots
+  - src/analytics/ingest/watcher.ts:startWatcher
   - server/src/routes/mcp.ts:collectUsage
-  - server/src/ingest/specship-classify.ts:isSpecshipTool
+  - src/analytics/ingest/specship-classify.ts:isSpecshipTool
   - src/analytics/specship-impact.ts:isSpecshipTool
   - src/reflect/miner.ts:mineProposals
   - src/reflect/session-outcomes.ts:sessionsTouchingFiles
@@ -590,9 +591,9 @@ path. Each agent's own folder conventions MUST live in that agent's
 transcript adapter.
 
 implementations:
-  - server/src/ingest/recorded-projects.ts:recordedProjects
+  - src/analytics/ingest/recorded-projects.ts:recordedProjects
   - server/src/routes/projects.ts:enumerate
-  - server/src/ingest/project-paths.ts:createSlugResolver
+  - src/analytics/ingest/project-paths.ts:createSlugResolver
   - src/agents/recent-project.ts:pickRecentInitializedProject
 
 verifies:
@@ -778,8 +779,8 @@ helpers. Shared modules MUST reach that code only through the adapter
 registries.
 
 implementations:
-  - server/src/ingest/transcripts/claude-jsonl.ts:parseLine
-  - server/src/ingest/transcripts/shared.ts:summarizeToolInput
+  - src/analytics/ingest/transcripts/claude-jsonl.ts:parseLine
+  - src/analytics/ingest/transcripts/shared.ts:summarizeToolInput
   - src/installer/targets/gemini-commands.ts:renderGeminiCommand
   - src/installer/targets/claude-config-writer.ts:hasPermissions
 
@@ -823,10 +824,10 @@ implementations:
   - src/installer/targets/gemini.ts:renderGeminiExplorerAgent
   - src/installer/targets/gemini.ts:GeminiCliTarget.install
   - src/workflows/agents/gemini.ts:translateGeminiTools
-  - server/src/ingest/transcripts/gemini.ts:foldGeminiJsonl
-  - server/src/ingest/transcripts/gemini.ts:parseGeminiSession
-  - server/src/ingest/transcripts/gemini.ts:listGeminiTranscriptFiles
-  - server/src/ingest/transcripts/gemini.ts:normalizeGeminiToolName
+  - src/analytics/ingest/transcripts/gemini.ts:foldGeminiJsonl
+  - src/analytics/ingest/transcripts/gemini.ts:parseGeminiSession
+  - src/analytics/ingest/transcripts/gemini.ts:listGeminiTranscriptFiles
+  - src/analytics/ingest/transcripts/gemini.ts:normalizeGeminiToolName
   - src/activation/search-intercept.ts:scanTranscript
   - src/installer/auto-migrate.ts:maybeAutoMigrate
 
@@ -892,7 +893,7 @@ implementations:
   - src/agents/recent-project.ts:pickRecentInitializedProject
   - src/installer/targets/claude-projects.ts:claudeRecentProjects
   - src/installer/targets/gemini-projects.ts:geminiRecentProjects
-  - server/src/ingest/transcripts/gemini.ts:listGeminiProjects
+  - src/analytics/ingest/transcripts/gemini.ts:listGeminiProjects
   - server/src/routes/projects.ts:enumerate
   - src/reflect/miner.ts:ruleRepeatedCommands
   - src/installer/install-defaults.ts:resolveAutoAllow

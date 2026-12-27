@@ -66,9 +66,9 @@ import {
   getGeminiRetrievalBlock,
   getSddRuleBlock,
 } from '../instructions-template';
-import { GOVERNANCE_TIER_COMMANDS, RETRIEVAL_TIER_COMMANDS, SHIPPED_SKILLS, claudeMdPath } from './claude';
-import { readAddedContextFiles, setAddedContextFiles } from '../agent-record';
-import { noSurfaceNotes } from './feature-parity';
+import { GOVERNANCE_TIER_COMMANDS, RETRIEVAL_TIER_COMMANDS, SHIPPED_SKILLS } from './pack';
+import { WRITE_CONNECTOR_TOOLS } from '../../guard/guardrails';
+import { readAddedContextFiles } from '../agent-record';
 import {
   GEMINI_COMMAND_HEADER_MARKER,
   geminiCommandSet,
@@ -86,8 +86,8 @@ export function settingsPath(loc: Location): string {
 /**
  * Gemini CLI's project / user context file. Global → `~/.gemini/GEMINI.md`
  * (user memory, loaded in every session); local → `<cwd>/GEMINI.md` (project
- * memory, loaded when Gemini CLI starts in this repo). Mirror of the Claude
- * target's `claudeMdPath` for CLAUDE.md.
+ * memory, loaded when Gemini CLI starts in this repo). SpecShip-lite's memory
+ * file (REQ-LITE-010).
  */
 function geminiMdPath(loc: Location): string {
   return loc === 'global'
@@ -204,6 +204,27 @@ export function writeGeminiMcpEntry(
   return { path: file, action };
 }
 
+/** The opt-in telemetry server's key in `mcpServers` (TELEM-DOC). */
+export const TELEMETRY_SERVER_KEY = 'specship-telemetry';
+
+/**
+ * Write the `specship-telemetry` MCP server (TELEM-DOC, `--with-telemetry`).
+ * Same contract as `writeGeminiMcpEntry`: siblings preserved, a re-run reports
+ * `unchanged`. Only ever called with the flag, so an install without it leaves
+ * a previously written entry alone.
+ */
+export function writeGeminiTelemetryEntry(loc: Location): WriteResult['files'][number] {
+  const file = settingsPath(loc);
+  const existing = readJsonFile(file);
+  const before = existing.mcpServers?.[TELEMETRY_SERVER_KEY];
+  const after = { command: 'specship', args: ['telemetry', 'serve', '--mcp'] };
+  if (jsonDeepEqual(before, after)) return { path: file, action: 'unchanged' };
+  if (!existing.mcpServers) existing.mcpServers = {};
+  existing.mcpServers[TELEMETRY_SERVER_KEY] = after;
+  writeJsonFile(file, existing);
+  return { path: file, action: 'updated' };
+}
+
 /**
  * Context file names as Gemini CLI reads them (REQ-AGENTSWITCH-009).
  * Verified against gemini-cli 0.28.0 `settingsSchema` / `getCurrentGeminiMdFilename`:
@@ -224,54 +245,6 @@ function contextFileNames(value: unknown): string[] | null {
 /** The scope's project root as the record keys it; absent for global. */
 function recordRoot(loc: Location): string | undefined {
   return loc === 'local' ? process.cwd() : undefined;
-}
-
-/**
- * Point Gemini CLI at the user's own CLAUDE.md instead of copying it
- * (REQ-AGENTSWITCH-009): add its file name to `context.fileName`, keeping
- * every name the user already listed in their order and keeping Gemini's
- * default (`GEMINI.md`) when the setting was unset. The CLAUDE.md file itself
- * is never opened for writing.
- *
- * Local scope writes nothing — and records nothing — when the project has
- * no CLAUDE.md. Global scope always adds the name: Gemini CLI resolves a
- * bare context file name in `~/.gemini/` and in each project's directories
- * (gemini-cli-core `memoryDiscovery`, verified against 0.28.0), so the
- * user-wide setting is what makes Gemini read every project's own CLAUDE.md.
- * It never reaches `~/.claude/CLAUDE.md` — the capability note says so.
- * Idempotent: a re-run that finds the name already listed reports
- * `unchanged`.
- *
- * Returns the file result (null when there was nothing to point at) and the
- * names this call put into `context.fileName` that were not in it before.
- */
-export function writeGeminiContextFilesEntry(
-  loc: Location,
-): { file: WriteResult['files'][number] | null; added: string[] } {
-  const claudeMd = claudeMdPath(loc);
-  if (loc === 'local' && !fs.existsSync(claudeMd)) return { file: null, added: [] };
-  const wanted = path.basename(claudeMd);
-  const geminiDefault = path.basename(geminiMdPath(loc));
-
-  const file = settingsPath(loc);
-  const existed = fs.existsSync(file);
-  const settings = readJsonFile(file);
-  const context = settings.context && typeof settings.context === 'object' && !Array.isArray(settings.context)
-    ? settings.context
-    : undefined;
-  const explicit = contextFileNames(context?.fileName);
-  const base = explicit ?? contextFileNames(settings.contextFileName) ?? [geminiDefault];
-  const next = base.includes(wanted) ? [...base] : [...base, wanted];
-
-  if (explicit && jsonDeepEqual(explicit, next)) {
-    return { file: { path: file, action: 'unchanged' }, added: [] };
-  }
-  const nextContext = context ? { ...context } : {};
-  nextContext.fileName = next;
-  settings.context = nextContext;
-  writeJsonFile(file, settings);
-  const added = next.filter((n) => !(explicit ?? []).includes(n));
-  return { file: { path: file, action: existed ? 'updated' : 'created' }, added };
 }
 
 /**
@@ -306,28 +279,16 @@ export function removeGeminiContextFilesEntry(
 }
 
 /**
- * What a Claude install provides that this one does not (REQ-GEMINI-006.A1).
- * One note, naming every still-unsupported surface. As of REQ-GEMINI-010 the
- * prompt / session / tool hooks DO have Gemini equivalents and are installed,
- * so the note no longer lists them; nor slash commands, which REQ-GEMINI-005
- * renders as Gemini TOML; nor skills and the explorer subagent, which
- * REQ-AGENTSWITCH-005 installs when the Gemini version supports them (with its
- * own skip / experimental notes). Auto-allow is the policy file
- * (REQ-GEMINI-009). Surfaces Gemini has no equivalent for (the status line)
- * each get their own line from `noSurfaceNotes()` (REQ-AGENTSWITCH-010.A4).
- * A command the renderer had to exclude gets its own note from
- * `writeGeminiCommandsEntries`.
+ * What the Gemini CLI install provides (REQ-GEMINI-006.A1). Skills and the
+ * explorer subagent carry their own version notes; a command the renderer had
+ * to exclude gets its own note from `writeGeminiCommandsEntries`.
  */
 const CAPABILITY_NOTE =
-  'Gemini CLI install wires the MCP server, writes a GEMINI.md steering ' +
-  'block, installs prompt/session/tool hooks, renders the /specship:* ' +
-  'slash commands as Gemini TOML, and adds CLAUDE.md to Gemini\'s context ' +
-  'files so Gemini reads each project\'s CLAUDE.md in place (a project install ' +
-  'does this only when the project has one). Gemini never reads ' +
-  '~/.claude/CLAUDE.md — copy anything you need from it into ~/.gemini/GEMINI.md. ' +
-  'Skills and the specship-explorer subagent are installed when the Gemini ' +
-  'CLI version supports them (see the notes below). The tool playbook ' +
-  'itself still lives in the MCP server instructions.';
+  'Gemini CLI install wires the MCP server, writes the GEMINI.md steering ' +
+  'blocks, installs prompt/session/tool hooks and renders the /specship:* ' +
+  'slash commands as Gemini TOML. Skills and the specship-explorer subagent ' +
+  'are installed when the Gemini CLI version supports them (see the notes ' +
+  'below). The tool playbook itself lives in the MCP server instructions.';
 
 /**
  * Gemini CLI's custom-commands dir for this location (verified against
@@ -340,8 +301,7 @@ export function geminiCommandsDir(loc: Location): string {
 }
 
 /**
- * Every command the Claude installer ships, both tiers — the Gemini set is
- * derived from the same list so the surfaces can't diverge (REQ-GEMINI-005).
+ * Every command SpecShip ships, both tiers (REQ-GEMINI-005).
  */
 const ALL_COMMAND_SOURCES: readonly string[] = [
   ...RETRIEVAL_TIER_COMMANDS,
@@ -522,11 +482,33 @@ const GEMINI_HOOKS: GeminiHookSpec = [
 ];
 
 /** SDD governance tier — opt-out via `--no-sdd`, matching the Claude install. */
+/** Tools the guard inspects before they run (Gemini CLI 0.28.0 built-in names; matcher is a regex). */
+export const GEMINI_GUARD_TOOL_MATCHER =
+  'write_file|replace|read_file|read_many_files|run_shell_command|grep_search|glob|.*specship_jira_.*|.*specship_confluence_.*';
+
 const GEMINI_SDD_HOOKS: GeminiHookSpec = [
   {
     event: 'BeforeAgent',
     matcher: '',
     hook: { type: 'command', command: 'specship spec-nudge' },
+  },
+  // Guardrails (GUARD-DOC, REQ-GUARD-013): the prompt router (G1/G3), the
+  // tool guard (G2/G5/G7/G8/G9/G10/G12) on writes, reads, the shell, the
+  // search tools and the Jira MCP tools, and the after-write record (G6).
+  {
+    event: 'BeforeAgent',
+    matcher: '',
+    hook: { type: 'command', command: 'specship guard prompt' },
+  },
+  {
+    event: 'BeforeTool',
+    matcher: GEMINI_GUARD_TOOL_MATCHER,
+    hook: { type: 'command', command: 'specship guard tool' },
+  },
+  {
+    event: 'AfterTool',
+    matcher: 'write_file|replace',
+    hook: { type: 'command', command: 'specship guard record' },
   },
 ];
 
@@ -721,6 +703,70 @@ export function writeGeminiPolicyEntry(): WriteResult['files'][number] {
 }
 
 /**
+ * Managed administrator policy (GUARD-DOC, REQ-GUARD-015). NEVER written by
+ * the installer: the pack ships it as `gemini-extension/admin/specship-admin.toml`
+ * and `specship guard admin-policy` prints it, for a person with administrator
+ * rights to place in Gemini CLI's system policies directory, where a developer
+ * cannot loosen it. Three rules: allow the read-only SpecShip tools, deny the
+ * G10 connector write tools, and deny the G8/G9 shell prefixes. Whether the
+ * pilot's Gemini CLI version honours each rule as written is confirmed on a
+ * pilot machine (REQ-GUARD-014.A1) — `[needs review]`.
+ */
+export const GEMINI_ADMIN_POLICY_HEADER = '# SpecShip managed administrator policy — REQ-GUARD-015';
+/** Read-only integration tools an administrator may auto-allow besides the core ones. */
+export const ADMIN_READONLY_INTEGRATION_TOOLS: readonly string[] = Object.freeze([
+  'specship_jira_issues',
+  'specship_jira_issue',
+  'specship_jira_track',
+  'specship_jira_epics',
+  'specship_confluence_preview',
+]);
+/** Shell command prefixes the agent must not run (G8 approvals, G9 push). */
+export const ADMIN_DENIED_SHELL_PREFIXES: readonly string[] = Object.freeze([
+  'git push',
+  'specship approve',
+  'specship reject',
+  'specship bypass',
+  'specship workflow approve',
+]);
+/** Admin-tier priorities: deny outranks allow. */
+const ADMIN_ALLOW_PRIORITY = 900;
+const ADMIN_DENY_PRIORITY = 950;
+
+export function renderGeminiAdminPolicyToml(): string {
+  const list = (xs: readonly string[]): string => `[${xs.map((t) => `"${t}"`).join(', ')}]`;
+  return [
+    GEMINI_ADMIN_POLICY_HEADER,
+    '# Place in Gemini CLI\'s system (administrator) policies directory. SpecShip',
+    '# never installs this file itself; the user-tier `--trust` policy is separate.',
+    '# Workflow stages write through the specship CLI, not these tools, so the',
+    '# deny rules bind the interactive agent only in effect.',
+    '',
+    '# Read-only SpecShip tools need no confirmation.',
+    '[[rule]]',
+    'mcpName = "specship"',
+    `toolName = ${list([...READONLY_TOOLS, ...ADMIN_READONLY_INTEGRATION_TOOLS])}`,
+    'decision = "allow"',
+    `priority = ${ADMIN_ALLOW_PRIORITY}`,
+    '',
+    '# G10: connector writes are made by workflow stages, never by the agent.',
+    '[[rule]]',
+    'mcpName = "specship"',
+    `toolName = ${list(WRITE_CONNECTOR_TOOLS.map((t) => `specship_${t}`))}`,
+    'decision = "deny"',
+    `priority = ${ADMIN_DENY_PRIORITY}`,
+    '',
+    '# G8 and G9: approvals, bypasses and pushes happen in the developer\'s terminal.',
+    '[[rule]]',
+    'toolName = "run_shell_command"',
+    `commandPrefix = ${list(ADMIN_DENIED_SHELL_PREFIXES)}`,
+    'decision = "deny"',
+    `priority = ${ADMIN_DENY_PRIORITY}`,
+    '',
+  ].join('\n');
+}
+
+/**
  * Inverse of `writeGeminiPolicyEntry`. Removes `specship.toml` ONLY if its
  * contents carry our header marker — a user-authored file of the same name
  * is left byte-identical. Sibling files in the policies directory are
@@ -801,14 +847,14 @@ function writeIfChanged(dest: string, content: string): WriteResult['files'][num
 }
 
 /**
- * Write SpecShip's skills (`spec-author`, `design-md`) under Gemini's skills
+ * Write SpecShip's skill (`spec-author`) under Gemini's skills
  * dir (REQ-AGENTSWITCH-005.A1). Same file list as the Claude target, so the
  * two installs cannot diverge. Sibling user skills are never touched.
  */
 /** Marks a skill directory as written by SpecShip, so install and uninstall touch only their own. */
 export const GEMINI_SKILL_MARKER_FILE = '.specship-installed';
 
-/** The top-level skill directories we ship (`spec-author`, `design-md`). */
+/** The top-level skill directories we ship (`spec-author`). */
 function shippedSkillRoots(): string[] {
   return [...new Set(SHIPPED_SKILLS.map((f) => f.split('/')[0]!))];
 }
@@ -989,20 +1035,11 @@ export class GeminiCliTarget implements AgentTarget {
    * Nothing under `.claude/` is ever touched (REQ-GEMINI-006.A2).
    */
   install(loc: Location, opts: InstallOptions): WriteResult {
-    const integrations: string[] = [
-      ...(opts.withJira ? ['jira'] : []),
-      ...(opts.withDesigner ? ['designer'] : []),
-    ];
+    const integrations: string[] = [...(opts.withJira ? ['jira'] : []), ...(opts.withConfluence ? ['confluence'] : [])];
     const files: WriteResult['files'] = [writeGeminiMcpEntry(loc, integrations)];
-    // REQ-AGENTSWITCH-009: Gemini reads the user's CLAUDE.md in place (never
-    // copied). Remember the names we added so uninstall removes only those;
-    // names an earlier install added stay remembered across a re-run.
-    const contextFiles = writeGeminiContextFilesEntry(loc);
-    if (contextFiles.file) files.push(contextFiles.file);
-    if (contextFiles.added.length > 0) {
-      const prior = readAddedContextFiles(this.id, loc, recordRoot(loc)) ?? [];
-      setAddedContextFiles(this.id, loc, recordRoot(loc), [...new Set([...prior, ...contextFiles.added])]);
-    }
+    // Opt-in telemetry server (TELEM-DOC). Without the flag an entry an
+    // earlier install wrote is preserved, like the Jira integration.
+    if (opts.withTelemetry === true) files.push(writeGeminiTelemetryEntry(loc));
     // GEMINI.md retrieval preference — always written (REQ-GEMINI-004).
     files.push(writeGeminiInstructionsEntry(loc));
     // SDD rule — default-on, matching the Claude target's governance tier.
@@ -1028,7 +1065,7 @@ export class GeminiCliTarget implements AgentTarget {
     // (parity with REQ-INTEG-001.A3).
     // REQ-AGENTSWITCH-010.A4: every feature Gemini has no surface for is
     // named on its own line (from GEMINI_PARITY), never dropped silently.
-    const notes: string[] = [CAPABILITY_NOTE, ...noSurfaceNotes(), ...commands.notes];
+    const notes: string[] = [CAPABILITY_NOTE, ...commands.notes];
     // Skills + explorer subagent (REQ-AGENTSWITCH-005), gated on the installed
     // Gemini CLI version. An unknown or older version is skipped WITH a note —
     // never guessed, never fatal (the install still exits 0).
@@ -1036,7 +1073,7 @@ export class GeminiCliTarget implements AgentTarget {
       files.push(...writeGeminiSkillsEntries(loc));
     } else {
       notes.push(
-        `Gemini CLI: skipped skills spec-author, design-md — needs Gemini CLI >= ${GEMINI_MIN_SKILLS} (${foundLabel(version)}).`,
+        `Gemini CLI: skipped skill spec-author — needs Gemini CLI >= ${GEMINI_MIN_SKILLS} (${foundLabel(version)}).`,
       );
     }
     if (geminiVersionSupports(version, GEMINI_MIN_AGENTS)) {
@@ -1065,10 +1102,13 @@ export class GeminiCliTarget implements AgentTarget {
     const files: WriteResult['files'] = [];
     const file = settingsPath(loc);
     const config = readJsonFile(file);
-    if (!config.mcpServers?.specship) {
+    const hadTelemetry = !!config.mcpServers?.[TELEMETRY_SERVER_KEY];
+    if (!config.mcpServers?.specship && !hadTelemetry) {
       files.push({ path: file, action: 'not-found' });
     } else {
       delete config.mcpServers.specship;
+      // The opt-in telemetry server goes with it (TELEM-DOC).
+      delete config.mcpServers[TELEMETRY_SERVER_KEY];
       if (Object.keys(config.mcpServers).length === 0) delete config.mcpServers;
       writeJsonFile(file, config);
       files.push({ path: file, action: 'removed' });

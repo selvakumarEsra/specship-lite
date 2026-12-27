@@ -14,6 +14,7 @@ jira_issue_REQ-CLI-UPDATE-004: SSHIP-189
 jira_fingerprint_REQ-CLI-UPDATE-004: a03c83618e202e90
 jira_issue_REQ-CLI-UPDATE-005: SSHIP-192
 jira_fingerprint_REQ-CLI-UPDATE-005: 11df301ba2d376ad
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: CLI-UPDATE-DOC -->

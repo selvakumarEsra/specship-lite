@@ -12,6 +12,7 @@
 import { DagNode } from '../schemas/workflow';
 import { ApprovalContext, WorkflowEventType } from '../../types';
 import { NodeOutput } from '../condition-evaluator';
+import type { TokenCounts } from '../agents/types';
 
 export interface RunnerContext {
   /** Working directory for shell/script nodes (worktree path when isolated). */
@@ -52,6 +53,8 @@ export interface NodeRunStats {
   costUsd?: number;
   durationMs?: number;
   model?: string;
+  /** Token counts the agent reported for the step (BASE-DOC REQ-BASE-007). */
+  tokens?: TokenCounts;
 }
 
 export type NodeRunResult =

@@ -14,6 +14,7 @@ jira_issue_REQ-HANDSHAKE-004: SSHIP-485
 jira_fingerprint_REQ-HANDSHAKE-004: 3c08d3b67c63ca94
 jira_issue_REQ-HANDSHAKE-005: SSHIP-490
 jira_fingerprint_REQ-HANDSHAKE-005: f96b346a3723ffa4
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: INSTALL-HANDSHAKE-DOC -->

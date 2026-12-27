@@ -7,9 +7,8 @@
  * system prompt leads the stdin prompt.
  */
 
-import { SPECSHIP_SERVER_TOOL } from './claude';
 import { geminiMcpToolName, probeGeminiVersion } from './gemini-version';
-import { EmitFn, HeadlessAgent, HeadlessInvocation, StreamParseState, parseJsonLine, summarizeToolInput } from './types';
+import { EmitFn, HeadlessAgent, HeadlessInvocation, StreamParseState, TokenCounts, parseJsonLine, summarizeToolInput } from './types';
 
 /** Claude-form built-in tool names → Gemini CLI 0.28 tool names. */
 const BUILTIN_TOOLS: Record<string, string> = {
@@ -25,6 +24,16 @@ const BUILTIN_TOOLS: Record<string, string> = {
   WebSearch: 'google_web_search',
 };
 const MODEL_TIERS = new Set(['haiku', 'sonnet', 'opus']);
+
+/** A bare SpecShip MCP tool name, the bundled workflows' tool vocabulary. */
+export const SPECSHIP_SERVER_TOOL = /^specship_\w+$/;
+
+/**
+ * The model every SpecShip-lite workflow step runs on unless the step or
+ * `workflow.agents.gemini.model` names another (REQ-LITE-011). One capable
+ * model; stages differ in effort, not in model.
+ */
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
 
 /** Translate a step's allowed tools, or name the first one with no Gemini equivalent. */
 export function translateGeminiTools(
@@ -47,11 +56,93 @@ export function translateGeminiTools(
   return { tools: out };
 }
 
-/** The Gemini model for a step: a mapped tier alias, a Gemini id as-is, else none (Gemini's default). */
-export function geminiModelFor(model: string | undefined, models: Record<string, string> | undefined): string | undefined {
-  if (!model) return undefined;
-  if (MODEL_TIERS.has(model)) return models?.[model];
-  return /^gemini/i.test(model) ? model : undefined; // a Claude id is never passed to Gemini
+/**
+ * The Gemini model for a step: a Gemini id as-is, a mapped tier alias, else
+ * the configured default model, else {@link DEFAULT_GEMINI_MODEL}. A non-Gemini
+ * id is never passed to Gemini.
+ */
+export function geminiModelFor(
+  model: string | undefined,
+  models: Record<string, string> | undefined,
+  fallback: string = DEFAULT_GEMINI_MODEL,
+): string {
+  if (model && /^gemini/i.test(model)) return model;
+  if (model && MODEL_TIERS.has(model) && models?.[model]) return models[model]!;
+  return fallback;
+}
+
+/** A count as Gemini sent it: a non-negative finite number, else absent (never 0). */
+function count(v: unknown): number | undefined {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= Number.MAX_SAFE_INTEGER ? Math.round(v) : undefined;
+}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+
+function sum(a: number | undefined, b: number | undefined): number | undefined {
+  if (a === undefined && b === undefined) return undefined;
+  const s = (a ?? 0) + (b ?? 0);
+  return s <= Number.MAX_SAFE_INTEGER ? s : undefined;
+}
+
+/** Drop absent fields; undefined when nothing is left. */
+function compact<T extends Record<string, unknown>>(o: T): T | undefined {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(o)) if (v !== undefined) out[k] = v;
+  return Object.keys(out).length ? (out as T) : undefined;
+}
+
+/**
+ * One block of Gemini token stats (BASE-DOC REQ-BASE-006). Two shapes:
+ *
+ * - stream-json `result.stats` (Gemini CLI 0.28.0 output formatter):
+ *   `input_tokens`, `output_tokens`, `total_tokens`, `cached`, `input`.
+ * - `--output-format json` SessionMetrics `models[id].tokens`: `prompt`,
+ *   `candidates`, `thoughts`, `total`, `cached` — output is candidates +
+ *   thoughts. Whether a later CLI sends this inside stream-json is
+ *   unconfirmed `[needs review]`, so both are read.
+ */
+function readTokenBlock(raw: Record<string, unknown>): { input?: number; output?: number; total?: number; cached?: number } | undefined {
+  const t = isRecord(raw.tokens) ? raw.tokens : null;
+  const input = count(raw.input_tokens) ?? (t ? count(t.prompt) : undefined);
+  const output = count(raw.output_tokens) ?? (t ? sum(count(t.candidates), count(t.thoughts)) : undefined);
+  const cached = count(raw.cached) ?? (t ? count(t.cached) : undefined);
+  const total = count(raw.total_tokens) ?? (t ? count(t.total) : undefined) ?? (input !== undefined && output !== undefined ? sum(input, output) : undefined);
+  return compact({ input, output, total, cached });
+}
+
+/**
+ * Read token counts out of a Gemini `result` event's `stats`, defensively:
+ * any value is accepted, nothing throws, and a field that is not a
+ * non-negative number is left out (REQ-BASE-006.A3, .P1).
+ */
+export function readGeminiTokenStats(stats: unknown): TokenCounts | undefined {
+  try {
+    if (!isRecord(stats)) return undefined;
+    const top = readTokenBlock(stats);
+    let byModel: TokenCounts['byModel'];
+    if (isRecord(stats.models)) {
+      for (const [id, m] of Object.entries(stats.models)) {
+        if (!isRecord(m)) continue;
+        const block = readTokenBlock(m);
+        if (!block) continue;
+        byModel ??= {};
+        byModel[id] = block;
+      }
+    }
+    // No top-level counts but a per-model breakdown: the step's counts are its sum.
+    let base = top;
+    if (!base && byModel) {
+      const ms = Object.values(byModel);
+      const add = (k: 'input' | 'output' | 'total' | 'cached'): number | undefined =>
+        ms.reduce<number | undefined>((acc, m) => (m[k] === undefined ? acc : sum(acc, m[k])), undefined);
+      base = compact({ input: add('input'), output: add('output'), total: add('total'), cached: add('cached') });
+    }
+    return compact({ ...(base ?? {}), byModel }) as TokenCounts | undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Parse one Gemini stream-json event (init / message / tool_use / error / result). */
@@ -79,6 +170,8 @@ export function handleGeminiStreamLine(line: string, emit: EmitFn, state: Stream
       state.sawStream = true;
       const stats = e.stats as Record<string, unknown> | undefined;
       if (stats && typeof stats.duration_ms === 'number') state.durationMs = stats.duration_ms;
+      const tokens = readGeminiTokenStats(e.stats);
+      if (tokens) state.tokens = tokens;
       if (e.status === 'error') {
         const err = e.error as Record<string, unknown> | undefined;
         state.failure = typeof err?.message === 'string' ? err.message : 'Gemini CLI reported an error result';
@@ -106,8 +199,7 @@ export const geminiHeadlessAgent: HeadlessAgent = {
       return { error: `denied_tools (${node.denied_tools.join(', ')}) cannot be enforced on Gemini CLI — it has no deny flag` };
     }
     const args = ['--output-format', 'stream-json'];
-    const model = geminiModelFor(node.model, config.models);
-    if (model) args.push('--model', model);
+    args.push('--model', geminiModelFor(node.model, config.models, config.model ?? DEFAULT_GEMINI_MODEL));
     if (node.allowed_tools && node.allowed_tools.length > 0) {
       const t = translateGeminiTools(node.allowed_tools);
       if ('error' in t) return t;

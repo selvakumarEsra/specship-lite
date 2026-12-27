@@ -15,6 +15,7 @@ jira_issue_REQ-LOWMODEL-005: SSHIP-762
 jira_fingerprint_REQ-LOWMODEL-005: 713e03b1b5c9bb7b
 jira_issue_REQ-LOWMODEL-006: SSHIP-765
 jira_fingerprint_REQ-LOWMODEL-006: f8a48395be2f244b
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: LOWMODEL-DOC -->

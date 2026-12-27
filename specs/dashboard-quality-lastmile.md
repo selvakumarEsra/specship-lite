@@ -12,6 +12,7 @@ jira_issue_REQ-DASHLM-003: SSHIP-1849
 jira_fingerprint_REQ-DASHLM-003: ef7875a5d11dd6d1
 jira_issue_REQ-DASHLM-004: SSHIP-1853
 jira_fingerprint_REQ-DASHLM-004: c5532a18b3e80106
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: DASHLM-DOC -->

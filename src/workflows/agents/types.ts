@@ -19,8 +19,24 @@ export interface StreamParseState {
   costUsd?: number;
   durationMs?: number;
   model?: string;
+  /** Token counts from the host's terminal stats event (BASE-DOC REQ-BASE-006). */
+  tokens?: TokenCounts;
   /** Set when the host's own terminal event reports failure. */
   failure?: string;
+}
+
+/**
+ * A step's token counts (BASE-DOC REQ-BASE-006). Every field is optional: a
+ * count the host did not send is absent, never zero.
+ */
+export interface TokenCounts {
+  input?: number;
+  output?: number;
+  total?: number;
+  /** Input tokens served from the host's cache (part of `input`). */
+  cached?: number;
+  /** Per-model breakdown, when the host sends one. */
+  byModel?: Record<string, { input?: number; output?: number; total?: number; cached?: number }>;
 }
 
 export function newStreamState(): StreamParseState {
@@ -41,6 +57,8 @@ export interface HeadlessInvocation {
 export interface HeadlessAgentConfig {
   /** Model tier alias (`haiku`, `sonnet`, `opus`) → this host's model id. */
   models?: Record<string, string>;
+  /** Default model for steps that name none (REQ-LITE-011). */
+  model?: string;
 }
 
 export interface HeadlessAgent {

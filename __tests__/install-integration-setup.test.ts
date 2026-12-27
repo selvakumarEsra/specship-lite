@@ -29,7 +29,7 @@ describe('planIntegrationSetup (REQ-INSTALL-INTEG-001)', () => {
 
   it('A2: useDefaults (--yes) → empty plan regardless of flags', () => {
     const plan = planIntegrationSetup(
-      { withJira: true, withDesigner: true, useDefaults: true },
+      { withJira: true, useDefaults: true },
       probes(),
     );
     expect(plan.steps).toEqual([]);
@@ -51,34 +51,13 @@ describe('planIntegrationSetup (REQ-INSTALL-INTEG-001)', () => {
     expect(plan.steps).toEqual([]);
   });
 
-  it('A4: withDesigner offers setup when `designer` is on PATH, else instructs', () => {
-    const withCmd = planIntegrationSetup(
-      { withDesigner: true, useDefaults: false },
-      probes({ commandOnPath: (c) => c === 'designer' }),
-    );
-    expect(withCmd.steps).toEqual([{ integration: 'designer', action: 'offer-setup' }]);
 
-    const noCmd = planIntegrationSetup(
-      { withDesigner: true, useDefaults: false },
-      probes({ commandOnPath: () => false }),
-    );
-    expect(noCmd.steps).toEqual([{ integration: 'designer', action: 'instruct-setup' }]);
-  });
 
   it('A5: no integration flags → empty plan', () => {
     expect(planIntegrationSetup({ useDefaults: false }, probes()).steps).toEqual([]);
   });
 
-  it('plans both integrations together', () => {
-    const plan = planIntegrationSetup(
-      { withJira: true, withDesigner: true, useDefaults: false },
-      probes({ commandOnPath: () => true }),
-    );
-    expect(plan.steps).toEqual([
-      { integration: 'jira', action: 'offer-configure' },
-      { integration: 'designer', action: 'offer-setup' },
-    ]);
-  });
+
 });
 
 function fakeClack(confirmReturn: boolean | symbol = true): { clack: SetupClack; logs: string[] } {
@@ -108,16 +87,7 @@ describe('runIntegrationSetup (REQ-INSTALL-INTEG-002)', () => {
     expect(spawn).toHaveBeenCalledWith('specship', ['jira', 'configure']);
   });
 
-  it('A2: accepting the designer offer spawns `designer setup`', async () => {
-    const spawn = vi.fn(async () => 0);
-    const { clack } = fakeClack(true);
-    await runIntegrationSetup(
-      { steps: [{ integration: 'designer', action: 'offer-setup' }] },
-      clack,
-      spawn,
-    );
-    expect(spawn).toHaveBeenCalledWith('designer', ['setup']);
-  });
+
 
   it('A1: declining the offer spawns nothing and completes', async () => {
     const spawn = vi.fn(async () => 0);
@@ -155,7 +125,7 @@ describe('runIntegrationSetup (REQ-INSTALL-INTEG-002)', () => {
     expect(logs.some((l) => l.startsWith('warn:') && l.includes('exited with code 3'))).toBe(true);
   });
 
-  it('note/instruct steps print without prompting or spawning', async () => {
+  it('a note step prints without prompting or spawning', async () => {
     const spawn = vi.fn(async () => 0);
     const confirm = vi.fn(async () => true);
     const { clack, logs } = fakeClack(true);
@@ -164,7 +134,6 @@ describe('runIntegrationSetup (REQ-INSTALL-INTEG-002)', () => {
       {
         steps: [
           { integration: 'jira', action: 'note-configured' },
-          { integration: 'designer', action: 'instruct-setup' },
         ],
       },
       clack,
@@ -173,7 +142,6 @@ describe('runIntegrationSetup (REQ-INSTALL-INTEG-002)', () => {
     expect(spawn).not.toHaveBeenCalled();
     expect(confirm).not.toHaveBeenCalled();
     expect(logs.some((l) => l.includes('already configured'))).toBe(true);
-    expect(logs.some((l) => l.includes('designer setup'))).toBe(true);
   });
 
   it('a spawn that throws never fails the run', async () => {
@@ -181,7 +149,7 @@ describe('runIntegrationSetup (REQ-INSTALL-INTEG-002)', () => {
     const { clack, logs } = fakeClack(true);
     await expect(
       runIntegrationSetup(
-        { steps: [{ integration: 'designer', action: 'offer-setup' }] },
+        { steps: [{ integration: 'jira', action: 'offer-configure' }] },
         clack,
         spawn,
       ),

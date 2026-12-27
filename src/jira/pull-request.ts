@@ -1,22 +1,20 @@
 /**
  * Raise a pull request for a completed, verified JIRA implementation run
- * (REQ-JIRA-006).
+ * (REQ-JIRA-006), through a git-host connector.
  *
- * The flow is driven entirely through the repo's EXISTING PR tooling — the
- * GitHub CLI (`gh`) plus `git` — so SpecShip never re-implements auth or the
- * host API. Every step goes through an injectable shell seam so the test suite
- * can assert the command shapes WITHOUT ever running a real `git push` or
- * `gh pr create` (which would push branches / open real PRs).
+ * SpecShip-lite (REQ-LITE-005) removed the GitHub CLI path: every enterprise
+ * repo is on Bitbucket Data Center, and the Bitbucket connector arrives in
+ * Phase 6. Until a connector is supplied, `raisePullRequest` reports
+ * `no-git-host-connector` and does nothing — it never pushes and never claims a
+ * PR exists. Every connector step goes through an injectable shell seam so the
+ * suite never runs a real `git push`.
  *
  * Guarantees:
- *   - A3: if `gh` is missing or unauthenticated, or the push fails, we return
- *     the reason and DO NOTHING destructive — the caller leaves the branch +
- *     worktree fully intact for a manual PR. This helper never removes a
- *     worktree or deletes a branch.
- *   - A1/A2: the PR title and body embed the issue key (also carried by the
- *     branch name) so JIRA's development panel links the PR back to the ticket.
- *   - REQ-JIRA-009: no credential/secret is handled or echoed here — only the
- *     public issue key ever appears in the title/body.
+ *   - A3: on any failure we return the reason and DO NOTHING destructive — the
+ *     branch and worktree stay intact for a manual PR.
+ *   - A1/A2: the PR title and body embed the issue key so Jira's development
+ *     panel links the PR back to the ticket.
+ *   - REQ-JIRA-009: no credential/secret is handled or echoed here.
  */
 
 import { spawnSync } from 'child_process';
@@ -40,7 +38,7 @@ export type PullRequestOutcome =
   | { ok: true; url: string }
   | {
       ok: false;
-      reason: 'gh-missing' | 'gh-unauthenticated' | 'push-failed' | 'create-failed';
+      reason: 'no-git-host-connector' | 'push-failed' | 'create-failed';
       message: string;
     };
 
@@ -59,6 +57,20 @@ export interface RaisePullRequestOptions {
   body: string;
   /** Shell seam override (default: `spawnSync`). Tests always pass a stub. */
   shell?: ShellRunner;
+  /**
+   * The git-host connector that opens the PR once the branch is pushed
+   * (Bitbucket Data Center in Phase 6). Absent → `no-git-host-connector`.
+   */
+  gitHost?: GitHostConnector;
+}
+
+/** A git host that can open a pull request for an already-pushed branch. */
+export interface GitHostConnector {
+  /** Display name for messages, e.g. `Bitbucket Data Center`. */
+  name: string;
+  createPullRequest(input: { branchName: string; title: string; body: string }): Promise<
+    { ok: true; url: string } | { ok: false; message: string }
+  >;
 }
 
 /** The default shell runner — wraps `spawnSync`. Never used under test. */
@@ -106,46 +118,25 @@ export function buildPrBody(issueKey: string, specTitle: string): string {
   return lines.join('\n');
 }
 
-/** Pull the created PR URL out of `gh pr create` stdout (it prints the URL). */
-function extractUrl(stdout: string): string {
-  const match = stdout.match(/https?:\/\/\S+/);
-  if (match) return match[0];
-  return stdout.trim();
-}
-
 /**
- * Raise a PR for a verified run. Probes `gh`, pushes the branch, then creates
- * the PR — returning early with a reason on the first failure and NEVER
- * touching the branch or worktree so the work is recoverable (A3).
+ * Raise a PR for a verified run: push the branch, then ask the git-host
+ * connector to open the PR — returning early with a reason on the first
+ * failure and NEVER touching the branch or worktree (A3). With no connector
+ * configured nothing is pushed (REQ-LITE-005.A2).
  */
 export async function raisePullRequest(
   opts: RaisePullRequestOptions,
 ): Promise<PullRequestOutcome> {
   const shell = opts.shell ?? defaultShell;
-  const { branchName, worktreePath, title, body } = opts;
+  const { branchName, worktreePath, title, body, gitHost } = opts;
 
-  // A3: probe the PR tooling before we change anything.
-  const version = shell('gh', ['--version'], worktreePath);
-  if (version.status !== 0) {
+  if (!gitHost) {
     return {
       ok: false,
-      reason: 'gh-missing',
+      reason: 'no-git-host-connector',
       message:
-        'GitHub CLI (gh) is not installed, so no pull request was raised. ' +
-        'Install gh (https://cli.github.com) and re-run, or open a PR manually — ' +
-        `the branch "${branchName}" and its worktree are left intact.`,
-    };
-  }
-
-  const auth = shell('gh', ['auth', 'status'], worktreePath);
-  if (auth.status !== 0) {
-    return {
-      ok: false,
-      reason: 'gh-unauthenticated',
-      message:
-        'GitHub CLI (gh) is not authenticated, so no pull request was raised. ' +
-        'Run "gh auth login" and re-run, or open a PR manually — the branch ' +
-        `"${branchName}" and its worktree are left intact.`,
+        'No git-host connector is configured, so no pull request was raised and nothing was pushed. ' +
+        `The branch "${branchName}" and its worktree are left intact for a manual PR.`,
     };
   }
 
@@ -161,21 +152,15 @@ export async function raisePullRequest(
     };
   }
 
-  const create = shell(
-    'gh',
-    ['pr', 'create', '--title', title, '--body', body, '--head', branchName],
-    worktreePath,
-  );
-  if (create.status !== 0) {
+  const created = await gitHost.createPullRequest({ branchName, title, body });
+  if (!created.ok) {
     return {
       ok: false,
       reason: 'create-failed',
       message:
-        `"gh pr create" failed, so no pull request was raised: ` +
-        `${create.stderr.trim() || 'unknown error'}. The branch "${branchName}" ` +
-        'was pushed and its worktree is intact — open the PR manually.',
+        `${gitHost.name} did not create the pull request: ${created.message}. ` +
+        `The branch "${branchName}" was pushed and its worktree is intact — open the PR manually.`,
     };
   }
-
-  return { ok: true, url: extractUrl(create.stdout) };
+  return { ok: true, url: created.url };
 }

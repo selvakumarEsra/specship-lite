@@ -60,7 +60,8 @@ describe('REQ-LOWEND-003.A1 — lite instructions name only lite-visible tools',
 
   it('keeps the explore-first rule and the grep anti-pattern', () => {
     expect(LITE_SERVER_INSTRUCTIONS).toMatch(/ONE `specship_explore` call/);
-    expect(LITE_SERVER_INSTRUCTIONS).toMatch(/Grep/);
+    // Gemini is the default host (REQ-LITE-010.A5): the anti-pattern names its grep tool.
+    expect(LITE_SERVER_INSTRUCTIONS).toMatch(/`grep_search`/);
     expect(LITE_SERVER_INSTRUCTIONS).toMatch(/sub-agent/i);
   });
 });

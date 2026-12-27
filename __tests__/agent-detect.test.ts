@@ -56,14 +56,15 @@ async function detectViaSession(clientInfo: unknown): Promise<string> {
 
 async function reqAgentswitch007A1(): Promise<void> {
   expect(agentFromMcpClient({ name: 'gemini-cli-mcp-client' })).toBe('gemini');
-  expect(agentFromMcpClient({ name: 'claude-code' })).toBe('claude');
+  // Claude Code is not a SpecShip-lite agent (REQ-LITE-006): unknown.
+  expect(agentFromMcpClient({ name: 'claude-code' })).toBe(UNKNOWN_AGENT);
   expect(agentFromMcpClient({ name: 'cursor' })).toBe(UNKNOWN_AGENT);
   expect(agentFromMcpClient({ name: 42 })).toBe(UNKNOWN_AGENT);
   expect(agentFromMcpClient({})).toBe(UNKNOWN_AGENT);
   expect(agentFromMcpClient(undefined)).toBe(UNKNOWN_AGENT);
 
   expect(await detectViaSession({ name: 'gemini-cli-mcp-client', version: '0.28.0' })).toBe('gemini');
-  expect(await detectViaSession({ name: 'claude-code', version: '2.1.318' })).toBe('claude');
+  expect(await detectViaSession({ name: 'claude-code', version: '2.1.318' })).toBe(UNKNOWN_AGENT);
   expect(await detectViaSession({ name: 'test', version: '0.0.0' })).toBe(UNKNOWN_AGENT);
   expect(await detectViaSession(undefined)).toBe(UNKNOWN_AGENT);
 }
@@ -91,13 +92,13 @@ describe('REQ-AGENTSWITCH-007 — current-agent detection', () => {
   beforeEach(() => { tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'specship-agent-detect-')); });
   afterEach(() => { fs.rmSync(tempDir, { recursive: true, force: true }); });
 
-  it('REQ-AGENTSWITCH-007.A1 — MCP initialize client name maps to Gemini / Claude Code / unknown', reqAgentswitch007A1);
+  it('REQ-AGENTSWITCH-007.A1 — MCP initialize client name maps to Gemini / unknown', reqAgentswitch007A1);
 
   async function reqAgentswitch007A2(): Promise<void> {
     expect(agentFromEnv({ GEMINI_CLI: '1' })).toBe('gemini');
-    expect(agentFromEnv({ CLAUDECODE: '1' })).toBe('claude');
+    expect(agentFromEnv({ CLAUDECODE: '1' })).toBe(UNKNOWN_AGENT);
     expect(agentFromEnv({})).toBe(UNKNOWN_AGENT);
-    expect(agentFromEnv({ GEMINI_CLI: '1', CLAUDECODE: '1' })).toBe(UNKNOWN_AGENT);
+    expect(agentFromEnv({ GEMINI_CLI: '1', CLAUDECODE: '1' })).toBe('gemini');
 
     const gemini = runStatusJson(tempDir, { ...cleanEnv(), GEMINI_CLI: '1' });
     expect(gemini.currentAgent).toBe('gemini');
@@ -108,10 +109,10 @@ describe('REQ-AGENTSWITCH-007 — current-agent detection', () => {
 
   async function reqAgentswitch007A2InitializedAndHuman(): Promise<void> {
     // The initialized-project branch and the human-readable line, run under
-    // Claude Code's launcher env through the built CLI.
+    // Gemini CLI's launcher env through the built CLI.
     execFileSync(process.execPath, [BIN, 'init', tempDir], { encoding: 'utf-8', env: cleanEnv(), stdio: 'ignore' });
-    const json = runStatusJson(tempDir, { ...cleanEnv(), CLAUDECODE: '1' });
-    expect(json.currentAgent).toBe('claude');
+    const json = runStatusJson(tempDir, { ...cleanEnv(), GEMINI_CLI: '1' });
+    expect(json.currentAgent).toBe('gemini');
     const human = execFileSync(process.execPath, [BIN, 'status'], {
       cwd: tempDir,
       encoding: 'utf-8',
@@ -132,9 +133,9 @@ describe('REQ-AGENTSWITCH-007 — current-agent detection', () => {
     expect(agentFromHookEvent('SomethingElse')).toBe(UNKNOWN_AGENT);
 
     expect(detectHookAgent(parseHookPayload(JSON.stringify({ hook_event_name: 'BeforeAgent' })))).toBe('gemini');
-    expect(detectHookAgent(parseHookPayload(JSON.stringify({ hook_event_name: 'UserPromptSubmit' })))).toBe('claude');
+    expect(detectHookAgent(parseHookPayload(JSON.stringify({ hook_event_name: 'UserPromptSubmit' })))).toBe(UNKNOWN_AGENT);
     expect(agentFromHookEvent('AfterTool')).toBe('gemini');
-    expect(agentFromHookEvent('PreToolUse')).toBe('claude');
+    expect(agentFromHookEvent('PreToolUse')).toBe(UNKNOWN_AGENT);
   }
   it('REQ-AGENTSWITCH-007.A3 — a SessionStart payload alone proves neither agent', reqAgentswitch007A3);
 });

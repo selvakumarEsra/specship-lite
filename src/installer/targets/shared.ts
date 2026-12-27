@@ -33,45 +33,6 @@ export function getMcpServerConfig(
 }
 
 /**
- * Permissions list for Claude `settings.json`. Permission strings
- * follow Claude's `mcp__<server>__<tool>` format.
- *
- * Designer permissions ride the integrations opt-in (INTEG-TIER-DOC): a
- * default install auto-allows only the local-only core tools.
- */
-export function getSpecShipPermissions(integrations: string[] = []): string[] {
-  const perms = [
-    'mcp__specship__specship_explore',
-    'mcp__specship__specship_search',
-    'mcp__specship__specship_node',
-    'mcp__specship__specship_callers',
-    'mcp__specship__specship_callees',
-    'mcp__specship__specship_impact',
-    'mcp__specship__specship_files',
-    'mcp__specship__specship_status',
-    // Harness read tool (MAINT-DOC / FITNESS-DOC, merged per REQ-SURF-007) —
-    // read-only analysis the agent may run while exploring, so auto-allow to
-    // avoid a prompt.
-    'mcp__specship__specship_health',
-  ];
-  if (integrations.includes('designer')) {
-    // Designer tools (vendored from @pro-vi/designer) — the design loop is
-    // human-driven, so auto-allow to avoid a prompt on every taste iteration.
-    perms.push(
-      'mcp__specship__designer_session',
-      'mcp__specship__designer_prompt',
-      'mcp__specship__designer_ask',
-      'mcp__specship__designer_list',
-      'mcp__specship__designer_snapshot',
-      'mcp__specship__designer_handoff',
-    );
-  }
-  // JIRA tools are deliberately NOT auto-allowed even when enabled — they
-  // reach an external Atlassian instance, so each call should prompt.
-  return perms;
-}
-
-/**
  * Read a JSON file, returning `{}` when missing or unparseable.
  *
  * Unparseable files are backed up to `<path>.backup` BEFORE we return

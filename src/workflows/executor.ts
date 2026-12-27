@@ -27,6 +27,7 @@ import {
   ScriptNode,
   ApprovalNode,
   CancelNode,
+  GateNode,
   TriggerRule,
 } from './schemas/workflow';
 import {
@@ -52,8 +53,10 @@ import { BashRunner } from './runners/bash';
 import { ScriptRunner } from './runners/script';
 import { ApprovalRunner } from './runners/approval';
 import { CancelRunner } from './runners/cancel';
+import { GateRunner } from './runners/gate';
 import { RUN_AGENT_KEY, resolveWorkflowAgent, DEFAULT_WORKFLOW_AGENT } from './agents';
 import { hostTraitsFor } from '../activation/hook-output';
+import { queueRunReportIfConfigured } from '../telemetry/report';
 
 export interface ExecuteOptions {
   /** Project root (used to derive default cwd + spawn the worktree). */
@@ -135,6 +138,7 @@ export class WorkflowExecutor {
       ['script', new ScriptRunner()],
       ['approval', new ApprovalRunner()],
       ['cancel', new CancelRunner()],
+      ['gate', new GateRunner()],
     ]);
   }
 
@@ -646,7 +650,9 @@ export class WorkflowExecutor {
           this.event(run.id, type, { stepId: nodeId, stepKind: node.kind, ...data }),
       };
 
-      const result = await this.runWithRetry(runner, processed, runnerCtx, node);
+      const { result, retries } = await this.runWithRetry(runner, processed, runnerCtx, node);
+      // BASE-DOC REQ-BASE-007.A3 — automatic retries inside this start.
+      const retried = retries > 0 ? { retries } : {};
 
       switch (result.status) {
         case 'completed': {
@@ -656,6 +662,7 @@ export class WorkflowExecutor {
             stepId: nodeId,
             output_type: node.output_type,
             outputSize: result.output.text.length,
+            ...retried,
             // Per-node cost/model/duration when the runner reported them
             // (prompt nodes do; others don't). Optional-field additive so
             // old run records render without stats (REQ-DESKTOP-023).
@@ -674,7 +681,7 @@ export class WorkflowExecutor {
             outputs.set(nodeId, result.output);
             await this.writeArtifact(artifactsDir, node, result.output);
           }
-          this.event(run.id, 'step_failed', { stepId: nodeId, error: result.error });
+          this.event(run.id, 'step_failed', { stepId: nodeId, error: result.error, ...retried });
           await this.finalize(run, workflow, nodeStates, outputs, 'failed', result.error);
           return { run, nodeStates, outputs };
         }
@@ -704,7 +711,7 @@ export class WorkflowExecutor {
     node: DagNode,
     ctx: RunnerContext,
     raw: DagNode
-  ): Promise<NodeRunResult> {
+  ): Promise<{ result: NodeRunResult; retries: number }> {
     const retry = raw.retry ?? { max_attempts: 2, delay_ms: 3000, on_error: 'transient' };
     const maxAttempts = retry.max_attempts;
     const baseDelay = retry.delay_ms ?? 3000;
@@ -714,16 +721,16 @@ export class WorkflowExecutor {
     let lastFail: NodeRunResult | null = null;
     while (attempt <= maxAttempts) {
       const result = await runner.run(node, ctx);
-      if (result.status !== 'failed') return result;
+      if (result.status !== 'failed') return { result, retries: attempt };
       lastFail = result;
       const retryable = onError === 'all' || result.transient === true;
-      if (!retryable) return result;
+      if (!retryable) return { result, retries: attempt };
       attempt++;
       if (attempt > maxAttempts) break;
       const delay = baseDelay * Math.pow(2, attempt - 1);
       await sleep(delay);
     }
-    return lastFail ?? { status: 'failed', error: 'unknown failure' };
+    return { result: lastFail ?? { status: 'failed', error: 'unknown failure' }, retries: Math.min(attempt, maxAttempts) };
   }
 
   private checkTrigger(node: DagNode, states: Map<string, WorkflowNodeState>): boolean {
@@ -814,6 +821,18 @@ export class WorkflowExecutor {
         return {
           ...c,
           cancel: substituteRefs(c.cancel, ctx, { forBash: false, nodeId: c.id }),
+        };
+      }
+      case 'gate': {
+        // REQ-GATE-001.A4: `run` is shell (escaped), `fix` is prompt text; the
+        // fix prompt inherits the workflow model when the node sets none.
+        const g = node as GateNode;
+        const model = g.model ?? workflow?.model;
+        return {
+          ...g,
+          ...(model !== undefined ? { model } : {}),
+          run: substituteRefs(g.run, ctx, { forBash: true, nodeId: g.id }),
+          ...(g.fix !== undefined ? { fix: substituteRefs(g.fix, ctx, { forBash: false, nodeId: g.id }) } : {}),
         };
       }
     }
@@ -926,6 +945,19 @@ export class WorkflowExecutor {
       }
     } else if (status === 'paused') {
       this.event(run.id, 'run_paused', { approval_node: approval?.nodeId });
+    }
+
+    // Every settled run yields one quality report (TELEM-DOC, REQ-TELEM-006.A4).
+    // Queued only when telemetry is configured; never affects the run.
+    if (status === 'completed' || status === 'failed' || status === 'cancelled') {
+      try {
+        const db = this.specQueries.getDatabase?.();
+        if (db) {
+          queueRunReportIfConfigured(db, this.projectRoot, run.id);
+        }
+      } catch {
+        /* telemetry must never break the run it observes */
+      }
     }
   }
 

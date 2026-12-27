@@ -4,6 +4,7 @@ title: Offline / air-gapped installation package
 owner: "@selvakumar"
 priority: high
 version: 2
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: OFFLINE-INSTALL-DOC -->

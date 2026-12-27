@@ -1,21 +1,16 @@
 /**
- * Installer tests — Claude Code only.
+ * Installer tests — Gemini CLI, the only target in SpecShip-lite (REQ-LITE-006).
  *
- * Exercises the Claude target against the agent-target contract:
+ * Exercises the Gemini target against the agent-target contract:
  *   - `install` writes the expected files
  *   - re-running `install` is byte-identical (idempotent)
  *   - sibling MCP servers / unrelated config is preserved
  *   - `uninstall` reverses `install`
  *   - `printConfig` returns parseable, non-empty content
  *
- * Plus Claude-specific scenarios: `./.mcp.json` is the project-scope
- * file (not `./.claude.json`), legacy CLAUDE.md instructions blocks are
- * stripped on install / uninstall (#529), and pre-0.8 auto-sync hooks
- * are cleaned up without touching the user's unrelated hooks.
- *
  * HOME is redirected to a tmpdir via the env vars `os.homedir()` reads
- * (HOME / USERPROFILE), and CWD via `process.chdir`. No real
- * `~/.claude/` is ever touched.
+ * (HOME / USERPROFILE), and CWD via `process.chdir`. No real `~/.gemini/`
+ * is ever touched.
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
@@ -25,15 +20,6 @@ import * as path from 'path';
 import * as os from 'os';
 import { allTargets, getTarget } from '../src/installer/targets/registry';
 import { resolveInstallTargets, uninstallTargets } from '../src/installer';
-import {
-  claudeTarget,
-  cleanupLegacyHooks,
-  cleanupCurrentHooks,
-  cleanupSearchInterceptHooks,
-  writeStatusLineEntry,
-  removeStatusLineEntry,
-  statusLineState,
-} from '../src/installer/targets/claude';
 import {
   geminiTarget,
   writeGeminiInstructionsEntry,
@@ -54,11 +40,7 @@ import {
   getSddRuleBlock,
 } from '../src/installer/instructions-template';
 import { SERVER_INSTRUCTIONS } from '../src/mcp/server-instructions';
-import {
-  resolveStatusLine,
-  resolveAutoAllow,
-  describeInstallDefaults,
-} from '../src/installer/install-defaults';
+import { describeInstallDefaults } from '../src/installer/install-defaults';
 import { decideInstallInit } from '../src/installer/init-offer';
 
 function mkTmpDir(label: string): string {
@@ -136,8 +118,8 @@ describe('Installer targets — contract', () => {
     fs.rmSync(tmpCwd, { recursive: true, force: true });
   });
 
-  // allTargets() is just [claudeTarget] now, but the loop is preserved so
-  // re-adding another agent automatically picks up the contract suite.
+  // allTargets() is just [geminiTarget], but the loop is preserved so a
+  // future target automatically picks up the contract suite.
   for (const target of allTargets()) {
     describe(target.id, () => {
       const supportedLocations = (['global', 'local'] as const).filter((l) =>
@@ -149,7 +131,7 @@ describe('Installer targets — contract', () => {
           it('install writes files; detect.alreadyConfigured becomes true', () => {
             expect(target.detect(location).alreadyConfigured).toBe(false);
 
-            const result = target.install(location, { autoAllow: true });
+            const result = target.install(location, {});
             expect(result.files.length).toBeGreaterThan(0);
             for (const file of result.files) {
               if (file.action !== 'unchanged') {
@@ -161,8 +143,8 @@ describe('Installer targets — contract', () => {
           });
 
           it('re-running install is idempotent (no actions other than unchanged)', () => {
-            target.install(location, { autoAllow: true });
-            const second = target.install(location, { autoAllow: true });
+            target.install(location, {});
+            const second = target.install(location, {});
             for (const file of second.files) {
               expect(file.action).toBe('unchanged');
             }
@@ -178,7 +160,7 @@ describe('Installer targets — contract', () => {
               JSON.stringify({ mcpServers: { other: { command: 'x' } } }, null, 2) + '\n',
             );
 
-            target.install(location, { autoAllow: true });
+            target.install(location, {});
 
             const after = JSON.parse(fs.readFileSync(jsonPath, 'utf-8'));
             expect(after.mcpServers.other).toBeDefined();
@@ -186,7 +168,7 @@ describe('Installer targets — contract', () => {
           });
 
           it('uninstall reverses install (alreadyConfigured returns to false)', () => {
-            target.install(location, { autoAllow: true });
+            target.install(location, {});
             expect(target.detect(location).alreadyConfigured).toBe(true);
 
             target.uninstall(location);
@@ -206,874 +188,10 @@ describe('Installer targets — contract', () => {
   }
 });
 
-describe('Claude target — specifics', () => {
-  let tmpHome: string;
-  let tmpCwd: string;
-  let origCwd: string;
-  let homeRestore: { restore: () => void };
-
-  beforeEach(() => {
-    tmpHome = mkTmpDir('home');
-    tmpCwd = mkTmpDir('cwd');
-    origCwd = process.cwd();
-    process.chdir(tmpCwd);
-    homeRestore = setHome(tmpHome);
-  });
-
-  afterEach(() => {
-    homeRestore.restore();
-    process.chdir(origCwd);
-    fs.rmSync(tmpHome, { recursive: true, force: true });
-    fs.rmSync(tmpCwd, { recursive: true, force: true });
-  });
-
-  it('local install writes ./.mcp.json (project scope), not ./.claude.json', () => {
-    const result = claudeTarget.install('local', { autoAllow: false });
-    expect(result.files.some((f) => f.path.replace(/\\/g, '/').endsWith('/.mcp.json'))).toBe(true);
-    expect(fs.existsSync(path.join(tmpCwd, '.mcp.json'))).toBe(true);
-    expect(fs.existsSync(path.join(tmpCwd, '.claude.json'))).toBe(false);
-    const cfg = JSON.parse(fs.readFileSync(path.join(tmpCwd, '.mcp.json'), 'utf-8'));
-    expect(cfg.mcpServers.specship).toBeDefined();
-  });
-
-  it('install does NOT write the legacy #529 MCP-playbook block into .claude/CLAUDE.md', () => {
-    // --sdd so the project CLAUDE.md SDD rule is written, to assert it is the
-    // ordering rule and NOT the #529 MCP playbook.
-    claudeTarget.install('local', { autoAllow: false, sdd: true });
-    // The legacy instructions path is never created…
-    expect(fs.existsSync(path.join(tmpCwd, '.claude', 'CLAUDE.md'))).toBe(false);
-    // …and the SDD rule that IS written (project-root CLAUDE.md) is the
-    // ordering rule, NOT the MCP tool playbook #529 removed.
-    const body = fs.readFileSync(path.join(tmpCwd, 'CLAUDE.md'), 'utf-8');
-    expect(body).not.toContain('specship_search');
-  });
-
-  it('install strips a legacy CLAUDE.md specship block, keeping user content (#529)', () => {
-    const legacy = path.join(tmpCwd, '.claude', 'CLAUDE.md');
-    fs.mkdirSync(path.dirname(legacy), { recursive: true });
-    fs.writeFileSync(legacy, `# My project rules\n\nUse tabs.\n\n${LEGACY_BLOCK}\n`);
-
-    const result = claudeTarget.install('local', { autoAllow: false });
-
-    const body = fs.readFileSync(legacy, 'utf-8');
-    expect(body).toContain('# My project rules');
-    expect(body).toContain('Use tabs.');
-    expect(body).not.toContain('SPECSHIP_START');
-    // Path-specific: there are now two CLAUDE.md entries in the report (the
-    // stripped legacy one and the new project-root SDD rule). Match by suffix
-    // since the recorded path is process.cwd()-resolved (/private/var on macOS).
-    expect(result.files.find((f) => f.path.replace(/\\/g, '/').endsWith('/.claude/CLAUDE.md'))?.action).toBe('removed');
-  });
-
-  it('install --sdd writes the SDD rule into the project CLAUDE.md + a UserPromptSubmit nudge hook (REQ-SDD-001/002, opt-in per INSTALL-WEDGE-DOC)', () => {
-    const result = claudeTarget.install('local', { autoAllow: false, sdd: true });
-
-    const claudeMd = path.join(tmpCwd, 'CLAUDE.md');
-    expect(fs.existsSync(claudeMd)).toBe(true);
-    const body = fs.readFileSync(claudeMd, 'utf-8');
-    expect(body).toContain('SPECSHIP_SDD_START');
-    expect(body).toContain('spec-author');
-    // The SDD block also steers claude.ai/design links to the design sub-route.
-    expect(body).toContain('specship:spec design');
-    expect(body).toContain('claude.ai/design');
-    expect(result.files.some((f) => /\/CLAUDE\.md$/.test(f.path.replace(/\\/g, '/')) && !f.path.includes('.claude') && f.action === 'created')).toBe(true);
-
-    const settings = JSON.parse(fs.readFileSync(path.join(tmpCwd, '.claude', 'settings.json'), 'utf-8'));
-    const cmds = (settings.hooks?.UserPromptSubmit ?? []).flatMap((g: any) => (g.hooks ?? []).map((h: any) => h.command));
-    expect(cmds).toContain('specship spec-nudge');
-  });
-
-  it('default install provisions retrieval AND governance (INSTALL-WEDGE-DOC v2, REQ-WEDGE-001.A1)', () => {
-    claudeTarget.install('local', { autoAllow: false });
-    const cmds = path.join(tmpCwd, '.claude', 'commands', 'specship');
-    // Full surface: reads door + intent + gate doors.
-    for (const name of ['explore.md', 'spec.md', 'check.md']) {
-      expect(fs.existsSync(path.join(cmds, name))).toBe(true);
-    }
-    // SDD steering present by default: project CLAUDE.md rule + spec-nudge hook.
-    expect(fs.readFileSync(path.join(tmpCwd, 'CLAUDE.md'), 'utf-8')).toContain('SPECSHIP_SDD_START');
-    const settings = JSON.parse(fs.readFileSync(path.join(tmpCwd, '.claude', 'settings.json'), 'utf-8'));
-    const hookCmds = (settings.hooks?.UserPromptSubmit ?? []).flatMap((g: any) => (g.hooks ?? []).map((h: any) => h.command));
-    expect(hookCmds).toContain('specship spec-nudge');
-  });
-
-  it('--no-sdd yields the retrieval-only surface (REQ-WEDGE-001.A2)', () => {
-    claudeTarget.install('local', { autoAllow: false, sdd: false });
-    const cmds = path.join(tmpCwd, '.claude', 'commands', 'specship');
-    expect(fs.existsSync(path.join(cmds, 'explore.md'))).toBe(true);
-    for (const name of ['spec.md', 'check.md']) {
-      expect(fs.existsSync(path.join(cmds, name))).toBe(false);
-    }
-    expect(fs.existsSync(path.join(tmpCwd, 'CLAUDE.md'))).toBe(false);
-  });
-
-  it('install copies the specship-explorer subagent asset (INSTALL-BUNDLE-ASSETS REQ-001.A2)', () => {
-    // The slash commands (asserted above) and this subagent are both copied via
-    // packageAssetPath. In the bundled package only `dist/` ships, so the
-    // resolver looks under `dist/` first (copy-assets stages the asset dirs
-    // there) and falls back to the package/repo root. If the asset is missing
-    // from where the resolver looks — the bundled-0.11.2 regression — the file
-    // is never written and this fails (mirrors the install-time ENOENT).
-    claudeTarget.install('local', { autoAllow: false });
-    const agent = path.join(tmpCwd, '.claude', 'agents', 'specship-explorer.md');
-    expect(fs.existsSync(agent)).toBe(true);
-  });
-
-  it('install ships the spec-author skill + its references (REQ-AUTHG-007.A1)', () => {
-    claudeTarget.install('local', { autoAllow: false });
-    const skill = path.join(tmpCwd, '.claude', 'skills', 'spec-author');
-    expect(fs.existsSync(path.join(skill, 'SKILL.md'))).toBe(true);
-    for (const ref of ['format.md', 'quality-rubric.md', 'gap-questions.md', 'review-checklist.md']) {
-      expect(fs.existsSync(path.join(skill, 'references', ref))).toBe(true);
-    }
-    // The frontmatter name is what makes Claude Code load it as a skill.
-    expect(fs.readFileSync(path.join(skill, 'SKILL.md'), 'utf-8')).toContain('name: spec-author');
-  });
-
-  it('the shipped gap catalog carries the project-invariants section (REQ-AUTHG-007.A2)', () => {
-    claudeTarget.install('local', { autoAllow: false });
-    const catalog = fs.readFileSync(
-      path.join(tmpCwd, '.claude', 'skills', 'spec-author', 'references', 'gap-questions.md'),
-      'utf-8',
-    );
-    expect(catalog).toContain('Project invariants');
-    // Keyed by surface: each of the four invariants named in the spec.
-    expect(catalog).toContain('server-instructions.ts'); // MCP
-    expect(catalog).toContain('monotonic');              // MCP budgets
-    expect(catalog).toContain('CHANGELOG');              // installer
-    expect(catalog).toContain('tool-call count');        // retrieval
-    expect(catalog).toContain('NodeKind');               // extraction
-    expect(catalog).toContain('copy-assets');            // extraction
-  });
-
-  it('re-running install leaves the skill byte-identical and reports unchanged (REQ-AUTHG-007.A1)', () => {
-    claudeTarget.install('local', { autoAllow: false });
-    const skillFile = path.join(tmpCwd, '.claude', 'skills', 'spec-author', 'SKILL.md');
-    const before = fs.readFileSync(skillFile, 'utf-8');
-
-    const second = claudeTarget.install('local', { autoAllow: false });
-
-    expect(fs.readFileSync(skillFile, 'utf-8')).toBe(before);
-    const reported = second.files.filter((f) => f.path.replace(/\\/g, '/').includes('/skills/spec-author/'));
-    expect(reported.length).toBe(5);
-    expect(reported.every((f) => f.action === 'unchanged')).toBe(true);
-  });
-
-  it('uninstall removes the skill and prunes its directories (REQ-AUTHG-007.A3)', () => {
-    claudeTarget.install('local', { autoAllow: false });
-    const skillDir = path.join(tmpCwd, '.claude', 'skills', 'spec-author');
-    expect(fs.existsSync(path.join(skillDir, 'SKILL.md'))).toBe(true);
-
-    claudeTarget.uninstall('local');
-
-    expect(fs.existsSync(skillDir)).toBe(false);
-  });
-
-  it('uninstall preserves a user-authored sibling skill (REQ-AUTHG-007.A3)', () => {
-    claudeTarget.install('local', { autoAllow: false });
-    const mine = path.join(tmpCwd, '.claude', 'skills', 'my-skill', 'SKILL.md');
-    fs.mkdirSync(path.dirname(mine), { recursive: true });
-    fs.writeFileSync(mine, '---\nname: my-skill\n---\nMine\n');
-
-    claudeTarget.uninstall('local');
-
-    expect(fs.existsSync(path.join(tmpCwd, '.claude', 'skills', 'spec-author'))).toBe(false);
-    expect(fs.readFileSync(mine, 'utf-8')).toContain('name: my-skill');
-  });
-
-  it('--no-sdd does not install the spec-author skill (REQ-WEDGE-001.A2)', () => {
-    // The skill is the governance tier's authoring asset — the SDD steering rule
-    // is what points at it, so a retrieval-only install has no use for it.
-    claudeTarget.install('local', { autoAllow: false, sdd: false });
-    expect(fs.existsSync(path.join(tmpCwd, '.claude', 'skills', 'spec-author'))).toBe(false);
-  });
-
-  it('install --sdd adds the governance tier on top of retrieval (REQ-WEDGE-002.A1)', () => {
-    claudeTarget.install('local', { autoAllow: false, sdd: true });
-    const cmds = path.join(tmpCwd, '.claude', 'commands', 'specship');
-    for (const name of ['explore.md', 'spec.md', 'check.md']) {
-      expect(fs.existsSync(path.join(cmds, name))).toBe(true);
-    }
-    expect(fs.readFileSync(path.join(tmpCwd, 'CLAUDE.md'), 'utf-8')).toContain('SPECSHIP_SDD_START');
-  });
-
-  it('a default install AFTER a governance opt-in preserves the governance tier (REQ-WEDGE-002.A4)', () => {
-    claudeTarget.install('local', { autoAllow: false, sdd: true });
-    const govCmd = path.join(tmpCwd, '.claude', 'commands', 'specship', 'spec.md');
-    expect(fs.existsSync(govCmd)).toBe(true);
-    // A later plain install must not silently downgrade / strip governance.
-    claudeTarget.install('local', { autoAllow: false });
-    expect(fs.existsSync(govCmd)).toBe(true);
-    expect(fs.readFileSync(path.join(tmpCwd, 'CLAUDE.md'), 'utf-8')).toContain('SPECSHIP_SDD_START');
-  });
-
-  it('default install writes the retrieval-steering hook; re-run is idempotent (REQ-STEER-001.A1)', () => {
-    claudeTarget.install('local', { autoAllow: false });
-    const settingsPath = path.join(tmpCwd, '.claude', 'settings.json');
-    const cmds = (JSON.parse(fs.readFileSync(settingsPath, 'utf-8')).hooks?.UserPromptSubmit ?? [])
-      .flatMap((g: any) => (g.hooks ?? []).map((h: any) => h.command));
-    expect(cmds).toContain('specship steer-nudge');
-
-    // Byte-idempotent on re-run.
-    const second = claudeTarget.install('local', { autoAllow: false });
-    const steerEntry = second.files.filter((f) => f.path === settingsPath);
-    expect(steerEntry.every((f) => f.action === 'unchanged')).toBe(true);
-    const after = (JSON.parse(fs.readFileSync(settingsPath, 'utf-8')).hooks?.UserPromptSubmit ?? [])
-      .flatMap((g: any) => (g.hooks ?? []).map((h: any) => h.command))
-      .filter((c: string) => c === 'specship steer-nudge');
-    expect(after).toHaveLength(1);
-  });
-
-  it('default install writes the PreToolUse search interceptor; re-run is idempotent (REQ-STEER-004.A1)', () => {
-    claudeTarget.install('local', { autoAllow: false });
-    const settingsPath = path.join(tmpCwd, '.claude', 'settings.json');
-    const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf-8'));
-    const group = (settings.hooks?.PreToolUse ?? []).find((g: any) => g.matcher === 'Grep|Glob');
-    expect(group).toBeDefined();
-    expect(group.hooks.map((h: any) => h.command)).toContain('specship search-intercept');
-
-    // Byte-idempotent on re-run.
-    const second = claudeTarget.install('local', { autoAllow: false });
-    expect(second.files.filter((f) => f.path === settingsPath)
-      .every((f) => f.action === 'unchanged')).toBe(true);
-    const after = (JSON.parse(fs.readFileSync(settingsPath, 'utf-8')).hooks?.PreToolUse ?? [])
-      .flatMap((g: any) => (g.hooks ?? []).map((h: any) => h.command))
-      .filter((c: string) => c === 'specship search-intercept');
-    expect(after).toHaveLength(1);
-  });
-
-  it('uninstall removes the interceptor without touching sibling PreToolUse groups or the prompt hooks (REQ-STEER-004.A4)', () => {
-    claudeTarget.install('local', { autoAllow: false, sdd: true });
-    const settingsPath = path.join(tmpCwd, '.claude', 'settings.json');
-    const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf-8'));
-    // Plant a user-authored sibling PreToolUse matcher group.
-    settings.hooks.PreToolUse.push({ matcher: 'Bash', hooks: [{ type: 'command', command: 'my-bash-guard' }] });
-    fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2));
-
-    // The cleanup predicate is NARROW: it strips only the interceptor,
-    // leaving the sibling PreToolUse group AND the specship UserPromptSubmit
-    // hooks (steer-nudge, spec-nudge) untouched.
-    cleanupSearchInterceptHooks('local');
-    const mid = JSON.parse(fs.readFileSync(settingsPath, 'utf-8'));
-    const midPre = (mid.hooks?.PreToolUse ?? [])
-      .flatMap((g: any) => (g.hooks ?? []).map((h: any) => h.command));
-    const midPrompt = (mid.hooks?.UserPromptSubmit ?? [])
-      .flatMap((g: any) => (g.hooks ?? []).map((h: any) => h.command));
-    expect(midPre).not.toContain('specship search-intercept');
-    expect(midPre).toContain('my-bash-guard');
-    expect(midPrompt).toContain('specship steer-nudge');
-    expect(midPrompt).toContain('specship spec-nudge');
-
-    // A full uninstall also leaves the user's PreToolUse group intact.
-    claudeTarget.uninstall('local');
-    const after = JSON.parse(fs.readFileSync(settingsPath, 'utf-8'));
-    const preToolUse = (after.hooks?.PreToolUse ?? [])
-      .flatMap((g: any) => (g.hooks ?? []).map((h: any) => h.command));
-    expect(preToolUse).not.toContain('specship search-intercept');
-    expect(preToolUse).toContain('my-bash-guard');
-  });
-
-  it('specship install never invokes a package manager (INSTALL-SCOPE-DOC, REQ-SCOPE-001.A1)', () => {
-    // Wiring-only: binary acquisition is npm-i-g / the offline bundle — a
-    // separate prior step. The uninstall purge path (`npm rm -g`) is the
-    // one deliberate exception (teardown, not acquisition).
-    const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'installer', 'index.ts'), 'utf-8');
-    expect(src).not.toMatch(/exec\w*\(\s*['"`]npm (install|i)\b/);
-    expect(src).not.toMatch(/exec\w*\(\s*['"`]npx\b/);
-    for (const f of ['claude.ts', 'shared.ts']) {
-      const t = fs.readFileSync(path.join(__dirname, '..', 'src', 'installer', 'targets', f), 'utf-8');
-      expect(t).not.toMatch(/exec\w*\(|spawn\(/); // targets write files, never spawn
-    }
-  });
-
-  it('default install exposes no integrations and auto-allows no designer tools (REQ-INTEG-001.A1)', () => {
-    claudeTarget.install('local', { autoAllow: true });
-    const mcp = JSON.parse(fs.readFileSync(path.join(tmpCwd, '.mcp.json'), 'utf-8'));
-    expect(mcp.mcpServers.specship.env?.SPECSHIP_INTEGRATIONS).toBeUndefined();
-    const settings = JSON.parse(fs.readFileSync(path.join(tmpCwd, '.claude', 'settings.json'), 'utf-8'));
-    const allow: string[] = settings.permissions.allow;
-    expect(allow.some((p) => p.includes('designer_'))).toBe(false);
-    expect(allow.some((p) => p.includes('specship_jira_'))).toBe(false);
-  });
-
-  it('--with-jira / --with-designer enable the integrations (REQ-INTEG-001.A2)', () => {
-    claudeTarget.install('local', { autoAllow: true, withJira: true, withDesigner: true });
-    const mcp = JSON.parse(fs.readFileSync(path.join(tmpCwd, '.mcp.json'), 'utf-8'));
-    expect(mcp.mcpServers.specship.env.SPECSHIP_INTEGRATIONS).toBe('designer,jira');
-    const settings = JSON.parse(fs.readFileSync(path.join(tmpCwd, '.claude', 'settings.json'), 'utf-8'));
-    const allow: string[] = settings.permissions.allow;
-    expect(allow.some((p) => p.includes('designer_session'))).toBe(true);
-    // JIRA reaches an external instance — never auto-allowed even when enabled.
-    expect(allow.some((p) => p.includes('specship_jira_'))).toBe(false);
-  });
-
-  it('a plain re-install preserves a prior integrations opt-in (REQ-INTEG-001.A3)', () => {
-    claudeTarget.install('local', { autoAllow: true, withJira: true });
-    claudeTarget.install('local', { autoAllow: true }); // upgrade without flags
-    const mcp = JSON.parse(fs.readFileSync(path.join(tmpCwd, '.mcp.json'), 'utf-8'));
-    expect(mcp.mcpServers.specship.env.SPECSHIP_INTEGRATIONS).toBe('jira');
-  });
-
-  it('uninstall removes the steering hook without disturbing sibling hooks (REQ-STEER-001.A2)', () => {
-    claudeTarget.install('local', { autoAllow: false });
-    // Plant a user-authored sibling hook in the same event.
-    const settingsPath = path.join(tmpCwd, '.claude', 'settings.json');
-    const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf-8'));
-    settings.hooks.UserPromptSubmit.push({ matcher: 'custom', hooks: [{ type: 'command', command: 'my-own-hook' }] });
-    fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2));
-
-    claudeTarget.uninstall('local');
-    const after = JSON.parse(fs.readFileSync(settingsPath, 'utf-8'));
-    const cmds = (after.hooks?.UserPromptSubmit ?? []).flatMap((g: any) => (g.hooks ?? []).map((h: any) => h.command));
-    expect(cmds).not.toContain('specship steer-nudge');
-    expect(cmds).toContain('my-own-hook');
-  });
-
-  it('install with sdd:false writes neither the CLAUDE.md rule nor the nudge hook (REQ-SDD-003)', () => {
-    claudeTarget.install('local', { autoAllow: false, sdd: false });
-    expect(fs.existsSync(path.join(tmpCwd, 'CLAUDE.md'))).toBe(false);
-    const settingsPath = path.join(tmpCwd, '.claude', 'settings.json');
-    if (fs.existsSync(settingsPath)) {
-      const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf-8'));
-      const cmds = (settings.hooks?.UserPromptSubmit ?? []).flatMap((g: any) => (g.hooks ?? []).map((h: any) => h.command));
-      expect(cmds).not.toContain('specship spec-nudge');
-    }
-  });
-
-  it('SDD install is idempotent — CLAUDE.md rule unchanged on re-run (REQ-SDD-001.A3)', () => {
-    claudeTarget.install('local', { autoAllow: true, sdd: true });
-    const second = claudeTarget.install('local', { autoAllow: true, sdd: true });
-    expect(second.files.find((f) => /\/CLAUDE\.md$/.test(f.path.replace(/\\/g, '/')) && !f.path.includes('.claude'))?.action).toBe('unchanged');
-  });
-
-  it('uninstall removes the SDD rule block and the nudge hook (REQ-SDD-003.A3)', () => {
-    claudeTarget.install('local', { autoAllow: true, sdd: true });
-    const claudeMd = path.join(tmpCwd, 'CLAUDE.md');
-    expect(fs.existsSync(claudeMd)).toBe(true);
-
-    claudeTarget.uninstall('local');
-
-    if (fs.existsSync(claudeMd)) {
-      expect(fs.readFileSync(claudeMd, 'utf-8')).not.toContain('SPECSHIP_SDD_START');
-    }
-    const settingsPath = path.join(tmpCwd, '.claude', 'settings.json');
-    if (fs.existsSync(settingsPath)) {
-      const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf-8'));
-      const cmds = (settings.hooks?.UserPromptSubmit ?? []).flatMap((g: any) => (g.hooks ?? []).map((h: any) => h.command));
-      expect(cmds).not.toContain('specship spec-nudge');
-    }
-  });
-
-  it('uninstall preserves the user CLAUDE.md content outside the SDD markers', () => {
-    const claudeMd = path.join(tmpCwd, 'CLAUDE.md');
-    fs.writeFileSync(claudeMd, '# My rules\n\nUse 4 spaces.\n');
-    claudeTarget.install('local', { autoAllow: true });
-    claudeTarget.uninstall('local');
-    const body = fs.readFileSync(claudeMd, 'utf-8');
-    expect(body).toContain('# My rules');
-    expect(body).toContain('Use 4 spaces.');
-    expect(body).not.toContain('SPECSHIP_SDD_START');
-  });
-
-  it('global install targets ~/.claude.json (user scope)', () => {
-    claudeTarget.install('global', { autoAllow: false });
-    const cfg = JSON.parse(fs.readFileSync(path.join(tmpHome, '.claude.json'), 'utf-8'));
-    expect(cfg.mcpServers.specship).toBeDefined();
-  });
-
-  it('local install migrates a legacy ./.claude.json specship entry into ./.mcp.json', () => {
-    const legacy = path.join(tmpCwd, '.claude.json');
-    fs.writeFileSync(
-      legacy,
-      JSON.stringify({ mcpServers: { specship: { type: 'stdio', command: 'specship', args: ['serve', '--mcp'] } } }, null, 2),
-    );
-
-    claudeTarget.install('local', { autoAllow: false });
-
-    const mcp = JSON.parse(fs.readFileSync(path.join(tmpCwd, '.mcp.json'), 'utf-8'));
-    expect(mcp.mcpServers.specship).toBeDefined();
-    expect(fs.existsSync(legacy)).toBe(false);
-  });
-
-  it('legacy ./.claude.json migration preserves sibling servers and unrelated keys', () => {
-    const legacy = path.join(tmpCwd, '.claude.json');
-    fs.writeFileSync(
-      legacy,
-      JSON.stringify({
-        mcpServers: {
-          specship: { type: 'stdio', command: 'specship', args: ['serve', '--mcp'] },
-          other: { command: 'x' },
-        },
-        somethingElse: true,
-      }, null, 2),
-    );
-
-    claudeTarget.install('local', { autoAllow: false });
-
-    const after = JSON.parse(fs.readFileSync(legacy, 'utf-8'));
-    expect(after.mcpServers.specship).toBeUndefined();
-    expect(after.mcpServers.other).toBeDefined();
-    expect(after.somethingElse).toBe(true);
-    const mcp = JSON.parse(fs.readFileSync(path.join(tmpCwd, '.mcp.json'), 'utf-8'));
-    expect(mcp.mcpServers.specship).toBeDefined();
-  });
-
-  it('uninstall strips specship from ./.mcp.json and a legacy ./.claude.json', () => {
-    fs.writeFileSync(
-      path.join(tmpCwd, '.mcp.json'),
-      JSON.stringify({ mcpServers: { specship: { command: 'specship' } } }, null, 2),
-    );
-    fs.writeFileSync(
-      path.join(tmpCwd, '.claude.json'),
-      JSON.stringify({ mcpServers: { specship: { command: 'specship' }, other: { command: 'x' } } }, null, 2),
-    );
-
-    claudeTarget.uninstall('local');
-
-    const mcp = JSON.parse(fs.readFileSync(path.join(tmpCwd, '.mcp.json'), 'utf-8'));
-    expect(mcp.mcpServers).toBeUndefined();
-    const legacy = JSON.parse(fs.readFileSync(path.join(tmpCwd, '.claude.json'), 'utf-8'));
-    expect(legacy.mcpServers.specship).toBeUndefined();
-    expect(legacy.mcpServers.other).toBeDefined();
-  });
-
-  // ---- Legacy auto-sync hook cleanup ----
-  // Pre-0.8 installs wrote `specship mark-dirty` / `sync-if-dirty`
-  // hooks to settings.json. Both subcommands were removed from the CLI,
-  // so the Stop hook fails every turn ("unknown command
-  // 'sync-if-dirty'"). The installer must strip them on upgrade and
-  // uninstall — without touching the user's unrelated hooks.
-
-  function seedSettings(loc: 'global' | 'local', settings: Record<string, any>): string {
-    const dir = path.join(loc === 'global' ? tmpHome : tmpCwd, '.claude');
-    fs.mkdirSync(dir, { recursive: true });
-    const file = path.join(dir, 'settings.json');
-    fs.writeFileSync(file, JSON.stringify(settings, null, 2) + '\n');
-    return file;
-  }
-
-  function legacyHookSettings(): Record<string, any> {
-    return {
-      hooks: {
-        PostToolUse: [
-          { matcher: 'Edit|Write', hooks: [{ type: 'command', command: 'specship mark-dirty', async: true }] },
-        ],
-        Stop: [
-          { hooks: [{ type: 'command', command: 'specship sync-if-dirty' }] },
-          { hooks: [{ type: 'command', command: '"/Users/me/gk" ai hook run --host claude-code' }] },
-        ],
-      },
-    };
-  }
-
-  it("install strips stale specship auto-sync hooks but keeps the user's GitKraken hook (and writes the current sync hooks)", () => {
-    const file = seedSettings('global', legacyHookSettings());
-
-    claudeTarget.install('global', { autoAllow: true });
-
-    const after = JSON.parse(fs.readFileSync(file, 'utf-8'));
-
-    // Legacy mark-dirty is gone — its PostToolUse group was the only
-    // one before install. Install then writes its OWN PostToolUse
-    // hook (matcher='Edit|Write|MultiEdit') for the current
-    // `specship sync --quiet` form, so PostToolUse is defined now,
-    // just with the new entry instead of the legacy mark-dirty one.
-    const postCommands = (after.hooks?.PostToolUse ?? []).flatMap((g: any) =>
-      (g.hooks ?? []).map((h: any) => h.command),
-    );
-    expect(postCommands).not.toContain('specship mark-dirty');
-    expect(postCommands).toContain('specship sync --quiet');
-
-    // Legacy sync-if-dirty is gone from Stop; the user's GitKraken
-    // hook (unrelated) survives.
-    const stopCommands = (after.hooks?.Stop ?? []).flatMap((g: any) =>
-      (g.hooks ?? []).map((h: any) => h.command),
-    );
-    expect(stopCommands).not.toContain('specship sync-if-dirty');
-    expect(stopCommands.some((c: string) => c.includes('gk') && c.includes('ai hook run'))).toBe(true);
-
-    // SessionStart sync hook is added too — the --drift-summary form
-    // (DRIFT-PUSH-DOC, REQ-DRIFT-PUSH-002).
-    const sessionCommands = (after.hooks?.SessionStart ?? []).flatMap((g: any) =>
-      (g.hooks ?? []).map((h: any) => h.command),
-    );
-    expect(sessionCommands).toContain('specship sync --quiet --drift-summary');
-
-    expect(after.permissions?.allow).toContain('mcp__specship__specship_search');
-    // The merged harness read tool is auto-allowed too (REQ-SURF-007).
-    expect(after.permissions?.allow).toContain('mcp__specship__specship_health');
-    expect(after.permissions?.allow).not.toContain('mcp__specship__specship_maintainability');
-    expect(after.permissions?.allow).not.toContain('mcp__specship__specship_fitness');
-  });
-
-  it('cleanupLegacyHooks preserves a sibling hook sharing our matcher group', () => {
-    const file = seedSettings('global', {
-      hooks: {
-        Stop: [
-          {
-            hooks: [
-              { type: 'command', command: 'specship sync-if-dirty' },
-              { type: 'command', command: 'gk ai hook run --host claude-code' },
-            ],
-          },
-        ],
-      },
-    });
-
-    expect(cleanupLegacyHooks('global').action).toBe('removed');
-
-    const after = JSON.parse(fs.readFileSync(file, 'utf-8'));
-    expect(after.hooks.Stop[0].hooks.map((h: any) => h.command)).toEqual([
-      'gk ai hook run --host claude-code',
-    ]);
-  });
-
-  it('cleanupLegacyHooks is a byte-for-byte no-op without specship hooks', () => {
-    const original =
-      JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'gk ai hook run' }] }] } }, null, 2) + '\n';
-    const file = seedSettings('global', JSON.parse(original));
-
-    expect(cleanupLegacyHooks('global').action).toBe('unchanged');
-    expect(fs.readFileSync(file, 'utf-8')).toBe(original);
-  });
-
-  it('cleanupLegacyHooks reports not-found when settings.json is absent', () => {
-    expect(cleanupLegacyHooks('global').action).toBe('not-found');
-  });
-
-  it('re-running install after a legacy cleanup leaves settings.json unchanged', () => {
-    const file = seedSettings('global', legacyHookSettings());
-    claudeTarget.install('global', { autoAllow: true });
-    const firstPass = fs.readFileSync(file, 'utf-8');
-    claudeTarget.install('global', { autoAllow: true });
-    expect(fs.readFileSync(file, 'utf-8')).toBe(firstPass);
-  });
-
-  it('uninstall strips stale hooks written in the npx form (local)', () => {
-    const file = seedSettings('local', {
-      hooks: {
-        PostToolUse: [
-          { matcher: 'Edit|Write', hooks: [{ type: 'command', command: 'npx @specship/specship mark-dirty', async: true }] },
-        ],
-        Stop: [
-          { hooks: [{ type: 'command', command: 'npx @specship/specship sync-if-dirty' }] },
-        ],
-      },
-    });
-
-    claudeTarget.uninstall('local');
-
-    const after = JSON.parse(fs.readFileSync(file, 'utf-8'));
-    expect(after.hooks).toBeUndefined();
-  });
-
-  // ---- New (current-release) hooks + commands + subagent ----
-
-  it('install writes PostToolUse and SessionStart sync hooks when autoAllow is on', () => {
-    const file = path.join(tmpHome, '.claude', 'settings.json');
-    claudeTarget.install('global', { autoAllow: true });
-
-    const settings = JSON.parse(fs.readFileSync(file, 'utf-8'));
-    const postHooks = settings.hooks?.PostToolUse?.find((g: any) => g.matcher === 'Edit|Write|MultiEdit')?.hooks ?? [];
-    expect(postHooks.find((h: any) => h.command === 'specship sync --quiet')?.async).toBe(true);
-    const sessionHooks = settings.hooks?.SessionStart?.find((g: any) => g.matcher === 'startup|resume')?.hooks ?? [];
-    expect(sessionHooks.some((h: any) => h.command === 'specship sync --quiet --drift-summary')).toBe(true);
-    expect(sessionHooks[0]?.async).toBeUndefined(); // SessionStart is sync
-  });
-
-  it('install writes the startup-only cheatsheet SessionStart hook (REQ-CHEAT-005.A1, REQ-CHEAT-003.A1)', () => {
-    const file = path.join(tmpHome, '.claude', 'settings.json');
-    claudeTarget.install('global', { autoAllow: true });
-
-    const settings = JSON.parse(fs.readFileSync(file, 'utf-8'));
-    // The cheat-sheet hook lives under a `startup` matcher — NOT `startup|resume`
-    // — so it never fires on resume (REQ-CHEAT-003).
-    const startupGroup = settings.hooks?.SessionStart?.find((g: any) => g.matcher === 'startup');
-    expect(startupGroup).toBeDefined();
-    const commands = (startupGroup?.hooks ?? []).map((h: any) => h.command);
-    expect(commands).toContain('specship cheatsheet');
-    // Not registered on any resume-matching group.
-    const resumeCommands = (settings.hooks?.SessionStart ?? [])
-      .filter((g: any) => /resume/.test(g.matcher))
-      .flatMap((g: any) => (g.hooks ?? []).map((h: any) => h.command));
-    expect(resumeCommands).not.toContain('specship cheatsheet');
-  });
-
-  it('re-running install leaves the cheatsheet hook unchanged, not duplicated (REQ-CHEAT-005.A2)', () => {
-    const file = path.join(tmpHome, '.claude', 'settings.json');
-    claudeTarget.install('global', { autoAllow: true });
-    claudeTarget.install('global', { autoAllow: true });
-
-    const settings = JSON.parse(fs.readFileSync(file, 'utf-8'));
-    const startupCommands = (settings.hooks?.SessionStart ?? [])
-      .filter((g: any) => g.matcher === 'startup')
-      .flatMap((g: any) => (g.hooks ?? []).map((h: any) => h.command));
-    expect(startupCommands.filter((c: string) => c === 'specship cheatsheet')).toHaveLength(1);
-  });
-
-  it('uninstall removes the cheatsheet hook (REQ-CHEAT-005.A3)', () => {
-    const file = path.join(tmpHome, '.claude', 'settings.json');
-    claudeTarget.install('global', { autoAllow: true });
-    claudeTarget.uninstall('global');
-
-    const settings = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf-8')) : {};
-    const allCommands = Object.values(settings.hooks ?? {}).flatMap((groups: any) =>
-      (groups as any[]).flatMap((g) => (g.hooks ?? []).map((h: any) => h.command)),
-    );
-    expect(allCommands).not.toContain('specship cheatsheet');
-  });
-
-  it('the plugin hooks.json ships the same cheatsheet hook the installer writes (REQ-CHEAT-006)', () => {
-    // Parity: a plugin install (hooks/hooks.json) and a CLI install must
-    // provision the identical SessionStart cheatsheet hook, or the two paths
-    // drift. Read both sources and compare.
-    const pluginHooks = JSON.parse(
-      fs.readFileSync(path.join(__dirname, '..', 'hooks', 'hooks.json'), 'utf-8'),
-    );
-    const startupGroup = (pluginHooks.hooks?.SessionStart ?? []).find(
-      (g: any) => g.matcher === 'startup',
-    );
-    expect(startupGroup).toBeDefined();
-    const commands = (startupGroup?.hooks ?? []).map((h: any) => h.command);
-    expect(commands).toContain('specship cheatsheet');
-  });
-
-  it('install does NOT write sync hooks when autoAllow is off', () => {
-    const settingsPath = path.join(tmpHome, '.claude', 'settings.json');
-    claudeTarget.install('global', { autoAllow: false });
-
-    if (fs.existsSync(settingsPath)) {
-      const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf-8'));
-      // autoAllow off ⇒ no auto-sync hooks. The SDD nudge hook is gated on
-      // `sdd` (on by default), not autoAllow, so it MAY be present — assert
-      // only that the auto-sync command is absent.
-      const allCommands = Object.values(settings.hooks ?? {}).flatMap((groups: any) =>
-        (groups as any[]).flatMap((g) => (g.hooks ?? []).map((h: any) => h.command)),
-      );
-      expect(allCommands).not.toContain('specship sync --quiet');
-      expect(allCommands).not.toContain('specship sync --quiet --drift-summary');
-    }
-  });
-
-  it('install --sdd copies the full shipped door set and subagent', () => {
-    claudeTarget.install('global', { autoAllow: false, sdd: true });
-
-    for (const name of ['explore.md', 'spec.md', 'check.md']) {
-      expect(fs.existsSync(path.join(tmpHome, '.claude', 'commands', 'specship', name))).toBe(true);
-    }
-    expect(fs.existsSync(path.join(tmpHome, '.claude', 'agents', 'specship-explorer.md'))).toBe(true);
-
-    // Spot-check the subagent body has the expected restricted-tools allowlist.
-    const explorer = fs.readFileSync(path.join(tmpHome, '.claude', 'agents', 'specship-explorer.md'), 'utf-8');
-    expect(explorer).toContain('name: specship-explorer');
-    expect(explorer).toMatch(/tools:\s*mcp__specship__/);
-  });
-
-  it('install preserves a user-written sibling command in the same dir', () => {
-    const userCmd = path.join(tmpHome, '.claude', 'commands', 'my-cmd.md');
-    fs.mkdirSync(path.dirname(userCmd), { recursive: true });
-    fs.writeFileSync(userCmd, '---\ndescription: mine\n---\nHello\n');
-
-    claudeTarget.install('global', { autoAllow: false });
-
-    expect(fs.readFileSync(userCmd, 'utf-8')).toBe('---\ndescription: mine\n---\nHello\n');
-    expect(fs.existsSync(path.join(tmpHome, '.claude', 'commands', 'specship', 'explore.md'))).toBe(true);
-  });
-
-  it('install removes superseded commands (legacy cg-* and the per-action ss-* folded into doors)', () => {
-    // Simulate an older install: the pre-v0.2 cg-* set AND the per-action ss-*
-    // commands that WORKFLOW-DOORS-DOC folded into the explore/spec/check doors,
-    // alongside an unrelated user file.
-    const cmdsDir = path.join(tmpHome, '.claude', 'commands');
-    fs.mkdirSync(cmdsDir, { recursive: true });
-    const supersededNames = ['cg-sync.md', 'cg-trace.md', 'ss-trace.md', 'ss-implement.md', 'ss-brainstorm.md', 'ss-triage.md', 'ss-fix.md'];
-    for (const name of supersededNames) {
-      fs.writeFileSync(path.join(cmdsDir, name), '# from an older installer\n');
-    }
-    const siblingUser = path.join(cmdsDir, 'my-helper.md');
-    fs.writeFileSync(siblingUser, '# user file');
-
-    claudeTarget.install('global', { autoAllow: false, sdd: true });
-
-    // Every superseded shipped file is gone — self-healed on upgrade (REQ-DOORS-003.A1).
-    for (const name of supersededNames) {
-      expect(fs.existsSync(path.join(cmdsDir, name))).toBe(false);
-    }
-    // The surviving doors exist under the /specship: namespace.
-    expect(fs.existsSync(path.join(cmdsDir, 'specship', 'explore.md'))).toBe(true);
-    expect(fs.existsSync(path.join(cmdsDir, 'specship', 'spec.md'))).toBe(true);
-    expect(fs.existsSync(path.join(cmdsDir, 'specship', 'check.md'))).toBe(true);
-    // The user's own file is untouched.
-    expect(fs.readFileSync(siblingUser, 'utf-8')).toBe('# user file');
-  });
-
-  it('upgrade removes the flat /ss-* door commands and keeps only the namespaced ones (CMD-NS-DOC, REQ-CMD-NS-003)', () => {
-    // Simulate a pre-rename install: the flat door files at the top level.
-    const cmdsDir = path.join(tmpHome, '.claude', 'commands');
-    fs.mkdirSync(cmdsDir, { recursive: true });
-    const flatDoors = ['ss-explore.md', 'ss-spec.md', 'ss-check.md', 'ss-design-implement.md', 'ss-design-loop.md'];
-    for (const name of flatDoors) fs.writeFileSync(path.join(cmdsDir, name), '# older flat door\n');
-    const siblingUser = path.join(cmdsDir, 'my-notes.md');
-    fs.writeFileSync(siblingUser, '# user file');
-
-    claudeTarget.install('global', { autoAllow: false, sdd: true });
-
-    // A1: all five flat door files are gone.
-    for (const name of flatDoors) {
-      expect(fs.existsSync(path.join(cmdsDir, name))).toBe(false);
-    }
-    // A2: the only shipped doors present are the namespaced ones.
-    for (const name of ['explore.md', 'spec.md', 'check.md']) {
-      expect(fs.existsSync(path.join(cmdsDir, 'specship', name))).toBe(true);
-    }
-    // The design→code commands were folded into the intent door's `design`
-    // sub-route (REQ-DOORS-004) — they are no longer shipped.
-    for (const name of ['design-implement.md', 'design-loop.md']) {
-      expect(fs.existsSync(path.join(cmdsDir, 'specship', name))).toBe(false);
-    }
-    // A3: an unrelated user file is not removed by the cleanup.
-    expect(fs.readFileSync(siblingUser, 'utf-8')).toBe('# user file');
-  });
-
-  it('upgrade retires the namespaced design→code commands folded into the intent door (REQ-DOORS-004.A4)', () => {
-    // Simulate a prior --sdd install that wrote the standalone design commands
-    // under the /specship: namespace, alongside a user file in the same subdir.
-    const nsDir = path.join(tmpHome, '.claude', 'commands', 'specship');
-    fs.mkdirSync(nsDir, { recursive: true });
-    for (const name of ['design-implement.md', 'design-loop.md']) {
-      fs.writeFileSync(path.join(nsDir, name), '# older design command\n');
-    }
-    const siblingUser = path.join(nsDir, 'my-design.md');
-    fs.writeFileSync(siblingUser, '# user file');
-
-    claudeTarget.install('global', { autoAllow: false, sdd: true });
-
-    // The retired design commands are gone; the surviving doors remain.
-    for (const name of ['design-implement.md', 'design-loop.md']) {
-      expect(fs.existsSync(path.join(nsDir, name))).toBe(false);
-    }
-    expect(fs.existsSync(path.join(nsDir, 'spec.md'))).toBe(true);
-    // A user-authored file in the same subdir is untouched.
-    expect(fs.readFileSync(siblingUser, 'utf-8')).toBe('# user file');
-  });
-
-  it('install surfaces a one-time rename notice only when it migrates off the flat commands (CMD-NS-DOC, REQ-CMD-NS-004)', () => {
-    const cmdsDir = path.join(tmpHome, '.claude', 'commands');
-
-    // A2: a fresh install (no flat commands present) shows no rename notice.
-    const fresh = claudeTarget.install('global', { autoAllow: false, sdd: true });
-    expect((fresh.notes ?? []).some((n) => /specship:/.test(n) && /ss-/.test(n))).toBe(false);
-
-    // Now plant a flat door file and re-install → the migration notice appears.
-    fs.writeFileSync(path.join(cmdsDir, 'ss-spec.md'), '# older flat door\n');
-    const migrated = claudeTarget.install('global', { autoAllow: false, sdd: true });
-    // A1: the notice names both the old (/ss-*) and new (/specship:*) forms.
-    const notice = (migrated.notes ?? []).find((n) => /\/specship:/.test(n) && /\/ss-/.test(n));
-    expect(notice).toBeDefined();
-  });
-
-  it('uninstall removes the shipped doors + subagent + current-release hooks', () => {
-    claudeTarget.install('global', { autoAllow: true, sdd: true });
-    expect(fs.existsSync(path.join(tmpHome, '.claude', 'commands', 'specship', 'explore.md'))).toBe(true);
-    expect(fs.existsSync(path.join(tmpHome, '.claude', 'agents', 'specship-explorer.md'))).toBe(true);
-
-    claudeTarget.uninstall('global');
-
-    for (const name of ['explore.md', 'spec.md', 'check.md']) {
-      expect(fs.existsSync(path.join(tmpHome, '.claude', 'commands', 'specship', name))).toBe(false);
-    }
-    expect(fs.existsSync(path.join(tmpHome, '.claude', 'agents', 'specship-explorer.md'))).toBe(false);
-
-    // hooks block is gone (nothing else was using it).
-    const settings = JSON.parse(fs.readFileSync(path.join(tmpHome, '.claude', 'settings.json'), 'utf-8'));
-    expect(settings.hooks).toBeUndefined();
-  });
-
-  it('uninstall preserves a user-written sibling command in the same dir', () => {
-    claudeTarget.install('global', { autoAllow: false });
-    const userCmd = path.join(tmpHome, '.claude', 'commands', 'my-cmd.md');
-    fs.writeFileSync(userCmd, '---\ndescription: mine\n---\nHello\n');
-
-    claudeTarget.uninstall('global');
-
-    expect(fs.readFileSync(userCmd, 'utf-8')).toBe('---\ndescription: mine\n---\nHello\n');
-  });
-
-  it('uninstall preserves a user file placed inside the specship/ subdir (CMD-NS-DOC, REQ-CMD-NS-002.A2)', () => {
-    claudeTarget.install('global', { autoAllow: false, sdd: true });
-    const nsDir = path.join(tmpHome, '.claude', 'commands', 'specship');
-    const userInNs = path.join(nsDir, 'my-own.md');
-    fs.writeFileSync(userInNs, '# mine, inside the namespace dir');
-
-    claudeTarget.uninstall('global');
-
-    // Our shipped files are gone, but the user's file — and thus the dir — remain.
-    expect(fs.existsSync(path.join(nsDir, 'spec.md'))).toBe(false);
-    expect(fs.readFileSync(userInNs, 'utf-8')).toBe('# mine, inside the namespace dir');
-  });
-
-  it('upgrade replaces the pre-drift-summary SessionStart sync hook with the --drift-summary form (REQ-DRIFT-PUSH-002)', () => {
-    // A prior install wrote `specship sync --quiet` on SessionStart. The
-    // upgrade must swap it for the --drift-summary form without duplicating,
-    // and without touching the PostToolUse hook whose command is the same
-    // plain string.
-    const file = seedSettings('global', {
-      hooks: {
-        SessionStart: [
-          {
-            matcher: 'startup|resume',
-            hooks: [
-              { type: 'command', command: 'specship sync --quiet' },
-              { type: 'command', command: 'echo user-session-hook' },
-            ],
-          },
-        ],
-      },
-    });
-
-    claudeTarget.install('global', { autoAllow: true });
-
-    const after = JSON.parse(fs.readFileSync(file, 'utf-8'));
-    const sessionCommands = (after.hooks?.SessionStart ?? []).flatMap((g: any) =>
-      (g.hooks ?? []).map((h: any) => h.command),
-    );
-    expect(sessionCommands).toContain('specship sync --quiet --drift-summary');
-    expect(sessionCommands).not.toContain('specship sync --quiet');
-    // The user's own SessionStart hook survives.
-    expect(sessionCommands).toContain('echo user-session-hook');
-    // The PostToolUse hook keeps the plain --quiet form (event-scoped strip).
-    const postCommands = (after.hooks?.PostToolUse ?? []).flatMap((g: any) =>
-      (g.hooks ?? []).map((h: any) => h.command),
-    );
-    expect(postCommands).toContain('specship sync --quiet');
-  });
-
-  it('cleanupCurrentHooks strips specship sync hooks without touching unrelated user hooks', () => {
-    const file = seedSettings('global', {
-      hooks: {
-        PostToolUse: [
-          {
-            matcher: 'Edit|Write|MultiEdit',
-            hooks: [
-              { type: 'command', command: 'specship sync --quiet', async: true },
-              { type: 'command', command: 'echo hello' },
-            ],
-          },
-        ],
-      },
-    });
-
-    expect(cleanupCurrentHooks('global').action).toBe('removed');
-
-    const after = JSON.parse(fs.readFileSync(file, 'utf-8'));
-    expect(after.hooks.PostToolUse[0].hooks.map((h: any) => h.command)).toEqual(['echo hello']);
-  });
-});
-
 describe('Installer targets — registry', () => {
   // `uninstallTargets` below really deletes files under the resolved home, so
   // this block MUST run against a sandbox: without it the suite strips the
-  // developer's own ~/.claude assets (commands, subagent, spec-author skill).
+  // developer's own ~/.gemini assets (commands, subagent, spec-author skill).
   let tmpHome: string;
   let homeRestore: { restore: () => void };
 
@@ -1087,32 +205,31 @@ describe('Installer targets — registry', () => {
     fs.rmSync(tmpHome, { recursive: true, force: true });
   });
 
-  it('getTarget returns the Claude target by id', () => {
-    expect(getTarget('claude')?.id).toBe('claude');
+  it('getTarget returns the Gemini target by id; claude is unknown (REQ-LITE-006.A1)', () => {
+    expect(getTarget('gemini')?.id).toBe('gemini');
+    expect(getTarget('claude')).toBeUndefined();
     expect(getTarget('not-a-real-target')).toBeUndefined();
   });
 
-  it('allTargets() contains the Claude target first, then Gemini', () => {
-    expect(allTargets().map((t) => t.id)).toEqual(['claude', 'gemini']);
+  it('allTargets() is exactly [gemini] (REQ-LITE-006.A1)', () => {
+    expect(allTargets().map((t) => t.id)).toEqual(['gemini']);
   });
 
-  it('resolveInstallTargets keeps a plain install Claude-only (REQ-GEMINI-002.A4)', () => {
-    for (const value of [undefined, 'claude', 'auto', 'all']) {
-      expect(resolveInstallTargets(value).map((t) => t.id)).toEqual(['claude']);
+  it('resolveInstallTargets: absent/auto/all/gemini → gemini; none → nothing (REQ-LITE-006.A3)', () => {
+    for (const value of [undefined, 'gemini', 'auto', 'all', ' gemini , gemini ']) {
+      expect(resolveInstallTargets(value).map((t) => t.id)).toEqual(['gemini']);
     }
     expect(resolveInstallTargets('none')).toEqual([]);
   });
 
-  it('resolveInstallTargets selects Gemini only when named', () => {
-    expect(resolveInstallTargets('gemini').map((t) => t.id)).toEqual(['gemini']);
-    expect(resolveInstallTargets('claude,gemini').map((t) => t.id)).toEqual(['claude', 'gemini']);
-    expect(resolveInstallTargets(' gemini , claude ').map((t) => t.id)).toEqual(['gemini', 'claude']);
-    expect(resolveInstallTargets('claude,claude').map((t) => t.id)).toEqual(['claude']);
+  it('resolveInstallTargets rejects claude and unknown ids, naming gemini (REQ-LITE-006.A2)', () => {
+    expect(() => resolveInstallTargets('claude')).toThrow(/Unknown --target value "claude"[\s\S]*'gemini'/);
+    expect(() => resolveInstallTargets('claude,gemini')).toThrow(/"claude"/);
     expect(() => resolveInstallTargets('cursor')).toThrow(/Unknown --target value "cursor"/);
   });
 
   it('uninstallTargets reports not-configured when nothing was installed', () => {
-    const reports = uninstallTargets([claudeTarget], 'global');
+    const reports = uninstallTargets([geminiTarget], 'global');
     expect(reports.length).toBe(1);
     expect(reports[0]?.status).toBe('not-configured');
   });
@@ -1166,19 +283,16 @@ describe('GeminiCliTarget.printConfig', () => {
   }
 
   /**
-   * REQ-GEMINI-001.A2 — the snippet launches the same process the Claude
-   * target's MCP entry launches (command + args identical).
+   * REQ-GEMINI-001.A2 — the snippet launches `specship serve --mcp`.
    */
   function geminiPrintConfigMatchesClaudeCommand(): void {
     const parse = (out: string) => JSON.parse(out.substring(out.indexOf('{')));
     const gemini = parse(geminiTarget.printConfig('global')).mcpServers.specship;
-    const claude = parse(claudeTarget.printConfig('global')).mcpServers.specship;
 
-    expect(gemini.command).toEqual(claude.command);
-    expect(gemini.args).toEqual(claude.args);
+    expect(gemini.command).toEqual('specship');
+    expect(gemini.args).toEqual(['serve', '--mcp']);
     // Gemini's MCPServerConfig `type` is only 'sse' | 'http' — stdio is
-    // implied by `command`, so the Claude entry's `type: 'stdio'` must NOT
-    // be copied across (verified against @google/gemini-cli 0.56.0).
+    // implied by `command` (verified against @google/gemini-cli 0.56.0).
     expect(gemini.type).toBeUndefined();
   }
 
@@ -1203,7 +317,7 @@ describe('GeminiCliTarget.printConfig', () => {
   }
 
   it('touches no files on disk (REQ-GEMINI-001.A1)', geminiPrintConfigWritesNothing);
-  it('launches the same server as the Claude entry (REQ-GEMINI-001.A2)', geminiPrintConfigMatchesClaudeCommand);
+  it('launches specship serve --mcp (REQ-GEMINI-001.A2)', geminiPrintConfigMatchesClaudeCommand);
   it('names the Gemini settings file for each location (REQ-GEMINI-001.A3)', geminiPrintConfigNamesSettingsPath);
 
   it('supports both install locations', () => {
@@ -1258,7 +372,7 @@ describe('Gemini target — specifics', () => {
 
   /** The entry Gemini accepts: stdio implied by `command`, never `type`. */
   function geminiInstallWritesTypelessStdioEntry(): void {
-    geminiTarget.install('global', { autoAllow: true });
+    geminiTarget.install('global', {});
     const entry = readSettings('global').mcpServers.specship;
     expect(entry.command).toBe('specship');
     expect(entry.args).toEqual(['serve', '--mcp']);
@@ -1277,7 +391,7 @@ describe('Gemini target — specifics', () => {
     expect(geminiTarget.detect('global').installed).toBe(true);
     expect(geminiTarget.detect('global').alreadyConfigured).toBe(false);
 
-    geminiTarget.install('global', { autoAllow: true });
+    geminiTarget.install('global', {});
     expect(geminiTarget.detect('global').alreadyConfigured).toBe(true);
   }
 
@@ -1291,7 +405,7 @@ describe('Gemini target — specifics', () => {
     };
     fs.writeFileSync(file, JSON.stringify(original, null, 2) + '\n');
 
-    expect(geminiTarget.install('local', { autoAllow: true }).files[0].action).toBe('updated');
+    expect(geminiTarget.install('local', {}).files[0].action).toBe('updated');
     expect(readSettings('local').theme).toBe('GitHub');
     expect(readSettings('local').mcpServers.other).toEqual(original.mcpServers.other);
 
@@ -1315,26 +429,20 @@ describe('Gemini target — specifics', () => {
 
   /** REQ-GEMINI-003.A2 — a prior install's integrations survive an upgrade. */
   function geminiReinstallPreservesIntegrations(): void {
-    geminiTarget.install('global', { autoAllow: true, withJira: true });
+    geminiTarget.install('global', { withJira: true });
     // SPECSHIP_HOST=gemini is the tier-detection host marker (REQ-LOWEND-001).
     expect(readSettings('global').mcpServers.specship.env)
       .toEqual({ SPECSHIP_INTEGRATIONS: 'jira', SPECSHIP_HOST: 'gemini' });
 
-    // A later install that omits --with-jira must not disable it, and adding
-    // designer must union rather than replace.
-    expect(geminiTarget.install('global', { autoAllow: true }).files[0].action).toBe('unchanged');
-    geminiTarget.install('global', { autoAllow: true, withDesigner: true });
+    // A later install that omits --with-jira must not disable it.
+    expect(geminiTarget.install('global', {}).files[0].action).toBe('unchanged');
     expect(readSettings('global').mcpServers.specship.env)
-      .toEqual({ SPECSHIP_INTEGRATIONS: 'designer,jira', SPECSHIP_HOST: 'gemini' });
+      .toEqual({ SPECSHIP_INTEGRATIONS: 'jira', SPECSHIP_HOST: 'gemini' });
   }
 
   /** REQ-GEMINI-006.A1/A2 — the capability gap is stated, and nothing Claude-shaped is written. */
   function geminiInstallNotesUnsupportedSurfaces(): void {
-    const result = geminiTarget.install('local', {
-      autoAllow: true,
-      sdd: true,
-      installStatusLine: true,
-    });
+    const result = geminiTarget.install('local', { sdd: true });
 
     // Writes the MCP settings entry (with hooks block), the GEMINI.md
     // steering file and the rendered Gemini command TOMLs (REQ-GEMINI-005) —
@@ -1344,7 +452,7 @@ describe('Gemini target — specifics', () => {
       new Set([
         settingsFile('local'),
         path.join(process.cwd(), 'GEMINI.md'),
-        ...['explore', 'spec', 'check', 'learn', 'day'].map((n) => path.join(commandsDir, `${n}.toml`)),
+        ...['explore', 'spec', 'check', 'learn', 'day', 'start', 'build', 'status'].map((n) => path.join(commandsDir, `${n}.toml`)),
       ]),
     );
     const note = (result.notes ?? []).join('\n');
@@ -1352,13 +460,13 @@ describe('Gemini target — specifics', () => {
     // are installed now, REQ-GEMINI-010) nor slash commands (REQ-GEMINI-005);
     // the still-unsupported surfaces remain called out.
     expect(note).toContain('specship-explorer');
-    // The status line gets its own line (REQ-AGENTSWITCH-010.A4).
-    expect(note).toMatch(/^Status line: unavailable in Gemini CLI/m);
+    // SpecShip-lite has no status line at all (REQ-LITE-012.A1).
+    expect(note).not.toMatch(/status line/i);
     expect(note).not.toMatch(/no slash commands/i);
     expect(note).not.toMatch(/skipped \/specship/);
     // Every Gemini install carries the folder-trust note (REQ-AGENTSWITCH-018.A4).
     expect(note).toContain('trust this folder');
-    // Nothing under .claude/ — not even with sdd + statusline requested.
+    // Nothing under .claude/.
     expect(fs.existsSync(path.join(tmpCwd, '.claude'))).toBe(false);
     expect(fs.existsSync(path.join(tmpHome, '.claude'))).toBe(false);
     expect(fs.existsSync(path.join(tmpCwd, 'CLAUDE.md'))).toBe(false);
@@ -1371,8 +479,8 @@ describe('Gemini target — specifics', () => {
    * `.gemini/skills` — REQ-AGENTSWITCH-005.A1, gemini-skills-agents.test.ts.
    */
   function geminiInstallWritesNoSkill(): void {
-    geminiTarget.install('local', { autoAllow: true, sdd: true });
-    geminiTarget.install('global', { autoAllow: true, sdd: true });
+    geminiTarget.install('local', { sdd: true });
+    geminiTarget.install('global', { sdd: true });
 
     for (const root of [tmpCwd, tmpHome]) {
       expect(fs.existsSync(path.join(root, '.claude', 'skills'))).toBe(false);
@@ -1386,7 +494,7 @@ describe('Gemini target — specifics', () => {
    * explicitly because it's a behaviour change, not just new coverage.
    */
   function geminiEntrySweptByRegistryUninstall(): void {
-    geminiTarget.install('global', { autoAllow: true });
+    geminiTarget.install('global', {});
 
     const reports = uninstallTargets(allTargets(), 'global');
     const gemini = reports.find((r) => r.id === 'gemini');
@@ -1397,7 +505,7 @@ describe('Gemini target — specifics', () => {
       new Set([
         settingsFile('global'),
         path.join(tmpHome, '.gemini', 'GEMINI.md'),
-        ...['explore', 'spec', 'check', 'learn', 'day'].map((n) =>
+        ...['explore', 'spec', 'check', 'learn', 'day', 'start', 'build', 'status'].map((n) =>
           path.join(tmpHome, '.gemini', 'commands', 'specship', `${n}.toml`)),
       ]),
     );
@@ -1412,7 +520,7 @@ describe('Gemini target — specifics', () => {
     const userBody = '# My project\n\nTabs, not spaces. Prefer pnpm.\n';
     fs.writeFileSync(file, userBody);
 
-    geminiTarget.install('local', { autoAllow: true });
+    geminiTarget.install('local', {});
 
     const after = fs.readFileSync(file, 'utf-8');
     expect(after.startsWith(userBody.trimEnd() + '\n')).toBe(true);
@@ -1421,7 +529,7 @@ describe('Gemini target — specifics', () => {
 
     // Second install leaves everything byte-identical.
     const before = fs.readFileSync(file, 'utf-8');
-    geminiTarget.install('local', { autoAllow: true });
+    geminiTarget.install('local', {});
     expect(fs.readFileSync(file, 'utf-8')).toBe(before);
   }
 
@@ -1431,7 +539,7 @@ describe('Gemini target — specifics', () => {
     const userBody = '# My project\n\nTabs, not spaces.\n';
     fs.writeFileSync(file, userBody);
 
-    geminiTarget.install('local', { autoAllow: true });
+    geminiTarget.install('local', {});
     expect(fs.readFileSync(file, 'utf-8')).toContain('SPECSHIP_GEMINI_RETRIEVAL_START');
 
     geminiTarget.uninstall('local');
@@ -1441,7 +549,7 @@ describe('Gemini target — specifics', () => {
 
     // SpecShip-created GEMINI.md (no user content) is deleted on uninstall.
     const virgin = path.join(tmpHome, '.gemini', 'GEMINI.md');
-    geminiTarget.install('global', { autoAllow: true });
+    geminiTarget.install('global', {});
     expect(fs.existsSync(virgin)).toBe(true);
     geminiTarget.uninstall('global');
     expect(fs.existsSync(virgin)).toBe(false);
@@ -1469,16 +577,16 @@ describe('Gemini target — specifics', () => {
     }
   }
 
-  /** REQ-GEMINI-004.A4 — SDD portion is byte-identical to Claude's; absent on --no-sdd. */
+  /** REQ-GEMINI-004.A4 — the SDD rule block is written verbatim; absent on --no-sdd. */
   function geminiSddBlockIsByteIdenticalToClaudeAndOptOutStrips(): void {
-    geminiTarget.install('local', { autoAllow: true });
+    geminiTarget.install('local', {});
     const file = path.join(tmpCwd, 'GEMINI.md');
     const body = fs.readFileSync(file, 'utf-8');
-    // The byte-exact Claude SDD block appears inside GEMINI.md.
+    // The byte-exact SDD block appears inside GEMINI.md.
     expect(body.includes(getSddRuleBlock())).toBe(true);
 
     // --no-sdd on a subsequent install strips the SDD block, leaves retrieval.
-    geminiTarget.install('local', { autoAllow: true, sdd: false });
+    geminiTarget.install('local', { sdd: false });
     const after = fs.readFileSync(file, 'utf-8');
     expect(after).not.toContain('SPECSHIP_SDD_START');
     expect(after).toContain('SPECSHIP_GEMINI_RETRIEVAL_START');
@@ -1486,8 +594,8 @@ describe('Gemini target — specifics', () => {
 
   /** REQ-GEMINI-004.A5 — identical re-install is unchanged; older block replaced in place. */
   function geminiReinstallIsUnchangedAndReplacesOldBlockInPlace(): void {
-    geminiTarget.install('local', { autoAllow: true });
-    const second = geminiTarget.install('local', { autoAllow: true });
+    geminiTarget.install('local', {});
+    const second = geminiTarget.install('local', {});
     const geminiMdEntries = second.files.filter((f) => f.path.endsWith('GEMINI.md'));
     expect(geminiMdEntries.length).toBeGreaterThan(0);
     expect(geminiMdEntries.every((f) => f.action === 'unchanged')).toBe(true);
@@ -1501,7 +609,7 @@ describe('Gemini target — specifics', () => {
     );
     fs.writeFileSync(file, altered);
 
-    geminiTarget.install('local', { autoAllow: true });
+    geminiTarget.install('local', {});
     const final = fs.readFileSync(file, 'utf-8');
     expect(final).not.toContain('OLD VARIANT');
     // The block appears exactly once (not duplicated).
@@ -1528,7 +636,7 @@ describe('Gemini target — specifics', () => {
 
   /** REQ-GEMINI-010.A1 — install writes the expected hook events and re-install is unchanged. */
   function geminiInstallWritesHookEntries(): void {
-    geminiTarget.install('global', { autoAllow: true });
+    geminiTarget.install('global', {});
     const hooks = readSettings('global').hooks;
     expect(hooks).toBeDefined();
 
@@ -1547,18 +655,23 @@ describe('Gemini target — specifics', () => {
         'specship sync --quiet --drift-summary',
       ]),
     );
-    expect(commandsFor('AfterTool')).toEqual(['specship sync --quiet']);
+    // The guard's after-write record (GUARD-DOC REQ-GUARD-013) shares the write matcher group.
+    expect(commandsFor('AfterTool')).toEqual(['specship sync --quiet', 'specship guard record']);
     // AfterTool matcher is scoped to the write-surface tools, not every tool.
     const afterTool = hooks.AfterTool[0];
     expect(afterTool.matcher).toBe('write_file|replace');
     // REQ-GEMINI-011: BeforeTool search-intercept wired on grep_search, glob,
     // and run_shell_command — each as its own matcher group.
-    expect(commandsFor('BeforeTool')).toEqual([
+    // The governance tier's guard (GUARD-DOC REQ-GUARD-013) adds one more group,
+    // checked in guard-install.test.ts.
+    expect(commandsFor('BeforeTool').filter((c) => c !== 'specship guard tool')).toEqual([
       'specship search-intercept',
       'specship search-intercept',
       'specship search-intercept',
     ]);
-    const beforeToolMatchers = (hooks.BeforeTool as any[]).map((g) => g.matcher);
+    const beforeToolMatchers = (hooks.BeforeTool as any[])
+      .filter((g) => g.hooks.some((h: any) => h.command === 'specship search-intercept'))
+      .map((g) => g.matcher);
     expect(new Set(beforeToolMatchers)).toEqual(
       new Set(['grep_search', 'glob', 'run_shell_command']),
     );
@@ -1572,8 +685,8 @@ describe('Gemini target — specifics', () => {
 
   /** REQ-GEMINI-010.A1 — a re-run with nothing changed reports settings `unchanged`. */
   function geminiHookInstallIsIdempotent(): void {
-    geminiTarget.install('global', { autoAllow: true });
-    const second = geminiTarget.install('global', { autoAllow: true });
+    geminiTarget.install('global', {});
+    const second = geminiTarget.install('global', {});
     expect(second.files.every((f) => f.action === 'unchanged')).toBe(true);
   }
 
@@ -1634,7 +747,7 @@ describe('Gemini target — specifics', () => {
       ) + '\n',
     );
 
-    geminiTarget.install('local', { autoAllow: true });
+    geminiTarget.install('local', {});
     // Our commands are in alongside the user's — no clobber.
     const afterInstall = readSettings('local').hooks.BeforeAgent[0].hooks.map((h: any) => h.command);
     expect(afterInstall).toContain('my-own-hook.sh');
@@ -1661,14 +774,14 @@ describe('Gemini target — specifics', () => {
   /** REQ-GEMINI-010 — `--no-sdd` writes no `spec-nudge`; a prior governance install self-heals. */
   function geminiNoSddOmitsSpecNudge(): void {
     // First install with governance writes spec-nudge.
-    geminiTarget.install('local', { autoAllow: true, sdd: true });
+    geminiTarget.install('local', { sdd: true });
     const governanceCommands = readSettings('local').hooks.BeforeAgent.flatMap(
       (g: any) => g.hooks.map((h: any) => h.command),
     );
     expect(governanceCommands).toContain('specship spec-nudge');
 
     // Re-run with --no-sdd strips the spec-nudge entry (self-heal).
-    geminiTarget.install('local', { autoAllow: true, sdd: false });
+    geminiTarget.install('local', { sdd: false });
     const afterNoSdd = readSettings('local').hooks.BeforeAgent.flatMap(
       (g: any) => g.hooks.map((h: any) => h.command),
     );
@@ -1697,12 +810,12 @@ describe('Gemini target — specifics', () => {
   it('re-install reports unchanged; an older block is replaced in place (REQ-GEMINI-004.A5)', geminiReinstallIsUnchangedAndReplacesOldBlockInPlace);
   it('global vs local write ~/.gemini/GEMINI.md and <cwd>/GEMINI.md respectively (REQ-GEMINI-004)', geminiRetrievalBlockHonoursGlobalVsLocalPath);
 
-  // ---- REQ-GEMINI-005: slash commands rendered from the Claude source ----
+  // ---- REQ-GEMINI-005: slash commands rendered from the pack sources ----
 
   const repoCommandsDir = path.resolve(__dirname, '..', 'commands');
   const geminiCmdDir = (loc: 'global' | 'local') =>
     path.join(loc === 'global' ? os.homedir() : process.cwd(), '.gemini', 'commands');
-  const SHIPPED = ['explore', 'spec', 'check', 'learn', 'day'];
+  const SHIPPED = ['explore', 'spec', 'check', 'learn', 'day', 'start', 'build', 'status'];
   /** The prompt body of a rendered TOML (multi-line literal form). */
   const promptOf = (toml: string): string => {
     const m = /prompt = '''\n([\s\S]*)'''\n$/.exec(toml);
@@ -1711,28 +824,22 @@ describe('Gemini target — specifics', () => {
   };
 
   /**
-   * REQ-GEMINI-005.A1 — both surfaces derive from the SAME source files: the
-   * Gemini set is exactly the Claude installer's set, each TOML is the render
-   * of the file Claude copies verbatim, and editing a source command changes
-   * the rendered Gemini output.
+   * REQ-GEMINI-005.A1 — the TOMLs derive from the pack's source files: the
+   * set is exactly the pack's command set, each TOML is the render of its
+   * source, and editing a source command changes the rendered output.
    */
   function geminiCommandsDeriveFromClaudeSource(): void {
-    claudeTarget.install('local', { autoAllow: false });
-    const result = geminiTarget.install('local', { autoAllow: true });
+    const result = geminiTarget.install('local', {});
 
-    const claudeNames = fs.readdirSync(path.join(process.cwd(), '.claude', 'commands', 'specship'))
-      .map((f) => f.replace(/\.md$/, '')).sort();
     const geminiNames = fs.readdirSync(path.join(geminiCmdDir('local'), 'specship'))
       .map((f) => f.replace(/\.toml$/, '')).sort();
-    expect(geminiNames).toEqual(claudeNames);
     expect(geminiNames).toEqual([...SHIPPED].sort());
+    // No Claude-side copy is written (REQ-LITE-006).
+    expect(fs.existsSync(path.join(process.cwd(), '.claude'))).toBe(false);
     expect(result.notes?.join('\n')).not.toMatch(/skipped \//);
 
     for (const name of SHIPPED) {
       const source = fs.readFileSync(path.join(repoCommandsDir, 'specship', `${name}.md`), 'utf-8');
-      // Claude side: a verbatim copy of the source.
-      expect(fs.readFileSync(path.join(process.cwd(), '.claude', 'commands', 'specship', `${name}.md`), 'utf-8'))
-        .toBe(source);
       // Gemini side: the render of that same source.
       expect(fs.readFileSync(path.join(geminiCmdDir('local'), 'specship', `${name}.toml`), 'utf-8'))
         .toBe(renderGeminiCommand(source, `specship/${name}.md`));
@@ -1780,7 +887,7 @@ describe('Gemini target — specifics', () => {
     fs.writeFileSync(userSibling, 'description = "custom"\nprompt = "custom {{args}}"\n');
     fs.writeFileSync(userAtOurPath, 'prompt = "my own learn"\n');
 
-    const installed = geminiTarget.install('global', { autoAllow: true });
+    const installed = geminiTarget.install('global', {});
     // Never overwrites a user-authored file at one of our paths.
     expect(installed.files.find((f) => f.path === userAtOurPath)?.action).toBe('kept');
     expect(fs.readFileSync(userAtOurPath, 'utf-8')).toBe('prompt = "my own learn"\n');
@@ -1796,20 +903,20 @@ describe('Gemini target — specifics', () => {
     expect(fs.readFileSync(userAtOurPath, 'utf-8')).toBe('prompt = "my own learn"\n');
 
     // With nothing user-authored inside, the specship/ subdir is dropped.
-    geminiTarget.install('local', { autoAllow: true });
+    geminiTarget.install('local', {});
     geminiTarget.uninstall('local');
     expect(fs.existsSync(path.join(geminiCmdDir('local'), 'specship'))).toBe(false);
   }
 
   /** Byte-identical re-install reports `unchanged`; `--no-sdd` ships only the reads door. */
   function geminiCommandInstallIsIdempotent(): void {
-    geminiTarget.install('global', { autoAllow: true });
-    const second = geminiTarget.install('global', { autoAllow: true });
+    geminiTarget.install('global', {});
+    const second = geminiTarget.install('global', {});
     const cmdEntries = second.files.filter((f) => f.path.startsWith(geminiCmdDir('global')));
     expect(cmdEntries).toHaveLength(SHIPPED.length);
     expect(cmdEntries.every((f) => f.action === 'unchanged')).toBe(true);
 
-    geminiTarget.install('local', { autoAllow: true, sdd: false });
+    geminiTarget.install('local', { sdd: false });
     expect(fs.readdirSync(path.join(geminiCmdDir('local'), 'specship'))).toEqual(['explore.toml']);
   }
 
@@ -1829,7 +936,6 @@ describe('Gemini target — specifics', () => {
       fs.readFileSync(path.join(repoCommandsDir, 'specship', 'spec.md'), 'utf-8'),
     ));
     expect(spec).toContain('`write_file`');
-    expect(spec).toContain('gemini mcp add --transport http figma');
     expect(spec).not.toMatch(/\.claude\/skills|`designer-loop` skill|claude mcp add/);
 
     // A body containing ''' falls back to an escaped basic multi-line string.
@@ -1847,7 +953,7 @@ describe('Gemini target — specifics', () => {
     const srcCopy = mkTmpDir('gemini-cmd-excl');
     try {
       fs.cpSync(repoCommandsDir, srcCopy, { recursive: true });
-      geminiTarget.install('local', { autoAllow: true });
+      geminiTarget.install('local', {});
       const specToml = path.join(geminiCmdDir('local'), 'specship', 'spec.toml');
       expect(fs.existsSync(specToml)).toBe(true);
 
@@ -1862,7 +968,7 @@ describe('Gemini target — specifics', () => {
     }
   }
 
-  it('Gemini command set renders from the same sources Claude copies; edits flow through (REQ-GEMINI-005.A1)', geminiCommandsDeriveFromClaudeSource);
+  it('Gemini command set renders from the pack sources; edits flow through (REQ-GEMINI-005.A1)', geminiCommandsDeriveFromClaudeSource);
   it('uninstall removes only shipped command TOMLs; user commands survive (REQ-GEMINI-005.A2)', geminiUninstallKeepsUserCommands);
   it('command install is idempotent and --no-sdd ships only the reads door (REQ-GEMINI-005)', geminiCommandInstallIsIdempotent);
   it('rewrites $ARGUMENTS to {{args}} and mcp__specship__ names to bare names (REQ-GEMINI-005)', geminiCommandRendersArgsAndBareToolNames);
@@ -1875,7 +981,7 @@ describe('Gemini target — specifics', () => {
 
   /** REQ-GEMINI-009.A1 — the written TOML lists exactly the read-only tool set. */
   function geminiTrustWritesReadOnlyPolicyToml(): void {
-    const result = geminiTarget.install('global', { autoAllow: true, trust: true });
+    const result = geminiTarget.install('global', { trust: true });
     const policyEntry = result.files.find((f) => f.path === policyPath());
     expect(policyEntry?.action).toBe('created');
     expect(fs.existsSync(policyPath())).toBe(true);
@@ -1927,29 +1033,29 @@ describe('Gemini target — specifics', () => {
 
   /** REQ-GEMINI-009.A2 — the settings entry never carries `trust`. */
   function geminiTrustNeverSetsTrustOnServerEntry(): void {
-    geminiTarget.install('global', { autoAllow: true, trust: true });
+    geminiTarget.install('global', { trust: true });
     const entry = readSettings('global').mcpServers.specship;
     expect('trust' in entry).toBe(false);
     // And a plain install (no --trust) is likewise clean.
     geminiTarget.uninstall('global');
-    geminiTarget.install('global', { autoAllow: true });
+    geminiTarget.install('global', {});
     const entry2 = readSettings('global').mcpServers.specship;
     expect('trust' in entry2).toBe(false);
   }
 
   /** REQ-GEMINI-009.A3 — a later install without --trust preserves the TOML. */
   function geminiReinstallWithoutTrustPreservesPolicyFile(): void {
-    geminiTarget.install('global', { autoAllow: true, trust: true });
+    geminiTarget.install('global', { trust: true });
     const before = fs.readFileSync(policyPath(), 'utf-8');
 
-    geminiTarget.install('global', { autoAllow: true });
+    geminiTarget.install('global', {});
     expect(fs.existsSync(policyPath())).toBe(true);
     expect(fs.readFileSync(policyPath(), 'utf-8')).toBe(before);
   }
 
   /** REQ-GEMINI-009.A3 — install without --trust writes no policy file. */
   function geminiPlainInstallWritesNoPolicyFile(): void {
-    geminiTarget.install('global', { autoAllow: true });
+    geminiTarget.install('global', {});
     expect(fs.existsSync(policyPath())).toBe(false);
     // Admin dir is never written.
     expect(fs.existsSync('/etc/gemini-cli')).toBe(false);
@@ -1957,7 +1063,7 @@ describe('Gemini target — specifics', () => {
 
   /** REQ-GEMINI-009.A4 — uninstall removes only our TOML; siblings survive. */
   function geminiUninstallRemovesOnlyOurPolicyToml(): void {
-    geminiTarget.install('global', { autoAllow: true, trust: true });
+    geminiTarget.install('global', { trust: true });
     const sibling = path.join(path.dirname(policyPath()), 'other.toml');
     fs.writeFileSync(sibling, '# user authored\n');
 
@@ -1996,15 +1102,15 @@ describe('Gemini target — specifics', () => {
     const userBody = '# my own policy\n[[rule]]\nmcpName = "other"\ndecision = "deny"\npriority = 5\n';
     fs.writeFileSync(file, userBody);
 
-    const result = geminiTarget.install('global', { autoAllow: true, trust: true });
+    const result = geminiTarget.install('global', { trust: true });
     expect(result.files.find((f) => f.path === file)?.action).toBe('kept');
     expect(fs.readFileSync(file, 'utf-8')).toBe(userBody);
   }
 
   /** REQ-GEMINI-009.A6 — byte-identical re-run with --trust reports unchanged. */
   function geminiTrustReinstallIsUnchanged(): void {
-    geminiTarget.install('global', { autoAllow: true, trust: true });
-    const result = geminiTarget.install('global', { autoAllow: true, trust: true });
+    geminiTarget.install('global', { trust: true });
+    const result = geminiTarget.install('global', { trust: true });
     const policyEntry = result.files.find((f) => f.path === policyPath());
     expect(policyEntry?.action).toBe('unchanged');
   }
@@ -2044,120 +1150,12 @@ describe('Gemini target — specifics', () => {
  * is wired only when the caller opts in, and NEVER clobbers a status line the
  * user already configured.
  */
-describe('Claude target — status-line opt-in', () => {
-  let tmpHome: string;
-  let tmpCwd: string;
-  let origCwd: string;
-  let homeRestore: { restore: () => void };
-
-  const settingsPath = () => path.join(tmpCwd, '.claude', 'settings.json');
-  const readSettings = () => JSON.parse(fs.readFileSync(settingsPath(), 'utf-8'));
-  const writeSettings = (obj: unknown) => {
-    fs.mkdirSync(path.dirname(settingsPath()), { recursive: true });
-    fs.writeFileSync(settingsPath(), JSON.stringify(obj, null, 2) + '\n');
-  };
-
-  beforeEach(() => {
-    tmpHome = mkTmpDir('home');
-    tmpCwd = mkTmpDir('cwd');
-    origCwd = process.cwd();
-    process.chdir(tmpCwd);
-    homeRestore = setHome(tmpHome);
-  });
-  afterEach(() => {
-    homeRestore.restore();
-    process.chdir(origCwd);
-    fs.rmSync(tmpHome, { recursive: true, force: true });
-    fs.rmSync(tmpCwd, { recursive: true, force: true });
-  });
-
-  it('default install writes NO status line (opt-in only)', () => {
-    claudeTarget.install('local', { autoAllow: false });
-    // A retrieval-only default install (no autoAllow, no --sdd) may write no
-    // settings.json at all; a status line is absent either way.
-    const settings = fs.existsSync(settingsPath()) ? readSettings() : {};
-    expect(settings.statusLine).toBeUndefined();
-  });
-
-  it('opt-in install writes a marked statusLine invoking `specship statusline` (REQ-006.A1)', () => {
-    const result = claudeTarget.install('local', { autoAllow: false, installStatusLine: true });
-    const settings = readSettings();
-    expect(settings.statusLine).toBeDefined();
-    expect(settings.statusLine.type).toBe('command');
-    expect(settings.statusLine.command).toContain('specship statusline');
-    expect(settings.statusLine._specship).toBe(true);
-    // It is reported in the install file list.
-    expect(result.files.some((f) => f.path.replace(/\\/g, '/').endsWith('/.claude/settings.json'))).toBe(true);
-  });
-
-  it('opt-in install NEVER overwrites a user-authored status line, and surfaces the snippet (REQ-006.A2)', () => {
-    writeSettings({ statusLine: { type: 'command', command: 'my-own-statusline.sh' } });
-
-    const result = claudeTarget.install('local', { autoAllow: false, installStatusLine: true });
-
-    const settings = readSettings();
-    expect(settings.statusLine.command).toBe('my-own-statusline.sh');
-    expect(settings.statusLine._specship).toBeUndefined();
-    const slEntry = result.files.find((f) => f.action === 'kept');
-    expect(slEntry).toBeDefined();
-    expect((result.notes ?? []).join('\n')).toContain('specship statusline');
-  });
-
-  it('re-running opt-in install is idempotent for the status line (REQ-006.A4)', () => {
-    claudeTarget.install('local', { autoAllow: false, installStatusLine: true });
-    const second = writeStatusLineEntry('local');
-    expect(second.action).toBe('unchanged');
-  });
-
-  it('uninstall removes the marked status line we wrote (REQ-007.A1)', () => {
-    claudeTarget.install('local', { autoAllow: false, installStatusLine: true });
-    expect(readSettings().statusLine).toBeDefined();
-
-    claudeTarget.uninstall('local');
-    expect(readSettings().statusLine).toBeUndefined();
-  });
-
-  it('uninstall leaves a user-authored status line untouched (REQ-007.A2)', () => {
-    writeSettings({ statusLine: { type: 'command', command: 'my-own-statusline.sh' } });
-    claudeTarget.uninstall('local');
-    expect(readSettings().statusLine.command).toBe('my-own-statusline.sh');
-  });
-
-  it('statusLineState classifies none / ours / foreign', () => {
-    expect(statusLineState('local')).toBe('none');
-    writeSettings({ statusLine: { type: 'command', command: 'whatever' } });
-    expect(statusLineState('local')).toBe('foreign');
-    removeStatusLineEntry('local'); // no-op on a foreign line
-    expect(statusLineState('local')).toBe('foreign');
-    writeStatusLineEntry('local'); // refuses to clobber foreign → still foreign
-    expect(statusLineState('local')).toBe('foreign');
-  });
-
-  it('writeStatusLineEntry on a clean config yields ours', () => {
-    writeStatusLineEntry('local');
-    expect(statusLineState('local')).toBe('ours');
-  });
-});
-
-/**
- * SLIM-DOC, REQ-SLIM-003 — an interactive `specship install` asks at most one
- * question (where to write the config). Everything else is defaulted and named
- * in the closing summary with its opt-out flag.
- *
- * The prompts themselves run through @clack/prompts, which the installer loads
- * via a `new Function('return import(...)')` escape hatch that vitest cannot
- * intercept — so the POLICY is tested directly (it lives in pure functions, the
- * same shape as `decideInstallInit`) and the absence of the removed prompts is
- * asserted against the flow's source.
- */
 describe('REQ-SLIM-003 — interactive install asks at most one question', () => {
   let tmpHome: string;
   let tmpCwd: string;
   let origCwd: string;
   let homeRestore: { restore: () => void };
 
-  const settingsPath = () => path.join(tmpCwd, '.claude', 'settings.json');
-  const readSettings = () => JSON.parse(fs.readFileSync(settingsPath(), 'utf-8'));
 
   beforeEach(() => {
     tmpHome = mkTmpDir('home');
@@ -2171,62 +1169,6 @@ describe('REQ-SLIM-003 — interactive install asks at most one question', () =>
     process.chdir(origCwd);
     fs.rmSync(tmpHome, { recursive: true, force: true });
     fs.rmSync(tmpCwd, { recursive: true, force: true });
-  });
-
-  describe('status line (REQ-SLIM-003.A1)', () => {
-    it('defaults ON when no flag was given', function reqSlim003StatusLineDefaultsOn() {
-      expect(resolveStatusLine(undefined, true)).toBe(true);
-    });
-
-    it('is never installed for a target that has no status line', function reqSlim003StatusLineNeedsSurface() {
-      expect(resolveStatusLine(undefined, false)).toBe(false);
-      expect(resolveStatusLine(true, false)).toBe(false);
-    });
-
-    it('REQ-SLIM-003.A3: --statusline and --skip-statusline still decide it', function reqSlim003A3StatusLineFlags() {
-      expect(resolveStatusLine(true, true)).toBe(true);
-      expect(resolveStatusLine(false, true)).toBe(false);
-    });
-
-    it('writes the segment on a default install — no prompt, no flag', () => {
-      claudeTarget.install('local', {
-        autoAllow: resolveAutoAllow(undefined, true),
-        installStatusLine: resolveStatusLine(undefined, true),
-      });
-      expect(readSettings().statusLine._specship).toBe(true);
-    });
-
-    it('REQ-SLIM-003.A4: an existing status line is neither prompted about nor overwritten', function reqSlim003A4ExistingStatusLineKept() {
-      fs.mkdirSync(path.dirname(settingsPath()), { recursive: true });
-      fs.writeFileSync(
-        settingsPath(),
-        JSON.stringify({ statusLine: { type: 'command', command: 'my-own-statusline.sh' } }, null, 2) + '\n',
-      );
-      expect(statusLineState('local')).toBe('foreign');
-
-      // The default-ON path runs the same write as the old opt-in path; the
-      // never-overwrite guard is `writeStatusLineEntry`, one layer down.
-      const result = claudeTarget.install('local', {
-        autoAllow: resolveAutoAllow(undefined, true),
-        installStatusLine: resolveStatusLine(undefined, true),
-      });
-
-      expect(readSettings().statusLine.command).toBe('my-own-statusline.sh');
-      expect(readSettings().statusLine._specship).toBeUndefined();
-      expect(result.files.some((f) => f.action === 'kept')).toBe(true);
-      expect((result.notes ?? []).join('\n')).toContain('specship statusline');
-    });
-  });
-
-  describe('auto-allow permissions (REQ-SLIM-003.A1)', () => {
-    it('defaults ON when no flag was given, OFF for a non-Claude target', function reqSlim003AutoAllowDefaults() {
-      expect(resolveAutoAllow(undefined, true)).toBe(true);
-      expect(resolveAutoAllow(undefined, false)).toBe(false);
-    });
-
-    it('REQ-SLIM-003.A3: --no-permissions still opts out', function reqSlim003A3NoPermissions() {
-      expect(resolveAutoAllow(false, true)).toBe(false);
-    });
   });
 
   describe('initial indexing (REQ-SLIM-003.A1)', () => {
@@ -2251,45 +1193,14 @@ describe('REQ-SLIM-003 — interactive install asks at most one question', () =>
   });
 
   describe('the summary names every defaulted decision (REQ-SLIM-003.A2)', () => {
-    it('names the status line, the permissions and the index, each with its opt-out flag', () => {
-      const lines = describeInstallDefaults({
-        statusLine: 'added',
-        statusLineDefaulted: true,
-        autoAllow: true,
-        autoAllowDefaulted: true,
-        index: 'indexed',
-        indexDefaulted: true,
-      });
-      const text = lines.join('\n');
-      expect(lines).toHaveLength(3);
-      expect(text).toContain('status line');
-      expect(text).toContain('--skip-statusline');
-      expect(text).toContain('--no-permissions');
-      expect(text).toContain('--skip-index');
-    });
-
-    it('says so when an existing status line was kept instead of replaced', () => {
-      const text = describeInstallDefaults({
-        statusLine: 'kept-existing',
-        statusLineDefaulted: true,
-        autoAllow: false,
-        autoAllowDefaulted: false,
-        index: 'skipped',
-        indexDefaulted: false,
-      }).join('\n');
-      expect(text).toContain('left untouched');
-      expect(text).toContain('--skip-statusline');
+    it('names the defaulted index with its opt-out flag', () => {
+      const lines = describeInstallDefaults({ index: 'indexed', indexDefaulted: true });
+      expect(lines).toHaveLength(1);
+      expect(lines.join('\n')).toContain('--skip-index');
     });
 
     it('does not echo a decision the user made with a flag', () => {
-      expect(describeInstallDefaults({
-        statusLine: 'skipped',
-        statusLineDefaulted: false,
-        autoAllow: false,
-        autoAllowDefaulted: false,
-        index: 'skipped',
-        indexDefaulted: false,
-      })).toEqual([]);
+      expect(describeInstallDefaults({ index: 'skipped', indexDefaulted: false })).toEqual([]);
     });
   });
 
@@ -2335,10 +1246,10 @@ describe('REQ-SLIM-003 — interactive install asks at most one question', () =>
 
 describe('uninstall --target gemini reports only Gemini paths (REQ-AGENTSWITCH-002)', () => {
   type Mode = 'keep-data' | 'keep-data-prompt' | 'purge';
-  type Prior = { geminiGlobal: boolean; geminiLocal: boolean; claudeGlobal: boolean; claudeLocal: boolean };
+  type Prior = { geminiGlobal: boolean; geminiLocal: boolean };
 
   /** A clack stand-in that records every string the uninstaller shows. */
-  function recordingClack(shown: string[], pick: 'global' | 'local'): typeof import('@clack/prompts') {
+  function recordingClack(shown: string[], pick: 'global' | 'local'): typeof import('../src/ui/prompts') {
     const say = (m: unknown): void => { shown.push(String(m ?? '')); };
     return {
       intro: say,
@@ -2352,7 +1263,7 @@ describe('uninstall --target gemini reports only Gemini paths (REQ-AGENTSWITCH-0
         return pick;
       },
       confirm: async (o: { message: string }) => { say(o.message); return true; },
-    } as unknown as typeof import('@clack/prompts');
+    } as unknown as typeof import('../src/ui/prompts');
   }
 
   const CLAUDE_TEXT = [/\.claude\b/, /\.mcp\.json/, /CLAUDE\.md/, /Claude Code/];
@@ -2364,10 +1275,8 @@ describe('uninstall --target gemini reports only Gemini paths (REQ-AGENTSWITCH-0
     process.chdir(cwd);
     const home$ = setHome(home);
     try {
-      if (prior.geminiGlobal) geminiTarget.install('global', { autoAllow: true, sdd: true });
-      if (prior.geminiLocal) geminiTarget.install('local', { autoAllow: true, sdd: true });
-      if (prior.claudeGlobal) claudeTarget.install('global', { autoAllow: true, sdd: true });
-      if (prior.claudeLocal) claudeTarget.install('local', { autoAllow: true, sdd: true });
+      if (prior.geminiGlobal) geminiTarget.install('global', { sdd: true });
+      if (prior.geminiLocal) geminiTarget.install('local', { sdd: true });
 
       const shown: string[] = [];
       const { runUninstaller } = await import('../src/installer');
@@ -2410,7 +1319,7 @@ describe('uninstall --target gemini reports only Gemini paths (REQ-AGENTSWITCH-0
     await fc.assert(
       fc.asyncProperty(
         fc.constantFrom<'global' | 'local'>('global', 'local'),
-        fc.record({ geminiGlobal: fc.boolean(), geminiLocal: fc.boolean(), claudeGlobal: fc.boolean(), claudeLocal: fc.boolean() }),
+        fc.record({ geminiGlobal: fc.boolean(), geminiLocal: fc.boolean() }),
         fc.constantFrom<Mode>('keep-data', 'keep-data-prompt', 'purge'),
         (location, prior, mode) => uninstallGeminiOnce(location, prior, mode),
       ),
@@ -2429,8 +1338,7 @@ describe('uninstall --target gemini reports only Gemini paths (REQ-AGENTSWITCH-0
       process.chdir(cwd);
       const home$ = setHome(home);
       try {
-        geminiTarget.install('global', { autoAllow: true, sdd: true });
-        claudeTarget.install('global', { autoAllow: true, sdd: true });
+        geminiTarget.install('global', { sdd: true });
         expect(geminiTarget.detect('global').alreadyConfigured).toBe(true);
         const { runUninstaller } = await import('../src/installer');
         await runUninstaller({
@@ -2448,7 +1356,6 @@ describe('uninstall --target gemini reports only Gemini paths (REQ-AGENTSWITCH-0
           purgeExecDeps: { rmDir: () => false, rmFile: () => false, runNpmRemove: () => ({ ok: true, detail: '' }), log: () => {} },
         });
         expect(geminiTarget.detect('global').alreadyConfigured, `--target ${target}`).toBe(false);
-        expect(claudeTarget.detect('global').alreadyConfigured, `--target ${target}`).toBe(false);
       } finally {
         home$.restore();
         process.chdir(prevCwd);

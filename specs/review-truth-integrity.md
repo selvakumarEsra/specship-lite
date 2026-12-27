@@ -22,6 +22,7 @@ jira_issue_REQ-REVINT-008: SSHIP-249
 jira_fingerprint_REQ-REVINT-008: cd7bcf5515fa110e
 jira_issue_REQ-REVINT-009: SSHIP-252
 jira_fingerprint_REQ-REVINT-009: 7c5469b0ec6374c5
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: REVINT-DOC -->

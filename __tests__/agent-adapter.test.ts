@@ -43,14 +43,20 @@ afterEach(() => {
 const LITE_ENV = { SPECSHIP_MODEL: 'gemini-2.5-flash' };
 
 function claudeSteeringTextIsByteIdentical(): void {
-  expect(STEERING_TEXT).toBe(LEGACY_STEERING_TEXT);
-  expect(STEERING_TEXT_LITE).toBe(LEGACY_STEERING_TEXT_LITE);
-  // A Claude payload and a payload with no event name both get the legacy text.
+  // STEERING_TEXT renders for the default host, Gemini CLI (REQ-LITE-010.A5):
+  // the legacy text with the Claude tool prefix dropped.
+  expect(STEERING_TEXT).toBe(LEGACY_STEERING_TEXT.replaceAll('mcp__specship__', ''));
+  expect(STEERING_TEXT_LITE).toBe(LEGACY_STEERING_TEXT_LITE.replaceAll('mcp__specship__', ''));
+  // The Claude-shaped profile still renders the legacy text byte-for-byte.
+  expect(buildSteeringNudge(dir, CLAUDE_CODE_TRAITS, {}, dir)).toBe(LEGACY_STEERING_TEXT);
+  // SpecShip-lite: a payload with a non-Gemini or no event name gets the
+  // Gemini default (REQ-LITE-010.A5) — bare tool names.
   for (const raw of [JSON.stringify({ hook_event_name: 'UserPromptSubmit' }), 'plain prompt']) {
     const traits = deriveHostTraits(parseHookPayload(raw));
-    expect(buildSteeringNudge(dir, traits, {}, dir)).toBe(LEGACY_STEERING_TEXT);
+    expect(traits).toBe(GEMINI_CLI_TRAITS);
+    expect(buildSteeringNudge(dir, traits, {}, dir)).not.toContain('mcp__specship__');
   }
-  expect(buildSteeringNudge(dir, DEFAULT_HOST_TRAITS, {}, dir)).toBe(LEGACY_STEERING_TEXT);
+  expect(DEFAULT_HOST_TRAITS).toBe(GEMINI_CLI_TRAITS);
 }
 
 function geminiSteeringNamesTheBareTool(): void {
@@ -76,15 +82,15 @@ function traitsComeOnlyFromTheAdapter(): void {
   expect(gemini.fallbackToolEvent).toBe('BeforeTool');
   expect(gemini.denyEligibleTools).toEqual(['grep_search', 'glob']);
   expect(gemini.shellTool).toBe('run_shell_command');
-  const claude = deriveHostTraits(parseHookPayload(JSON.stringify({ hook_event_name: 'PreToolUse' })));
-  expect(claude).toBe(CLAUDE_CODE_TRAITS);
-  expect(claude.supportsBeforeToolDeny).toBe(false);
-  expect(claude.denyEligibleTools).toEqual([]);
+  // A Claude event name no longer selects a Claude profile (REQ-LITE-010.A5).
+  expect(deriveHostTraits(parseHookPayload(JSON.stringify({ hook_event_name: 'PreToolUse' })))).toBe(GEMINI_CLI_TRAITS);
+  expect(CLAUDE_CODE_TRAITS.supportsBeforeToolDeny).toBe(false);
+  expect(CLAUDE_CODE_TRAITS.denyEligibleTools).toEqual([]);
 }
 
 function payloadWithoutEventNameGetsLegacyTraits(): void {
-  expect(deriveHostTraits(parseHookPayload(''))).toBe(CLAUDE_CODE_TRAITS);
-  expect(deriveHostTraits(parseHookPayload('{"prompt":"hi"}'))).toBe(CLAUDE_CODE_TRAITS);
+  expect(deriveHostTraits(parseHookPayload(''))).toBe(GEMINI_CLI_TRAITS);
+  expect(deriveHostTraits(parseHookPayload('{"prompt":"hi"}'))).toBe(GEMINI_CLI_TRAITS);
 }
 
 /**

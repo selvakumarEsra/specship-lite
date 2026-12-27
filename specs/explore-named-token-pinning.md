@@ -11,6 +11,7 @@ jira_issue_REQ-EXPLORE-PIN-003: SSHIP-414
 jira_fingerprint_REQ-EXPLORE-PIN-003: 9ef7f1fad5887fec
 jira_issue_REQ-EXPLORE-PIN-004: SSHIP-418
 jira_fingerprint_REQ-EXPLORE-PIN-004: 475a0bc22d58cf69
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: EXPLORE-PIN-DOC -->

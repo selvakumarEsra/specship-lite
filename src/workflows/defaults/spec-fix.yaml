@@ -84,25 +84,18 @@ nodes:
       # (REQ-REVINT-006.A2): the link_verify node routes on the marker, so a
       # skipped run can never be mistaken for a passing one, and an
       # environment or build failure is never attributed to the tests.
-      if [ -f package.json ]; then
-        # A fresh worktree has no node_modules/ or build output.
-        if [ ! -d node_modules ]; then
-          if ! { npm ci --no-audit --no-fund || npm install --no-audit --no-fund; }; then
-            echo "VERIFY_RESULT=env-failed"; exit 1
-          fi
-        fi
-        if ! npm run build --if-present; then echo "VERIFY_RESULT=build-failed"; exit 1; fi
-        if npm test; then echo "VERIFY_RESULT=ran-and-passed"; else echo "VERIFY_RESULT=ran-and-failed"; exit 1; fi
-      elif [ -f Cargo.toml ]; then
-        if ! cargo build; then echo "VERIFY_RESULT=build-failed"; exit 1; fi
-        if cargo test; then echo "VERIFY_RESULT=ran-and-passed"; else echo "VERIFY_RESULT=ran-and-failed"; exit 1; fi
-      elif [ -f pyproject.toml ] || [ -f requirements.txt ]; then
-        if ! python -c 'import pytest' 2>/dev/null; then echo "VERIFY_RESULT=env-failed"; exit 1; fi
-        if python -m pytest; then echo "VERIFY_RESULT=ran-and-passed"; else echo "VERIFY_RESULT=ran-and-failed"; exit 1; fi
-      else
-        echo "no recognised test framework; tests did NOT run"
-        echo "VERIFY_RESULT=skipped"
+      if [ -n "$SPECSHIP_CLI_SCRIPT" ]; then ss_cli() { "$SPECSHIP_CLI_NODE" "$SPECSHIP_CLI_SCRIPT" "$@"; }; SS=ss_cli
+      elif command -v specship >/dev/null 2>&1; then SS=specship
+      elif [ -x node_modules/.bin/specship ]; then SS=node_modules/.bin/specship
+      else SS=""
       fi
+      if [ -z "$SS" ]; then
+        echo "specship CLI not found; tests did NOT run"
+        echo "VERIFY_RESULT=env-failed"; exit 1
+      fi
+      # STACK-RUN-DOC (REQ-STACK-005): Maven, Go, Python or Node — the runner
+      # installs/compiles first and prints the VERIFY_RESULT marker.
+      $SS stack test --path .
 
   - id: route_verify
     kind: bash

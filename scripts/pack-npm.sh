@@ -62,7 +62,7 @@ for archive in "${archives[@]}"; do
         version: process.env.VERSION,
         description: `SpecShip platform bundle for ${process.env.TARGET} (runs on your installed Node.js >= 22.5 < 25)`,
         os: [process.env.OSV], cpu: [process.env.ARCHV],
-        engines: { node: ">=22.5.0 <25.0.0" },
+        engines: { node: ">=24.0.0 <25.0.0" },
         files: ["lib", "bin"],
         license: "MIT"
       }, null, 2) + "\n");
@@ -103,7 +103,7 @@ VERSION="$VERSION" SCOPE="$SCOPE" TARGETS="${targets[*]}" \
       version: process.env.VERSION,
       description: "Local-first code intelligence for AI agents (MCP). Runs on your installed Node.js (>= 22.5 < 25).",
       bin: { specship: "npm-shim.js" },
-      engines: { node: ">=22.5.0 <25.0.0" },
+      engines: { node: ">=24.0.0 <25.0.0" },
       main: "npm-sdk.js",
       types: "dist/index.d.ts",
       exports: {

@@ -1,15 +1,12 @@
 /**
  * Registry of supported agent targets.
  *
- * Claude Code plus the one ratified exception, Gemini CLI (GEMINI-TARGET-DOC).
- * Registration does NOT make a target install by default — `specship install`
- * writes Claude alone unless `--target` names another (REQ-GEMINI-002.A4).
- * Being here means the target participates in the contract suite, in
- * `detectAll`, and in the uninstall sweep.
+ * SpecShip-lite installs for Gemini CLI only (REQ-LITE-006.A1). Being here
+ * means the target participates in the contract suite, in `detectAll`, and
+ * in the uninstall sweep.
  */
 
 import { AgentTarget, Location, TargetId } from './types';
-import { claudeTarget } from './claude';
 import { geminiTarget } from './gemini';
 
 /**
@@ -20,7 +17,7 @@ import { geminiTarget } from './gemini';
  * that is still `undefined` into the list for the life of the process.
  */
 export function allTargets(): readonly AgentTarget[] {
-  return Object.freeze([claudeTarget, geminiTarget]);
+  return Object.freeze([geminiTarget]);
 }
 
 export function getTarget(id: string): AgentTarget | undefined {

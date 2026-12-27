@@ -17,6 +17,7 @@ jira_issue_REQ-SPECDETAIL-005: SSHIP-1042
 jira_fingerprint_REQ-SPECDETAIL-005: 2c9318584a6b3706
 jira_issue_REQ-SPECDETAIL-006: SSHIP-1046
 jira_fingerprint_REQ-SPECDETAIL-006: 4eefbe983dc960cd
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: DASH-SPECDETAIL-DOC -->

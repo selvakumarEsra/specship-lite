@@ -13,6 +13,7 @@ jira_issue_REQ-MODCTX-004: SSHIP-862
 jira_fingerprint_REQ-MODCTX-004: d440b294004c0c45
 jira_issue_REQ-MODCTX-005: SSHIP-864
 jira_fingerprint_REQ-MODCTX-005: 5aad83418ac0b013
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: MODCTX-DOC -->

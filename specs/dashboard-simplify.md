@@ -17,6 +17,7 @@ jira_issue_REQ-DASHSIMPLE-004: SSHIP-655
 jira_fingerprint_REQ-DASHSIMPLE-004: 238b5dc23b91446a
 jira_issue_REQ-DASHSIMPLE-005: SSHIP-663
 jira_fingerprint_REQ-DASHSIMPLE-005: 1967ad1034c0dbbf
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: DASHSIMPLE-DOC -->

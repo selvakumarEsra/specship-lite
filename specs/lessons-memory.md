@@ -10,6 +10,7 @@ jira_issue_REQ-MEMLESSON-002: SSHIP-740
 jira_fingerprint_REQ-MEMLESSON-002: 68807af88a201899
 jira_issue_REQ-MEMLESSON-003: SSHIP-744
 jira_fingerprint_REQ-MEMLESSON-003: a9595e232f302c38
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: MEMLESSON-DOC -->

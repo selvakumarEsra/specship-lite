@@ -45,8 +45,17 @@ const cheatsheetLines = (explorePrefer: string): string => [
   'Silence this with SPECSHIP_NO_CHEATSHEET=1. specship_status shows index freshness.',
 ].join('\n');
 
-/** The cheat-sheet as shown when no host is known — today's text. */
-export const CHEATSHEET_TEXT = cheatsheetLines('Explore before you Read/Grep:');
+/** "read/search" — the host's primary read and search tool names. */
+function exploreLead(traits: HostTraits): string {
+  const tools = [traits.readTools[0], traits.searchTools[0]].filter(Boolean).join('/');
+  return `Explore before you ${tools}:`;
+}
+
+/**
+ * The cheat-sheet as shown when no host is known: the default host's text —
+ * Gemini CLI's tool names in SpecShip-lite (REQ-LITE-010.A5).
+ */
+export const CHEATSHEET_TEXT = cheatsheetLines(exploreLead(DEFAULT_HOST_TRAITS));
 
 /**
  * The cheat-sheet for a host profile (REQ-AGENTSWITCH-002): the default host
@@ -55,8 +64,7 @@ export const CHEATSHEET_TEXT = cheatsheetLines('Explore before you Read/Grep:');
  */
 export function cheatsheetText(traits?: HostTraits): string {
   if (!traits || traits.id === DEFAULT_HOST_TRAITS.id) return CHEATSHEET_TEXT;
-  const tools = [traits.readTools[0], traits.searchTools[0]].filter(Boolean).join('/');
-  return cheatsheetLines(`Explore before you ${tools}:`);
+  return cheatsheetLines(exploreLead(traits));
 }
 
 /**
@@ -65,7 +73,7 @@ export function cheatsheetText(traits?: HostTraits): string {
  * `additionalContext`, REQ-CHEAT-001.A2), or `null` when the user has opted
  * out via `SPECSHIP_NO_CHEATSHEET` (REQ-CHEAT-004.A1). An unset or empty
  * variable prints normally (REQ-CHEAT-004.A2). `traits` is the running host's
- * profile; omitted (no known host), the text is today's (REQ-AGENTSWITCH-002).
+ * profile; omitted (no known host), the text is the default host's (REQ-AGENTSWITCH-002).
  */
 export function buildCheatsheetPayload(
   env: NodeJS.ProcessEnv = process.env,

@@ -1,0 +1,42 @@
+requirement: REQ-BASE-010
+criteria:
+  A1: "COVERED BY P1 — the percentile invariant; A1 pins the nearest-rank values for ten tickets"
+  A2: "EXAMPLE — three tickets, and ten with one lacking tokens"
+  A3: "EXAMPLE — the CLI writes both files for ten seeded tickets"
+targets:
+  src/baseline/report.ts:aggregateBaseline:
+    round-trip: "DOES NOT APPLY — sums, counts and calls to the P1 target over seeded tickets; A1 and A2 pin each figure"
+    idempotence: "DOES NOT APPLY — sums, counts and calls to the P1 target over seeded tickets; A1 and A2 pin each figure"
+    conservation: "DOES NOT APPLY — sums, counts and calls to the P1 target over seeded tickets; A1 and A2 pin each figure"
+    invariant: "DOES NOT APPLY — sums, counts and calls to the P1 target over seeded tickets; A1 and A2 pin each figure"
+    metamorphic: "DOES NOT APPLY — sums, counts and calls to the P1 target over seeded tickets; A1 and A2 pin each figure"
+    model: "DOES NOT APPLY — sums, counts and calls to the P1 target over seeded tickets; A1 and A2 pin each figure"
+    monotonic: "DOES NOT APPLY — sums, counts and calls to the P1 target over seeded tickets; A1 and A2 pin each figure"
+    total: "DOES NOT APPLY — sums, counts and calls to the P1 target over seeded tickets; A1 and A2 pin each figure"
+    authorization: "DOES NOT APPLY — sums, counts and calls to the P1 target over seeded tickets; A1 and A2 pin each figure"
+    stateful: "DOES NOT APPLY — sums, counts and calls to the P1 target over seeded tickets; A1 and A2 pin each figure"
+  src/baseline/report.ts:percentile:
+    round-trip: "DOES NOT APPLY — a pure selection from a sorted list; P1 states its invariant"
+    idempotence: "DOES NOT APPLY — a pure selection from a sorted list; P1 states its invariant"
+    conservation: "DOES NOT APPLY — a pure selection from a sorted list; P1 states its invariant"
+    invariant: "APPLIES P1"
+    metamorphic: "DOES NOT APPLY — a pure selection from a sorted list; P1 states its invariant"
+    model: "DOES NOT APPLY — a pure selection from a sorted list; P1 states its invariant"
+    monotonic: "COVERED BY P1 — median <= p90 is part of the P1 oracle"
+    total: "COVERED BY P1 — every non-empty list is generated; the empty list is an example returning null"
+    authorization: "DOES NOT APPLY — a pure selection from a sorted list; P1 states its invariant"
+    stateful: "DOES NOT APPLY — a pure selection from a sorted list; P1 states its invariant"
+  src/baseline/report.ts:renderBaselineMarkdown:
+    round-trip: "DOES NOT APPLY — a render of a fixed report shape; A2 and A3 check the heading, rows and tables"
+    idempotence: "DOES NOT APPLY — a render of a fixed report shape; A2 and A3 check the heading, rows and tables"
+    conservation: "DOES NOT APPLY — a render of a fixed report shape; A2 and A3 check the heading, rows and tables"
+    invariant: "DOES NOT APPLY — a render of a fixed report shape; A2 and A3 check the heading, rows and tables"
+    metamorphic: "DOES NOT APPLY — a render of a fixed report shape; A2 and A3 check the heading, rows and tables"
+    model: "DOES NOT APPLY — a render of a fixed report shape; A2 and A3 check the heading, rows and tables"
+    monotonic: "DOES NOT APPLY — a render of a fixed report shape; A2 and A3 check the heading, rows and tables"
+    total: "DOES NOT APPLY — a render of a fixed report shape; A2 and A3 check the heading, rows and tables"
+    authorization: "DOES NOT APPLY — a render of a fixed report shape; A2 and A3 check the heading, rows and tables"
+    stateful: "DOES NOT APPLY — a render of a fixed report shape; A2 and A3 check the heading, rows and tables"
+signals:
+  "spec:number:REQ-BASE-010.A1:70": "EXAMPLE — A1"
+  "spec:number:REQ-BASE-010.A2:10": "EXAMPLE — A2"

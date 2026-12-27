@@ -9,6 +9,7 @@ jira_issue_REQ-JIRATLS-002: SSHIP-528
 jira_fingerprint_REQ-JIRATLS-002: 34406b2fb5053b11
 jira_issue_REQ-JIRATLS-003: SSHIP-530
 jira_fingerprint_REQ-JIRATLS-003: f73d85a38b9258a4
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: JIRATLS-DOC -->

@@ -25,6 +25,9 @@ import { checkVersionClaims, findVersionClaimInSource, formatVersionClaim } from
 import type { VersionInUseResolver } from './version-claims';
 import { findRequirementCommits, linkSuggestionFindings } from './commit-suggestions';
 import type { RequirementCommitResolver } from './commit-suggestions';
+import { parsePropertyParentId } from '../properties/parse';
+import { lintProperties, type PropertyLintContext } from '../properties/lint';
+import type { PropertyCodeView } from '../properties/code-view';
 
 /**
  * `suggestion` is advisory (REQ-LINKACC-010): counted in neither errorCount
@@ -48,6 +51,18 @@ export type LintCode =
   | 'spec_external_fact_missing_provenance'
   | 'spec_malformed_enforced_rule'
   | 'spec_version_claim_malformed'
+  // property contract (PROP-DOC) — errors, except the last two
+  | 'prop_missing'
+  | 'prop_ledger_incomplete'
+  | 'prop_business_missing'
+  | 'prop_target_unresolved'
+  | 'prop_target_unrelated'
+  | 'prop_inputs_missing'
+  | 'prop_oracle_tautology'
+  | 'prop_kind_unknown'
+  | 'prop_uncovered_invariant'
+  | 'prop_duplicate'
+  | 'prop_excess'
   // warnings
   | 'spec_no_negative_case'
   | 'spec_missing_non_goals'
@@ -260,7 +275,11 @@ export function findCrossFileDuplicates(decls: Map<string, IdDeclarationSite[]>)
  * Lint one spec file's source. `filePath` is used verbatim in findings, so
  * callers should pass a project-relative path.
  */
-export function lintSpecSource(filePath: string, source: string): LintFinding[] {
+export function lintSpecSource(
+  filePath: string,
+  source: string,
+  propertyContext: PropertyLintContext = {}
+): LintFinding[] {
   const findings: LintFinding[] = [];
   const add = (f: Omit<LintFinding, 'filePath'>) => findings.push({ ...f, filePath });
 
@@ -329,7 +348,7 @@ export function lintSpecSource(filePath: string, source: string): LintFinding[] 
   //    extractor parents it anyway (by id), so nothing complains at index time
   //    while the criterion hangs off a requirement that doesn't exist.
   for (const spec of result.specs) {
-    const parent = parseAcceptanceParentId(spec.id);
+    const parent = parseAcceptanceParentId(spec.id) ?? parsePropertyParentId(spec.id);
     if (parent && !declared.has(parent)) {
       add({
         code: 'spec_orphan_acceptance_parent',
@@ -418,6 +437,11 @@ export function lintSpecSource(filePath: string, source: string): LintFinding[] 
       });
     }
   }
+
+  // 7b. The property contract (PROP-DOC): every requirement carries a property
+  //     or a waiver with a reason, and each property is checkable. The graph
+  //     and ledger rules run only when the caller supplies their context.
+  for (const f of lintProperties(result, source, propertyContext)) add(f);
 
   // 8. Document-level signals the review checklist asks for (A2, warnings).
   //    Only meaningful for a file that actually declares requirements.
@@ -518,6 +542,12 @@ export interface LintOptions {
    * `specship lint` passes `findRequirementCommits` unless `--no-suggest`.
    */
   resolveRequirementCommits?: RequirementCommitResolver | false;
+  /**
+   * The index-backed code view for the property rules that need the graph
+   * (target resolution, the two-hop relation, code signals — PROP-DOC). Without
+   * one, those rules fall back to checking the target file exists.
+   */
+  propertyCodeView?: PropertyCodeView | null;
 }
 
 /**
@@ -554,6 +584,7 @@ function versionClaimFindings(
  */
 export function lintSpecs(paths: string[], options: LintOptions = {}): LintReport {
   const projectRoot = options.projectRoot ?? process.cwd();
+  const propertyContext: PropertyLintContext = { projectRoot, codeView: options.propertyCodeView ?? null };
   const files: LintFileReport[] = [];
   const decls = new Map<string, IdDeclarationSite[]>();
   const recordDeclarations = (rel: string, source: string) => {
@@ -614,8 +645,8 @@ export function lintSpecs(paths: string[], options: LintOptions = {}): LintRepor
     const claimFindings = versionClaimFindings(rel, source, projectRoot, options.resolveVersionInUse);
     const findings =
       claimFindings.length > 0
-        ? sortFindings([...lintSpecSource(rel, source), ...claimFindings])
-        : lintSpecSource(rel, source);
+        ? sortFindings([...lintSpecSource(rel, source, propertyContext), ...claimFindings])
+        : lintSpecSource(rel, source, propertyContext);
     recordDeclarations(rel, source);
     lintedSources.push({ rel, source });
     files.push({

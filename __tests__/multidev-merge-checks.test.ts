@@ -31,20 +31,7 @@ const BIN = path.resolve(__dirname, '../dist/bin/specship.js');
 const binBuilt = fs.existsSync(BIN);
 
 const fts5Available = (() => {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const Database = require('better-sqlite3');
-    const db = new Database(':memory:');
-    try {
-      db.exec('CREATE VIRTUAL TABLE _probe USING fts5(x)');
-      db.close();
-      return true;
-    } catch {
-      db.close();
-    }
-  } catch {
-    // better-sqlite3 not installed — fall through to node:sqlite.
-  }
+  // SpecShip-lite runs on node:sqlite only (better-sqlite3 is gone).
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { DatabaseSync } = require('node:sqlite');
@@ -57,7 +44,7 @@ const fts5Available = (() => {
       db.close();
     }
   } catch {
-    // node:sqlite not available either (Node < 22.5).
+    // node:sqlite not available (Node < 22.5).
   }
   return false;
 })();

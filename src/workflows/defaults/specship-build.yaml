@@ -1,0 +1,206 @@
+name: specship-build
+description: /specship:build — stages 5 to 12 for an approved requirement. Tests first → fail-first → implement → static gate → test stage → review → report → approval 2 → pull request.
+tags: [spec, default, lite]
+requires: [specship, git]
+
+# GATE-DOC REQ-GATE-005 / GUARD-DOC REQ-GUARD-004, REQ-GUARD-010.
+# Started by `specship build <REQ>` (never directly): it records the work state,
+# the run id ($RUN_ID) and the branch before the first stage runs. Stages run
+# headless in a worktree; the interactive session's guard hooks do not apply
+# here — each stage's tool list bounds what it may do.
+
+worktree:
+  enabled: true
+
+inputs:
+  - name: SPEC_ID
+    description: The approved requirement (e.g. REQ-PAY-014)
+    required: true
+  - name: JIRA_KEY
+    description: The Jira issue key, when the ticket came from Jira
+    required: false
+    default: ""
+  - name: SPEC_TITLE
+    description: The requirement's title
+    required: false
+    default: ""
+
+systemPromptAppend: |
+  You are one stage of SpecShip's build pipeline for $INPUT.SPEC_ID. Call
+  specship_spec($INPUT.SPEC_ID) for the requirement, its criteria and its
+  properties before you act. Do only this stage's job. You cannot approve,
+  push, or open a pull request — those are recorded by the developer and by
+  stage 12.
+
+nodes:
+  # Stage 5 — tests first (design "Tests before code").
+  - id: tests_first
+    kind: prompt
+    output_type: tests
+    allowed_tools:
+      - specship_spec
+      - specship_explore
+      - Read
+      - Write
+      - Edit
+    prompt: |
+      STAGE 5 — TESTS FIRST for $INPUT.SPEC_ID.
+
+      Write the property and example tests the requirement's evidence plan
+      lists (run nothing; the plan is in the spec). One example test per
+      acceptance criterion, its title starting with the criterion id; one
+      property test per property, with the framework the plan names. Add each
+      test as a `path:Symbol` bullet under the requirement's `verifies:` block.
+
+      Do NOT write or change implementation code: the next stage runs these
+      tests and requires them to FAIL against the unimplemented target.
+
+  # G4 — tests must be seen failing before implement may start.
+  - id: fail_first
+    kind: bash
+    depends_on: [tests_first]
+    output_type: fail_first
+    timeout: 600000
+    bash: |
+      if [ -n "$SPECSHIP_CLI_SCRIPT" ]; then ss_cli() { "$SPECSHIP_CLI_NODE" "$SPECSHIP_CLI_SCRIPT" "$@"; }; SS=ss_cli
+      elif command -v specship >/dev/null 2>&1; then SS=specship
+      else echo "FAIL_FIRST=unavailable — specship CLI not found"; exit 1; fi
+      $SS work stage fail-first --path "$CONTEXT" >/dev/null 2>&1 || true
+      OUT=$($SS stack test --path . 2>&1) || true
+      MARKER=$(printf '%s' "$OUT" | grep -oE 'VERIFY_RESULT=[a-z-]+' | tail -n 1 | cut -d= -f2)
+      [ -n "$MARKER" ] || MARKER=missing
+      echo "VERIFY_RESULT=$MARKER"
+      case "$MARKER" in
+        ran-and-failed)
+          echo "FAIL_FIRST=seen-failing — the new tests fail against the unimplemented target" ;;
+        ran-and-passed)
+          echo "FAIL_FIRST=passed-before-code — a test passed before the code existed; it does not test the change"
+          exit 1 ;;
+        *)
+          echo "FAIL_FIRST=unknown — the test lane did not run ($MARKER); failing tests were not seen"
+          printf '%s\n' "$OUT" | tail -n 40
+          exit 1 ;;
+      esac
+
+  # Stage 6 — implement (only after fail_first).
+  - id: implement
+    kind: prompt
+    depends_on: [fail_first]
+    output_type: implementation
+    allowed_tools:
+      - specship_spec
+      - specship_explore
+      - specship_node
+      - Read
+      - Write
+      - Edit
+      - Bash
+    prompt: |
+      STAGE 6 — IMPLEMENT $INPUT.SPEC_ID.
+
+      The tests written in stage 5 fail. Write the smallest implementation in
+      the requirement's linked files that makes them pass, and record each
+      symbol you implemented as a `path:Symbol` bullet under the
+      requirement's `implementations:` block. Do not edit the tests to make
+      them pass, and add no lint or type suppression comment.
+
+  # Stage 7 — static gate (G11: the suppression scan is part of it).
+  - id: static_gate
+    kind: gate
+    depends_on: [implement]
+    output_type: static_gate
+    timeout: 300000
+    max_attempts: 2
+    fix_tools: [Read, Edit, specship_spec]
+    run: |
+      if [ -n "$SPECSHIP_CLI_SCRIPT" ]; then ss_cli() { "$SPECSHIP_CLI_NODE" "$SPECSHIP_CLI_SCRIPT" "$@"; }; SS=ss_cli
+      elif command -v specship >/dev/null 2>&1; then SS=specship
+      else echo "STATIC_GATE=unavailable — specship CLI not found"; exit 1; fi
+      $SS work stage static-gate --path "$CONTEXT" >/dev/null 2>&1 || true
+      $SS ready $INPUT.SPEC_ID --path . && \
+      $SS lint --path . --no-suggest && \
+      $SS suppressions .
+    fix: |
+      STAGE 7 — the static gate failed for $INPUT.SPEC_ID. Fix the cause in the
+      code or the spec; never silence a check.
+
+      $GATE_OUTPUT
+
+  # Stage 8 — test stage (lite tier). Jenkins runs the full tier after push.
+  - id: test_stage
+    kind: gate
+    depends_on: [static_gate]
+    output_type: test_results
+    timeout: 900000
+    max_attempts: 2
+    fix_tools: [Read, Edit, Bash, specship_spec]
+    run: |
+      if [ -n "$SPECSHIP_CLI_SCRIPT" ]; then ss_cli() { "$SPECSHIP_CLI_NODE" "$SPECSHIP_CLI_SCRIPT" "$@"; }; SS=ss_cli
+      elif command -v specship >/dev/null 2>&1; then SS=specship
+      else echo "VERIFY_RESULT=env-failed"; exit 1; fi
+      $SS work stage test-stage --path "$CONTEXT" >/dev/null 2>&1 || true
+      $SS stack test --path .
+    fix: |
+      STAGE 8 — tests fail for $INPUT.SPEC_ID. Fix the implementation (not the
+      tests) so they pass.
+
+      $GATE_OUTPUT
+
+  # Stage 9 — review: criterion verdicts, read-only.
+  - id: review
+    kind: prompt
+    depends_on: [test_stage]
+    output_type: review
+    allowed_tools:
+      - specship_spec
+      - specship_explore
+      - specship_node
+      - Read
+    prompt: |
+      STAGE 9 — REVIEW $INPUT.SPEC_ID. You are read-only.
+
+      For each acceptance criterion print `<id>: satisfied | partial |
+      unaddressed — <one sentence grounded in the code>`, then up to three
+      break-it probes the tests do not cover.
+
+  # Stage 10 — report: builds the summary and moves the state to awaiting-final.
+  - id: report
+    kind: bash
+    depends_on: [review]
+    output_type: report
+    bash: |
+      if [ -n "$SPECSHIP_CLI_SCRIPT" ]; then ss_cli() { "$SPECSHIP_CLI_NODE" "$SPECSHIP_CLI_SCRIPT" "$@"; }; SS=ss_cli
+      elif command -v specship >/dev/null 2>&1; then SS=specship
+      else echo "REPORT=unavailable — specship CLI not found"; exit 1; fi
+      $SS work report --run $RUN_ID --path "$CONTEXT"
+
+  # Stage 11 — approval 2, on the git diff and the report.
+  - id: final_approval
+    kind: approval
+    depends_on: [report]
+    message: |
+      Approval 2 for $INPUT.SPEC_ID: review the diff in the worktree and the
+      report below, then run `specship approve` (or `specship reject --reason "…"`)
+      in your terminal.
+
+      $report.output
+    on_reject:
+      # The developer's rejection reason is appended to this prompt automatically.
+      prompt: |
+        Approval 2 was rejected for $INPUT.SPEC_ID (the reason follows).
+        Revise the implementation (not the tests) to address it, keeping the
+        tests passing.
+      max_attempts: 2
+      revises: implement
+
+  # Stage 12 — push, Bitbucket pull request, Jira transition.
+  - id: pull_request
+    kind: bash
+    depends_on: [final_approval]
+    output_type: pull_request
+    timeout: 300000
+    bash: |
+      if [ -n "$SPECSHIP_CLI_SCRIPT" ]; then ss_cli() { "$SPECSHIP_CLI_NODE" "$SPECSHIP_CLI_SCRIPT" "$@"; }; SS=ss_cli
+      elif command -v specship >/dev/null 2>&1; then SS=specship
+      else echo "PR=unavailable — specship CLI not found"; exit 1; fi
+      $SS ship --path "$CONTEXT" --worktree .

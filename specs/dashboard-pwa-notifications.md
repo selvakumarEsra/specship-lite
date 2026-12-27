@@ -10,6 +10,7 @@ jira_issue_REQ-PWA-002: SSHIP-309
 jira_fingerprint_REQ-PWA-002: 8f2c78ae631cb88d
 jira_issue_REQ-PWA-003: SSHIP-317
 jira_fingerprint_REQ-PWA-003: 53065f16a8f92c6b
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: PWA-DOC -->

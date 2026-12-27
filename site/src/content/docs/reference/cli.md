@@ -11,9 +11,9 @@ description: Every SpecShip command and the flags it accepts.
 | `specship index [path]` | Index all files in the project |
 | `specship sync [path]` | Sync changes since last index |
 | `specship status [path]` | Show index status and statistics |
-| `specship statusline` | Print a SpecShip status-line segment (Claude-only surface — reads the status-line JSON the agent pipes on stdin) |
 | `specship query <search>` | Search for symbols in the codebase |
 | `specship files` | Show project file structure from the index |
+| `specship ingest [path]` | Ingest coding-agent session transcripts into the local store (sessions, prompts, tool calls, cost) |
 | `specship reflect [path-or-verb] [hash]` | Mine ingested transcripts for self-improvement proposals; review them with apply <hash> [--yes] / undo <hash> / dismi… |
 | `specship memory` | Capture lessons to memory and review/manage stored memory items. |
 | `specship memory capture` | Capture a lesson/anti-pattern as a human-gated memory rule (lesson text on stdin). |
@@ -23,23 +23,23 @@ description: Every SpecShip command and the flags it accepts.
 | `specship maintainability [path]` | Report graph-derived maintainability signals (coupling, size, cycles, dead code) |
 | `specship coverage [spec]` | Show spec test-coverage: per requirement and criterion, tests-link state and verdict |
 | `specship lint [paths...]` | Lint spec files for authoring problems (exits non-zero on an error finding) |
-| `specship design <action> [paths...]` | design.md reference: extract <source...> [--out\|--update <design.md>] \| check <design.md> \| verify <build.html> --aga… |
+| `specship properties <action> <requirementId>` | Property discovery for a requirement: harvest its signals, check or write its ledger, or print the discovery / critic… |
 | `specship knowledge <action> [id]` | Knowledge layer: stale \| check \| proposals \| apply <id> \| reject <id> |
 | `specship plan-scope <specId>` | Decide whether a plan may skip the plan gate (opt-in; prints AUTO_APPROVE=yes\|no) |
 | `specship ready <specId>` | Check a requirement is ready to implement and print its evidence plan (exits non-zero when not ready) |
 | `specship postcheck <specId>` | Mechanically check an implemented requirement: verifies coverage, CHANGELOG, configured checks (exits non-zero on fai… |
-| `specship verify` | Ingest a test report (vitest JSON) and promote/demote spec test links from it |
+| `specship verify` | Ingest a test report (vitest JSON, JUnit XML or go test -json) and promote/demote spec test links from it |
+| `specship stack <action>` | Detect the project's test stack (detect) or run its test lane and leave a report (test) |
+| `specship evidence <requirementIds...>` | Run the lite property tier for requirements: held / falsified / vacuous / unrun per property, with reach, discards an… |
 | `specship fitness [path]` | Check architecture-fitness rules against the code graph (CI gate; exits non-zero on violation) |
 | `specship check [path]` | Run the enforcement gate (drift + fitness + maintainability + behaviour); exits non-zero on a gating failure |
 | `specship suppressions [path]` | Scan the change under review for newly introduced lint/type suppression comments (noqa, eslint-disable, @ts-ignore, …… |
 | `specship serve` | Start SpecShip as an MCP server for AI assistants (stdio transport) |
-| `specship desktop` | Start the SpecShip Desktop dashboard + HTTP API (binds 127.0.0.1) |
 | `specship unlock [path]` | Remove a stale lock file that is blocking indexing |
 | `specship callers <symbol>` | Find all functions/methods that call a specific symbol |
 | `specship callees <symbol>` | Find all functions/methods that a specific symbol calls |
 | `specship impact <symbol>` | Analyze what code is affected by changing a symbol |
 | `specship affected [files...]` | Find test files affected by changed source files |
-| `specship install` | Install the specship MCP server into your coding agent (choose one with --target) |
 | `specship doctor [path]` | Diagnose a SpecShip install (runtime · FTS5 · MCP boot · index). Exits non-zero on a usage-blocking failure. |
 | `specship starter-prompt [path]` | Print a suggested first flow/impact prompt for this project (used by the /specship:explore door). |
 | `specship cheatsheet` | Print the SpecShip session cheat-sheet (used by the SessionStart hook). |
@@ -63,6 +63,15 @@ description: Every SpecShip command and the flags it accepts.
 | `specship jira release <version>` | Set <version> as fixVersion on JIRA issues (creating the project version if missing) with a shipped-in comment. |
 | `specship jira regression-pack` | Generate / refresh the SpecShip Regression Pack in the bound JIRA project. |
 | `specship jira regression-record` | Record a regression pack case result (REQ-JIRAREG-005). |
+| `specship telemetry` | Quality reports and usage events: queue locally, preview, and send to your metrics backend. |
+| `specship telemetry emit <schema>` | Queue one telemetry event (e.g. specship.stage/1) from a hook or workflow step; sends nothing |
+| `specship telemetry report <runId>` | Rebuild a workflow run's quality report from its stored records and queue it |
+| `specship telemetry preview [runId]` | Show the exact NDJSON lines queued to leave this machine; sends nothing |
+| `specship telemetry status` | Telemetry queue depth, last successful send and the active reporting level |
+| `specship telemetry flush` | Send the queued telemetry now (runs headless on Jenkins from environment variables alone) |
+| `specship telemetry configure` | Save the metrics endpoint and token to ~/.specship/telemetry.json (0600) |
+| `specship telemetry serve` | Run the specship-telemetry MCP server (stdio) |
+| `specship telemetry backend` | Run the reference metrics backend (node:http + SQLite) for pilots and tests |
 <!-- GENERATED:cli-commands END -->
 
 A few commands aren't listed in the table above because of how they're registered, but they're fully supported: `specship maintainability [path]` (alias `maint`), `specship memory edit <id>`, and `specship jira transition <key> [state]`. Each is covered below.
@@ -308,10 +317,8 @@ Every `SPECSHIP_*` variable the shipped code reads:
 - `SPECSHIP_ALLOW_UNSAFE_NODE`
 - `SPECSHIP_ARTIFACTS_DIR`
 - `SPECSHIP_ASCII`
-- `SPECSHIP_AUTO_MIGRATE`
 - `SPECSHIP_BIN_DIR`
 - `SPECSHIP_BUN_BIN`
-- `SPECSHIP_CLAUDE_BIN`
 - `SPECSHIP_CLI`
 - `SPECSHIP_CLI_NODE`
 - `SPECSHIP_CLI_SCRIPT`
@@ -329,12 +336,10 @@ Every `SPECSHIP_*` variable the shipped code reads:
 - `SPECSHIP_GEMINI_RETRIEVAL_START`
 - `SPECSHIP_GEMINI_STRICT`
 - `SPECSHIP_GEMINI_VERSION`
-- `SPECSHIP_HOOKS`
 - `SPECSHIP_HOST`
 - `SPECSHIP_HOST_PPID`
 - `SPECSHIP_INSTALL_DIR`
 - `SPECSHIP_INTEGRATIONS`
-- `SPECSHIP_INTERCEPT_HOOKS`
 - `SPECSHIP_JIRA_`
 - `SPECSHIP_JIRA_API_TOKEN`
 - `SPECSHIP_JIRA_BASE_URL`
@@ -353,6 +358,8 @@ Every `SPECSHIP_*` variable the shipped code reads:
 - `SPECSHIP_MCP_DEBUG`
 - `SPECSHIP_MCP_TOOLS`
 - `SPECSHIP_MODEL`
+- `SPECSHIP_NEXUS_`
+- `SPECSHIP_NEXUS_CONFIG`
 - `SPECSHIP_NO_CHEATSHEET`
 - `SPECSHIP_NO_DAEMON`
 - `SPECSHIP_NO_PULSE`
@@ -363,18 +370,21 @@ Every `SPECSHIP_*` variable the shipped code reads:
 - `SPECSHIP_PATHSPEC`
 - `SPECSHIP_PPID_POLL_MS`
 - `SPECSHIP_PREFIX`
-- `SPECSHIP_PROJECT_ROOT`
 - `SPECSHIP_RESOLVER_CACHE_SIZE`
-- `SPECSHIP_SDD_HOOKS`
 - `SPECSHIP_SDD_SECTION_END`
 - `SPECSHIP_SDD_SECTION_START`
 - `SPECSHIP_SERVER_CONFIG`
 - `SPECSHIP_SERVER_TOOL`
-- `SPECSHIP_SQLITE_BACKEND`
 - `SPECSHIP_START`
-- `SPECSHIP_STATUSLINE`
-- `SPECSHIP_STEER_HOOKS`
-- `SPECSHIP_TOOL_PREFIX`
+- `SPECSHIP_TELEMETRY_CA_CERT`
+- `SPECSHIP_TELEMETRY_CONFIG`
+- `SPECSHIP_TELEMETRY_DEVELOPER`
+- `SPECSHIP_TELEMETRY_DRAIN_MS`
+- `SPECSHIP_TELEMETRY_ENDPOINT`
+- `SPECSHIP_TELEMETRY_INSECURE_TLS`
+- `SPECSHIP_TELEMETRY_LEVEL`
+- `SPECSHIP_TELEMETRY_TEAM`
+- `SPECSHIP_TELEMETRY_TOKEN`
 - `SPECSHIP_UNICODE`
 - `SPECSHIP_USAGE_FILE`
 - `SPECSHIP_UV_BIN`

@@ -3,20 +3,16 @@
  *
  * End to end against a real temp project: a spec, a code file and a test file
  * are indexed, a vitest JSON report is ingested the way `specship verify
- * --report` does, and each verify surface (the `specship_link_verify` tool and
- * the dashboard's POST /api/spec/link-verify) is driven for real.
+ * --report` does, and the `specship_link_verify` tool is driven for real.
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import Fastify from 'fastify';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
 import SpecShip from '../src';
 import type { SpecLink } from '../src/types';
 import { handleSpecshipLinkVerify, handleSpecshipSpec, formatLink } from '../src/mcp/spec-tools';
-import { registerSpecRoutes } from '../server/src/routes/spec';
 import { coveringRun } from '../src/verify/report-ingest';
 
 const fts5Available = (() => {
@@ -131,7 +127,6 @@ function report(root: string, status: 'passed' | 'failed'): string {
 describe.skipIf(!fts5Available)('a verification records the test run it rests on (REQ-LINKACC-006)', () => {
   let dir: string;
   let cg: SpecShip;
-  let app: FastifyInstance;
 
   const write = (rel: string, body: string): void => {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
@@ -157,14 +152,9 @@ describe.skipIf(!fts5Available)('a verification records the test run it rests on
     write('specs/run-backed.md', SPEC);
     cg = await SpecShip.init(dir);
     await cg.indexAll();
-    app = Fastify({ logger: false });
-    app.decorate('activeCg', async (_req: FastifyRequest) => cg);
-    await registerSpecRoutes(app);
-    await app.ready();
   });
 
   afterEach(async () => {
-    await app.close();
     cg?.close();
     fs.rmSync(dir, { recursive: true, force: true });
   });
@@ -212,16 +202,6 @@ describe.skipIf(!fts5Available)('a verification records the test run it rests on
     expect(link('REQ-RB-001').state).toBe('implemented');
     expect(verification(link('REQ-RB-001')).verifiedAt).toBeUndefined();
 
-    // The dashboard route refuses the same verify.
-    const reply = await app.inject({
-      method: 'POST',
-      url: '/api/spec/link-verify',
-      payload: { link_id: link('REQ-RB-002').id, result: 'pass' },
-    });
-    expect(reply.statusCode).toBe(409);
-    expect(reply.json().code).toBe('run_failed');
-    expect(reply.json().error).toContain('__tests__/total.test.ts:checksTotal');
-    expect(link('REQ-RB-002').state).toBe('implemented');
   }
 
   async function reqLinkacc006A4(): Promise<void> {
@@ -260,7 +240,7 @@ describe.skipIf(!fts5Available)('a verification records the test run it rests on
     expect(verification(link('REQ-RB-001')).run).toBeUndefined();
   }
 
-  async function reqLinkacc006DashboardGateCountsCriteria(): Promise<void> {
+  async function reqLinkacc006GateCountsCriteria(): Promise<void> {
     const sq = cg.getSpecQueries();
     const now = Date.now();
     for (const [id, kind, parentId] of [['REQ-RB-009', 'requirement', 'RB-DOC'], ['REQ-RB-009.A1', 'acceptance', 'REQ-RB-009']] as const) {
@@ -271,37 +251,16 @@ describe.skipIf(!fts5Available)('a verification records the test run it rests on
     sq.upsertSpecLink({ ...base, specId: 'REQ-RB-009.A1', targetFilePath: '__tests__/total.test.ts', targetQualifiedName: 'checksTotal', kind: 'tests', provenance: 'spec-declaration' });
     const impl = link('REQ-RB-009');
     expect(cg.verificationEvidence(impl).length).toBe(1);
-    const reply = await app.inject({ method: 'POST', url: '/api/spec/link-verify', payload: { link_id: impl.id, result: 'pass', reason: 'criterion evidence' } });
-    expect(reply.statusCode).toBe(200);
+    const res = await handleSpecshipLinkVerify(cg, { link_id: impl.id, result: 'pass', reason: 'criterion evidence' });
+    expect(res.isError).toBeFalsy();
     expect(link('REQ-RB-009').state).toBe('verified');
-  }
-
-  // The dashboard route records the same basis and run as the MCP tool.
-  async function reqLinkacc006DashboardRouteSameRecord(): Promise<void> {
-    ingest('passed');
-    await handleSpecshipLinkVerify(cg, { link_id: link('REQ-RB-001').id, result: 'pass' });
-    const reply = await app.inject({
-      method: 'POST',
-      url: '/api/spec/link-verify',
-      payload: { link_id: link('REQ-RB-002').id, result: 'pass' },
-    });
-    expect(reply.statusCode).toBe(200);
-    const strip = (v: Record<string, unknown>) => {
-      const { verifiedAt: _t, ...rest } = v;
-      return rest;
-    };
-    const fromTool = verification(link('REQ-RB-001'));
-    const fromRoute = verification(link('REQ-RB-002'));
-    expect(fromRoute.basis).toBe('run');
-    expect(strip(fromRoute)).toEqual(strip(fromTool));
   }
 
   it('REQ-LINKACC-006.A1 a covering run is stored with its commit and time, no reason needed', reqLinkacc006A1);
   it('REQ-LINKACC-006.A2 a verify no run covers is shown as verified by hand with its reason', reqLinkacc006A2);
   it('REQ-LINKACC-006.A3 a failed test in the covering run refuses a pass verify, naming the test', reqLinkacc006A3);
   it('REQ-LINKACC-006.A4 specship_spec names the commit of the run behind a verified link', reqLinkacc006A4);
-  it('REQ-LINKACC-006 the dashboard route records the same verification as the tool', reqLinkacc006DashboardRouteSameRecord);
   it('REQ-LINKACC-006.A3 a test that failed in an older run and was not re-run still refuses a pass', reqLinkacc006A3OlderFailureCounts);
   it('REQ-LINKACC-006.A1 a run covering only some of the evidence is not run-backed', reqLinkacc006PartialCoverageIsHand);
-  it('REQ-LINKACC-006 the dashboard accepts criterion-level evidence, as the tool does', reqLinkacc006DashboardGateCountsCriteria);
+  it('REQ-LINKACC-006 the verify gate accepts criterion-level evidence', reqLinkacc006GateCountsCriteria);
 });

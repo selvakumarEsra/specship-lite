@@ -13,6 +13,7 @@ jira_issue_REQ-ETA-004: SSHIP-1770
 jira_fingerprint_REQ-ETA-004: 58e450981ed71189
 jira_issue_REQ-ETA-005: SSHIP-1774
 jira_fingerprint_REQ-ETA-005: 8c7f9842b8d45758
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: WORKFLOW-ETA-DOC -->

@@ -18,6 +18,9 @@ import type { SpecQueries } from '../db/spec-queries';
 import { classifySignatureDrift } from '../resolution/signature-drift';
 import { rebaselineBodyMetadata } from '../resolution/body-fingerprint';
 import { isNonTestEvidence } from '../resolution/test-title-links';
+import { parseJunitXmlReport } from './junit-xml';
+import { looksLikeGoTestJson, parseGoTestJsonReport } from './go-test-json';
+import { ProjectFiles } from './report-files';
 
 /** One test's outcome in a recorded run (REQ-LINKACC-006). */
 export interface RunTestResult {
@@ -187,7 +190,17 @@ function toProjectRelative(projectRoot: string, filePath: string): string {
     ? normalized
     : path.resolve(projectRoot, normalized);
   const rel = path.relative(projectRoot, abs).replace(/\\/g, '/');
-  return rel.startsWith('..') ? normalized.replace(/^\.\//, '') : rel;
+  if (!rel.startsWith('..')) return rel;
+  // The runner may report real paths while the project was opened through a
+  // symlink (macOS /var → /private/var, a symlinked checkout): compare against
+  // the root's real path too, or every case reads as outside the project.
+  try {
+    const realRel = path.relative(fs.realpathSync(projectRoot), abs).replace(/\\/g, '/');
+    if (!realRel.startsWith('..')) return realRel;
+  } catch {
+    // root vanished — fall through
+  }
+  return normalized.replace(/^\.\//, '');
 }
 
 /**
@@ -457,22 +470,79 @@ export function clearRenameOnlyDrift(
   return cleared;
 }
 
+/** The report formats the ingest reads (REQ-STACK-004.A2). */
+export type TestReportSource = 'vitest-json' | 'junit-xml' | 'go-test-json';
+
+/**
+ * Parse one report, choosing the format from its content (REQ-STACK-004.A1):
+ * XML with a `<testsuite>` root is JUnit, a stream of `{"Action":…}` lines is
+ * `go test -json`, anything else must be vitest/jest JSON.
+ */
+export function parseTestReport(
+  raw: string,
+  projectRoot: string,
+  files: ProjectFiles = new ProjectFiles(projectRoot),
+  origin = 'report'
+): { cases: ReportedTestCase[]; source: TestReportSource } {
+  if (raw.replace(/^\uFEFF/, '').trimStart().startsWith('<')) {
+    return { cases: parseJunitXmlReport(raw, files, origin), source: 'junit-xml' };
+  }
+  if (looksLikeGoTestJson(raw)) {
+    return { cases: parseGoTestJsonReport(raw, files, origin), source: 'go-test-json' };
+  }
+  return { cases: parseVitestJsonReport(raw, projectRoot), source: 'vitest-json' };
+}
+
+/**
+ * Read a report file, or every `*.xml` / `*.json` report in a directory such as
+ * `target/surefire-reports/` (REQ-STACK-002.A3). Every file must parse; one
+ * that doesn't fails the whole read, naming it.
+ */
+export function readTestReport(
+  projectRoot: string,
+  reportPath: string
+): { cases: ReportedTestCase[]; source: TestReportSource } {
+  const abs = path.resolve(projectRoot, reportPath);
+  let stat: fs.Stats;
+  try {
+    stat = fs.statSync(abs);
+  } catch (err) {
+    throw new TestReportParseError(
+      `cannot read report ${reportPath}: ${err instanceof Error ? err.message : String(err)}`
+    );
+  }
+  const files = new ProjectFiles(projectRoot);
+  const paths = stat.isDirectory()
+    ? fs.readdirSync(abs).filter((f) => /\.xml$/i.test(f)).sort().map((f) => path.join(abs, f))
+    : [abs];
+  if (paths.length === 0) {
+    throw new TestReportParseError(`no *.xml reports in directory ${reportPath}`);
+  }
+  const cases: ReportedTestCase[] = [];
+  const sources = new Set<TestReportSource>();
+  for (const p of paths) {
+    const rel = path.relative(projectRoot, p) || p;
+    let raw: string;
+    try {
+      raw = fs.readFileSync(p, 'utf-8');
+    } catch (err) {
+      throw new TestReportParseError(`cannot read report ${rel}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    const parsed = parseTestReport(raw, projectRoot, files, rel);
+    cases.push(...parsed.cases);
+    sources.add(parsed.source);
+  }
+  return { cases, source: [...sources][0]! };
+}
+
 export function ingestTestReport(
   sq: SpecQueries,
   projectRoot: string,
   reportPath: string,
   options: IngestTestReportOptions = {}
 ): VerifyReportResult {
-  let raw: string;
-  try {
-    raw = fs.readFileSync(path.resolve(projectRoot, reportPath), 'utf-8');
-  } catch (err) {
-    throw new TestReportParseError(
-      `cannot read report ${reportPath}: ${err instanceof Error ? err.message : String(err)}`
-    );
-  }
-  // Parse EVERYTHING before the first write (A4).
-  const cases = parseVitestJsonReport(raw, projectRoot);
+  // Parse EVERYTHING before the first write (A4, REQ-STACK-002.A3).
+  const { cases, source } = readTestReport(projectRoot, reportPath);
 
   const runId = options.runId ?? `run-${Date.now()}`;
   const verifiedAt = new Date().toISOString();
@@ -523,7 +593,7 @@ export function ingestTestReport(
         run: {
           id: runId,
           report: reportPath,
-          source: 'vitest-json',
+          source,
           ranAt: verifiedAt,
           ...(options.commit ? { commit: options.commit } : {}),
         },

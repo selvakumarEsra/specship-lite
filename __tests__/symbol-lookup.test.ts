@@ -17,6 +17,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { initGrammars, loadAllGrammars } from '../src/extraction/grammars';
+import { hasGrammar } from './helpers/grammar-gate';
 
 beforeAll(async () => {
   await initGrammars();
@@ -71,7 +72,8 @@ async function buildRustWorkspace(): Promise<string> {
   return root;
 }
 
-describe.skipIf(!HAS_SQLITE)('matchesSymbol — module-qualified lookups (#173)', () => {
+// The fixture is a Rust workspace — gated on the Rust grammar being vendored (REQ-LITE-008).
+describe.skipIf(!HAS_SQLITE || !hasGrammar('rust'))('matchesSymbol — module-qualified lookups (#173)', () => {
   let projectRoot: string;
   let cg: any;
   let handler: any;

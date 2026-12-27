@@ -4,6 +4,7 @@ import * as path from 'path';
 import * as os from 'os';
 import { SpecShip } from '../src';
 import { initGrammars, loadAllGrammars } from '../src/extraction/grammars';
+import { describeIfGrammar, itIfGrammar } from './helpers/grammar-gate';
 
 beforeAll(async () => {
   await initGrammars();
@@ -105,7 +106,7 @@ describe('Flask end-to-end framework extraction', () => {
   });
 });
 
-describe('Flutter end-to-end — setState→build synthesis', () => {
+describeIfGrammar('dart')('Flutter end-to-end — setState→build synthesis', () => {
   let tmpDir: string | undefined;
   afterEach(() => {
     if (tmpDir) fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -154,7 +155,7 @@ describe('Flutter end-to-end — setState→build synthesis', () => {
   });
 });
 
-describe('C++ end-to-end — virtual override synthesis', () => {
+describeIfGrammar('cpp')('C++ end-to-end — virtual override synthesis', () => {
   let tmpDir: string | undefined;
   afterEach(() => {
     if (tmpDir) fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -614,7 +615,7 @@ describe('JVM FQN imports — end-to-end', () => {
     tmpDir = undefined;
   });
 
-  it('resolves a Kotlin import when the file name differs from the class name', async () => {
+  itIfGrammar('kotlin')('resolves a Kotlin import when the file name differs from the class name', async () => {
     // Bar lives in Models.kt — the filesystem-based Java-style path lookup
     // (com/example/Bar.kt) misses this; only FQN-via-qualifiedName finds it.
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-jvm-imp-'));
@@ -647,7 +648,7 @@ describe('JVM FQN imports — end-to-end', () => {
     cg.close();
   });
 
-  it('resolves a Kotlin top-level function import', async () => {
+  itIfGrammar('kotlin')('resolves a Kotlin top-level function import', async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-jvm-imp-'));
     fs.writeFileSync(
       path.join(tmpDir, 'Utils.kt'),
@@ -668,7 +669,7 @@ describe('JVM FQN imports — end-to-end', () => {
     expect(edge, 'imports edge should reach the top-level function by FQN').toBeDefined();
   });
 
-  it('resolves cross-language: Kotlin importing a Java class', async () => {
+  itIfGrammar('kotlin')('resolves cross-language: Kotlin importing a Java class', async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cg-jvm-imp-'));
     fs.writeFileSync(
       path.join(tmpDir, 'JavaBar.java'),
@@ -689,7 +690,7 @@ describe('JVM FQN imports — end-to-end', () => {
     expect(edge, 'Kotlin caller should resolve its import to the Java class').toBeDefined();
   });
 
-  it('disambiguates a class-name collision across packages', async () => {
+  itIfGrammar('kotlin')('disambiguates a class-name collision across packages', async () => {
     // Two `Bar` classes in different packages — each importer should reach
     // ITS Bar, not the other one. This is the central failure mode that
     // name-matcher alone cannot disambiguate.

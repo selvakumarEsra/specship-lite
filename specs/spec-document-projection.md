@@ -8,6 +8,7 @@ jira_issue_REQ-PROJECTION-001: SSHIP-1050
 jira_fingerprint_REQ-PROJECTION-001: 4eb5ab3f9a708e59
 jira_issue_REQ-PROJECTION-002: SSHIP-1057
 jira_fingerprint_REQ-PROJECTION-002: fbefb1d34f94a55f
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: SPEC-PROJECTION-DOC -->

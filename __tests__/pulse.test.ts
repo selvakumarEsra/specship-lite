@@ -66,11 +66,9 @@ function fakeRunner(handlers: Record<string, Handler | CommandResult>): CommandR
 const ok = (stdout: string): CommandResult => ({ ok: true, stdout });
 const json = (v: unknown): CommandResult => ok(JSON.stringify(v));
 
-/** Healthy GitHub/npm responses for package version `v`. */
+/** Healthy npm/git responses for package version `v`. */
 function healthyNet(v = '0.26.0'): Record<string, CommandResult> {
   return {
-    'gh run list': json([{ conclusion: 'success', createdAt: '2026-10-20T10:00:00Z', displayTitle: `v${v}`, databaseId: 1 }]),
-    'gh release list': json([{ tagName: `v${v}` }]),
     'npm view': ok(`${v}\n`),
     'git worktree list': ok(`worktree ${dir}\nHEAD abc\nbranch refs/heads/main\n\n`),
   };
@@ -102,40 +100,20 @@ async function npmLaggingReleaseIsFlagged(): Promise<void> {
   const npm = item(items, 'npm');
   expect(npm.status).toBe('fail');
   expect(npm.message).toContain('0.25.0');
-  expect(npm.message).toContain('v0.26.0');
   expect(npm.message).toContain('0.26.1');
   const lines = formatPulseLines(items);
   expect(lines).toHaveLength(1);
-  expect(lines[0]).toMatch(/^⚠ npm @acme\/tool is at 0\.25\.0 but latest GitHub release is v0\.26\.0/);
+  expect(lines[0]).toMatch(/^⚠ npm @acme\/tool is at 0\.25\.0 but package\.json is 0\.26\.1/);
 }
 
-async function failedReleaseRunIsFlagged(): Promise<void> {
+async function releaseLaneSkipsWithoutGh(): Promise<void> {
   setupPackage();
-  const runner = fakeRunner({
-    ...healthyNet(),
-    'gh run list': json([{ conclusion: 'failure', createdAt: '2026-09-28T08:15:00Z', displayTitle: 'v0.26.0', databaseId: 42 }]),
-    'gh run view 42': json({
-      jobs: [{ name: 'publish', conclusion: 'failure', steps: [
-        { name: 'Build', conclusion: 'success' },
-        { name: 'Publish to npm', conclusion: 'failure' },
-      ] }],
-    }),
-  });
+  const runner = fakeRunner(healthyNet());
   const { items } = await computePulse({ projectRoot: dir, runner, now: () => NOW });
   const rel = item(items, 'release');
-  expect(rel.status).toBe('fail');
-  expect(rel.message).toContain('2026-09-28');
-  expect(rel.message).toContain('Publish to npm');
-
-  // Failing step unavailable → still flagged with the date, step omitted.
-  const runner2 = fakeRunner({
-    ...healthyNet(),
-    'gh run list': json([{ conclusion: 'failure', createdAt: '2026-09-28T08:15:00Z', databaseId: 42 }]),
-  });
-  const rel2 = item((await computePulse({ projectRoot: dir, runner: runner2, now: () => NOW })).items, 'release');
-  expect(rel2.status).toBe('fail');
-  expect(rel2.message).toContain('2026-09-28');
-  expect(rel2.message).not.toContain('step');
+  expect(rel.status).toBe('skipped');
+  expect(rel.message).toMatch(/no CI connector/);
+  expect(runner.calls.some((c) => c.startsWith('gh'))).toBe(false);
 }
 
 async function jiraPublishFailuresAreFlagged(): Promise<void> {
@@ -212,7 +190,7 @@ async function healthyPulseIsSilent(): Promise<void> {
   writeLastAutoPublishReport(dir, { results: [{ specId: 'REQ-A', status: 'unchanged' }] }, NOW);
   const runner = fakeRunner(healthyNet());
   const result = await computePulse({ projectRoot: dir, runner, now: () => NOW });
-  expect(result.items.map((i) => i.status)).toEqual(['ok', 'ok', 'ok', 'ok']);
+  expect(result.items.map((i) => i.status)).toEqual(['skipped', 'ok', 'ok', 'ok']);
   expect(formatPulseLines(result.items)).toEqual([]);
 
   // Cached for the session-start summary, which reads it with no runner.
@@ -245,7 +223,7 @@ async function offlineSkipsNetworkChecks(): Promise<void> {
   });
   expect(Date.now() - started).toBeLessThan(2000);
   expect(item(items, 'release').status).toBe('skipped');
-  expect(item(items, 'release').message).toContain('gh not available');
+  expect(item(items, 'release').message).toMatch(/no CI connector/);
   expect(item(items, 'npm').status).toBe('skipped');
   expect(item(items, 'npm').message).toContain('timed out');
   expect(items.some((i) => i.status === 'fail')).toBe(false);
@@ -266,7 +244,7 @@ describe('pipeline pulse (REQ-PIPETRUST-007)', () => {
   });
 
   it('npm lagging the latest release or package.json is flagged with both versions (REQ-PIPETRUST-007.A1)', npmLaggingReleaseIsFlagged);
-  it('a failed release workflow run is flagged with its date and failing step (REQ-PIPETRUST-007.A2)', failedReleaseRunIsFlagged);
+  it('REQ-LITE-005.A3: the GitHub release lane reports skipped and never runs gh', releaseLaneSkipsWithoutGh);
   it('failures in the last JIRA auto-publish are persisted and flagged with the count (REQ-PIPETRUST-007.A3)', jiraPublishFailuresAreFlagged);
   it('merged workflow-run worktrees are flagged with a purge hint (REQ-PIPETRUST-007.A4)', mergedRunWorktreesAreFlagged);
   it('a healthy pulse adds no summary lines (REQ-PIPETRUST-007.A5)', healthyPulseIsSilent);

@@ -17,9 +17,7 @@ import { execSync } from 'child_process';
 /** One planned follow-up for an enabled integration. */
 export type IntegrationSetupStep =
   | { integration: 'jira'; action: 'offer-configure' }
-  | { integration: 'jira'; action: 'note-configured' }
-  | { integration: 'designer'; action: 'offer-setup' }
-  | { integration: 'designer'; action: 'instruct-setup' };
+  | { integration: 'jira'; action: 'note-configured' };
 
 export interface IntegrationSetupPlan {
   steps: IntegrationSetupStep[];
@@ -29,13 +27,12 @@ export interface IntegrationSetupPlan {
 export interface IntegrationSetupProbes {
   /** Whether JIRA already has resolvable config/credentials. */
   jiraConfigured: () => boolean;
-  /** Whether a command resolves on PATH (e.g. `specship`, `designer`). */
+  /** Whether a command resolves on PATH (e.g. `specship`). */
   commandOnPath: (cmd: string) => boolean;
 }
 
 export interface IntegrationSetupInput {
   withJira?: boolean;
-  withDesigner?: boolean;
   /** `--yes` / non-interactive: no prompts, no spawns (secrets can't be captured). */
   useDefaults: boolean;
 }
@@ -64,16 +61,6 @@ export function planIntegrationSetup(
     // don't offer to spawn a command we can't resolve.
   }
 
-  if (input.withDesigner) {
-    // `designer setup` is an EXTERNAL command (the browser side), not a
-    // specship subcommand — only offer to run it when it's actually present
-    // (A4); otherwise fall back to the one-time instruction.
-    steps.push({
-      integration: 'designer',
-      action: probes.commandOnPath('designer') ? 'offer-setup' : 'instruct-setup',
-    });
-  }
-
   return { steps };
 }
 
@@ -92,7 +79,7 @@ export function commandOnPath(cmd: string): boolean {
   }
 }
 
-/** Minimal clack surface the runner needs (subset of @clack/prompts). */
+/** Minimal clack surface the runner needs (subset of src/ui/prompts). */
 export interface SetupClack {
   confirm: (opts: { message: string; initialValue?: boolean }) => Promise<boolean | symbol>;
   isCancel: (v: unknown) => boolean;
@@ -123,29 +110,16 @@ export async function runIntegrationSetup(
         clack.log.info('JIRA is already configured (~/.specship/jira.json). Re-run `specship jira configure` to change it.');
         continue;
       }
-      if (step.integration === 'designer' && step.action === 'instruct-setup') {
-        clack.log.info('Designer enabled. Set up the browser side once with `designer setup` (installs/launches the debug Chrome session).');
-        continue;
-      }
-
-      const isJira = step.integration === 'jira';
-      const message = isJira
-        ? 'Configure JIRA credentials now? (connects your Atlassian instance)'
-        : 'Set up the Designer browser session now? (launches a signed-in debug Chrome)';
+      const message = 'Configure JIRA credentials now? (connects your Atlassian instance)';
       const ans = await clack.confirm({ message, initialValue: true });
       if (clack.isCancel(ans) || ans !== true) {
-        clack.log.info(
-          isJira
-            ? 'Skipped — run `specship jira configure` when ready.'
-            : 'Skipped — run `designer setup` when ready.',
-        );
+        clack.log.info('Skipped — run `specship jira configure` when ready.');
         continue;
       }
 
-      const [command, args] = isJira
-        ? ['specship', ['jira', 'configure']]
-        : ['designer', ['setup']];
-      const code = await spawn(command as string, args as string[]);
+      const command = 'specship';
+      const args = ['jira', 'configure'];
+      const code = await spawn(command, args);
       if (code !== 0) {
         clack.log.warn(
           `${command} ${args.join(' ')} exited with code ${code}. The install is complete; re-run that command to finish setup.`,

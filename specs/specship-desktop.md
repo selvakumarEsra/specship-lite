@@ -75,6 +75,7 @@ jira_issue_REQ-DESKTOP-033: SSHIP-1393
 jira_fingerprint_REQ-DESKTOP-033: 7c1ab4124c0395c0
 jira_issue_REQ-DESKTOP-034: SSHIP-1404
 jira_fingerprint_REQ-DESKTOP-034: 32f0bb0f0ab04a4e
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: SPECSHIP-DESKTOP-DOC -->

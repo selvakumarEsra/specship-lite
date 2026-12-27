@@ -17,6 +17,7 @@ jira_issue_REQ-DASHTHEME-004: SSHIP-685
 jira_fingerprint_REQ-DASHTHEME-004: 1eadba9dffa1e591
 jira_issue_REQ-DASHTHEME-005: SSHIP-690
 jira_fingerprint_REQ-DASHTHEME-005: aa6e2dc594abb15a
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: DASHTHEME-DOC -->

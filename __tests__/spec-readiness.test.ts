@@ -30,6 +30,8 @@ const READY = [
   '<!-- id: REQ-DEMO-001 -->',
   '## Login attempts MUST be rate-limited',
   '',
+  'properties: none — fixture predates the property contract',
+  '',
   'implementations:',
   '  - src/auth/rate-limit.ts:RateLimiter',
   '',

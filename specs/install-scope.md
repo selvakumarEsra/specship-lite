@@ -9,6 +9,7 @@ jira_issue_REQ-SCOPE-002: SSHIP-507
 jira_fingerprint_REQ-SCOPE-002: ae3427f9648214d1
 jira_issue_REQ-SCOPE-003: SSHIP-510
 jira_fingerprint_REQ-SCOPE-003: 5d1d11f36d2e253e
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: INSTALL-SCOPE-DOC -->

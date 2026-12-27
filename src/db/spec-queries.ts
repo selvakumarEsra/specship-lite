@@ -325,6 +325,11 @@ export class SpecQueries {
     this.db = db;
   }
 
+  /** The underlying store — for modules that keep their own table in it (telemetry outbox). */
+  getDatabase(): SqliteDatabase {
+    return this.db;
+  }
+
   // ===========================================================================
   // Specs
   // ===========================================================================

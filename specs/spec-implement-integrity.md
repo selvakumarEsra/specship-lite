@@ -8,6 +8,7 @@ jira_issue_REQ-IMPLINT-001: SSHIP-1061
 jira_fingerprint_REQ-IMPLINT-001: 53b65a2317f08427
 jira_issue_REQ-IMPLINT-002: SSHIP-1065
 jira_fingerprint_REQ-IMPLINT-002: 5226904867aa5073
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: IMPLINT-DOC -->

@@ -16,6 +16,7 @@ jira_issue_REQ-LANDING-005: SSHIP-1012
 jira_fingerprint_REQ-LANDING-005: 3dfdad2ca2d208a2
 jira_issue_REQ-LANDING-006: SSHIP-1016
 jira_fingerprint_REQ-LANDING-006: 172c9993dab48833
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: LANDING-DOC -->

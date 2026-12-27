@@ -1,35 +1,26 @@
 /**
  * SpecShip Installer.
  *
- * Writes the specship MCP server config + auto-allow permissions into
- * Claude Code at the chosen location (global / local). Uses
- * @clack/prompts for the interactive UI; `runInstallerWithOptions` is
- * the non-interactive entry called from the `--target` / `--yes` CLI
- * flags. `--target` SELECTS the agents to wire (`claude` — the default —
- * and/or `gemini`, GEMINI-TARGET-DOC); the legacy `auto` / `all` / `none`
- * spellings keep their old Claude-only meanings.
+ * Wires SpecShip into Gemini CLI — the only agent target in SpecShip-lite
+ * (REQ-LITE-006) — at the chosen location (global / local). Uses the built-in
+ * prompt module (src/ui/prompts.ts) for the interactive UI;
+ * `runInstallerWithOptions` is the non-interactive entry called from the
+ * `--target` / `--yes` CLI flags.
  */
 
 import { execSync, execFileSync, spawn } from 'child_process';
 import * as os from 'os';
 import * as path from 'path';
 import * as fs from 'fs';
-import { claudeTarget, statusLineState, getStatusLineSnippet } from './targets/claude';
 import {
-  resolveStatusLine,
-  resolveAutoAllow,
   describeInstallDefaults,
   describeInstallChoices,
   describeIndexLaterHint,
-  type StatusLineOutcome,
 } from './install-defaults';
 import { allTargets, getTarget, listTargetIds } from './targets/registry';
 import type { AgentTarget, Location, TargetId } from './targets/types';
-import { DEFAULT_HOST_TRAITS } from '../activation/hook-output';
 
-/** Claude Code scope hints for the location prompts, from its host profile. */
 import { detectInstallMethod } from '../update/updater';
-import { agentFromEnv } from '../agents/detect';
 import { recordInstall, recordUninstall, ensureAgentRecord, type AgentRecordEntry } from './agent-record';
 import { planPurge, executePurge, assertSafeToRemove, type PurgeEnv, type PurgeExecDeps } from './purge';
 import { getGlyphs } from '../ui/glyphs';
@@ -41,22 +32,11 @@ import { enableGateChecks } from '../enforce/enforce';
 import { watchDisabledReason } from '../sync/watch-policy';
 import { isGitRepo, isSyncHookInstalled, installGitSyncHook } from '../sync/git-hooks';
 
-// Backwards-compat: keep these named exports — downstream code may
-// import them. The shim in `targets/claude-config-writer.ts` continues to re-export
-// them too.
-export {
-  writeMcpConfig,
-  writePermissions,
-  hasMcpConfig,
-  hasPermissions,
-} from './targets/claude-config-writer';
-export type { InstallLocation } from './targets/claude-config-writer';
+/** Install location — kept as a named export for downstream callers. */
+export type InstallLocation = Location;
 
-// Dynamic import helper — tsc compiles import() to require() in CJS mode,
-// which fails for ESM-only packages. This bypasses the transformation.
-// eslint-disable-next-line @typescript-eslint/no-implied-eval
-const importESM = new Function('specifier', 'return import(specifier)') as
-  (specifier: string) => Promise<typeof import('@clack/prompts')>;
+// Terminal prompts on node:readline (REQ-LITE-007) — replaces @clack/prompts.
+const loadPrompts = async (): Promise<typeof import('../ui/prompts')> => import('../ui/prompts');
 
 function formatNumber(n: number): string {
   return n.toLocaleString();
@@ -74,24 +54,16 @@ function getVersion(): string {
 
 export interface RunInstallerOptions {
   /**
-   * Which agent target(s) to wire (GEMINI-TARGET-DOC, REQ-GEMINI-002).
-   * Comma-separated registry ids — `claude`, `gemini`, or `claude,gemini`.
-   * The legacy values still mean exactly what they meant when this build was
-   * Claude-only: absent / `claude` / `auto` / `all` ⇒ Claude alone (so no
-   * existing invocation starts writing a Gemini config), `none` ⇒ skip.
-   * Anything else throws.
+   * Which agent target to wire (REQ-LITE-006). absent / `auto` / `all` /
+   * `gemini` ⇒ Gemini CLI, `none` ⇒ skip. Anything else (including `claude`)
+   * throws, naming `gemini` as the only target.
    */
   target?: string;
   /** Skip the location prompt; use this value directly. */
   location?: Location;
   /**
-   * Auto-allow permission list. Undefined ⇒ the default (on for Claude) —
-   * `--no-permissions` is the opt-out (REQ-SLIM-003.A1); never prompted.
-   */
-  autoAllow?: boolean;
-  /**
-   * Governance tier — spec/authoring/review/design commands + the SDD steering
-   * (CLAUDE.md rule + nudge hook). Default-ON (INSTALL-WEDGE-DOC v2): the CLI
+   * Governance tier — spec/check/learn/day commands + the SDD steering
+   * (GEMINI.md rule + nudge hook). Default-ON (INSTALL-WEDGE-DOC v2): the CLI
    * passes `true` unless `--no-sdd` was given, so only an explicit `false`
    * yields a retrieval-only install. Undefined is treated as off here — the
    * caller decides the default (see the `install` command in
@@ -104,14 +76,10 @@ export interface RunInstallerOptions {
    * on upgrade.
    */
   withJira?: boolean;
-  withDesigner?: boolean;
-  /**
-   * Wire SpecShip's status-line segment into Claude's status line
-   * (SHIP-STATUSLINE-DOC). Default-ON and never prompted (REQ-SLIM-003.A1):
-   * undefined ⇒ install it, `false` (`--skip-statusline`) ⇒ skip. Never
-   * overwrites a status line the user already configured (REQ-SLIM-003.A4).
-   */
-  statusLine?: boolean;
+  /** Enable the opt-in Confluence tools (CONFL-DOC). */
+  withConfluence?: boolean;
+  /** Also register the opt-in `specship-telemetry` MCP server (TELEM-DOC). */
+  withTelemetry?: boolean;
   /**
    * `--skip-index` (REQ-AUDFIX-001): a project-local install builds no index
    * and creates no `.specship/` database. The summary names the skip as the
@@ -120,54 +88,38 @@ export interface RunInstallerOptions {
    */
   skipIndex?: boolean;
   /**
-   * Gemini CLI only (REQ-GEMINI-009): write the opt-in, user-tier policy TOML
-   * that auto-allows SpecShip's read-only MCP tools. Off by default and
-   * never prompted. Host-neutral at the type level — the Claude target
-   * simply ignores it.
+   * REQ-GEMINI-009: write the opt-in, user-tier policy TOML that auto-allows
+   * SpecShip's read-only MCP tools. Off by default and never prompted.
    */
   trust?: boolean;
   /**
-   * Skip every confirm and use defaults: location=local,
-   * autoAllow=true. For scripting / CI.
+   * Skip every confirm and use defaults: location=local. For scripting / CI.
    */
   yes?: boolean;
 }
 
+/** Every `--target` spelling that means "the Gemini CLI install". */
+const GEMINI_TARGET_ALIASES = new Set(['gemini', 'auto', 'all']);
+
 /**
- * Resolve the `--target` value into the targets to install
- * (REQ-GEMINI-002.A4). An empty result means "install nothing" (`none`).
- *
- * No `--target` (or `auto`) wires the agent this command runs under, detected
- * from its launcher environment (REQ-AGENTSWITCH-013): Gemini CLI from a
- * Gemini shell, Claude Code from a Claude Code shell, Claude Code when it
- * cannot tell. `all` stays pinned to Claude: it reads like "every registered
- * target" but has always meant the single Claude install, and quietly
- * widening it would write configs for agents nobody asked for.
+ * Resolve the `--target` value into the targets to install (REQ-LITE-006).
+ * An empty result means "install nothing" (`none`). SpecShip-lite has one
+ * target: absent, `auto`, `all` and `gemini` all mean Gemini CLI; any other
+ * id — `claude` included — throws a message naming `gemini` (REQ-LITE-006.A2).
  */
-export function resolveInstallTargets(target?: string, env: NodeJS.ProcessEnv = process.env): AgentTarget[] {
+export function resolveInstallTargets(target?: string): AgentTarget[] {
   if (target === 'none') return [];
-  // No target, or `auto`: the agent this command runs under
-  // (REQ-AGENTSWITCH-013); an undetectable or ambiguous one gets the default.
-  if (target === undefined || target === 'auto') {
-    const detected = getTarget(agentFromEnv(env));
-    return [detected ?? claudeTarget];
-  }
-  if (['claude', 'all'].includes(target)) {
-    return [claudeTarget];
-  }
-  const ids = target.split(',').map((s) => s.trim()).filter(Boolean);
+  const ids = target === undefined ? ['gemini'] : target.split(',').map((s) => s.trim()).filter(Boolean);
   const resolved = ids.map((id) => {
-    const found = getTarget(id);
+    const found = GEMINI_TARGET_ALIASES.has(id) ? getTarget('gemini') : undefined;
     if (!found) {
       throw new Error(
-        `Unknown --target value "${id}". Accepted values are ` +
-        `${listTargetIds().map((t) => `'${t}'`).join(', ')}, ` +
-        `'auto' (the agent this runs under), 'all' (= claude), or 'none'.`,
+        `Unknown --target value "${id}". SpecShip-lite installs for ${getTarget('gemini')!.displayName} only: ` +
+        `use ${listTargetIds().map((t) => `'${t}'`).join(', ')} (or 'auto' / 'all', which mean the same), or 'none'.`,
       );
     }
     return found;
   });
-  // De-dupe so `--target claude,claude` doesn't install twice.
   return [...new Map(resolved.map((t) => [t.id, t])).values()];
 }
 
@@ -182,11 +134,6 @@ function describeFirstPaths(targets: readonly AgentTarget[], loc: Location): str
  * indexing step, which happens after this function returns.
  */
 export interface InstallRunOutcome {
-  statusLine: StatusLineOutcome;
-  /** False when a flag decided it — the summary only echoes defaults. */
-  statusLineDefaulted: boolean;
-  autoAllow: boolean;
-  autoAllowDefaulted: boolean;
   /**
    * True when a local install already built this project's index (and already
    * named it in the summary), so the CLI's indexing step neither repeats the
@@ -205,12 +152,12 @@ export async function runInstaller(): Promise<InstallRunOutcome | undefined> {
 export async function runInstallerWithOptions(
   opts: RunInstallerOptions,
   /**
-   * Test seam: a pre-loaded `@clack/prompts` module. The production loader
-   * (`importESM`) bypasses the CJS transform, which a test runner can't follow.
+   * Test seam: a pre-loaded prompt module (src/ui/prompts). The production loader
+   * (`loadPrompts`) bypasses the CJS transform, which a test runner can't follow.
    */
-  deps: { clack?: Awaited<ReturnType<typeof importESM>> } = {},
+  deps: { clack?: Awaited<ReturnType<typeof loadPrompts>> } = {},
 ): Promise<InstallRunOutcome | undefined> {
-  const clack = deps.clack ?? await importESM('@clack/prompts');
+  const clack = deps.clack ?? await loadPrompts();
 
   clack.intro(`SpecShip v${getVersion()}`);
 
@@ -223,10 +170,6 @@ export async function runInstallerWithOptions(
     clack.outro('Skipped — no agent configured.');
     return;
   }
-  // Auto-allow and the status line default on only for agents whose host
-  // profile says so (REQ-AGENTSWITCH-019.A4).
-  const autoAllowHost = selectedTargets.some((t) => t.traits.autoAllowByDefault);
-  const statusLineHost = selectedTargets.some((t) => t.traits.hasStatusLine);
 
   // Step 1 (INSTALL-SCOPE-DOC, REQ-SCOPE-001): `specship install` is
   // WIRING-ONLY — binary acquisition (npm i -g, or the offline bundle's
@@ -249,8 +192,8 @@ export async function runInstallerWithOptions(
   }
 
   // Step 2: global vs local. Default is **local** so the SpecShip MCP
-  // surface (tool list, server instructions) only appears in Claude
-  // Code sessions opened against projects that have actually opted in.
+  // surface (tool list, server instructions) only appears in Gemini CLI
+  // sessions opened against projects that have actually opted in.
   // Global is still supported via `--location global`; pick it when you
   // want the tools advertised in every project regardless.
   let location: Location;
@@ -275,41 +218,16 @@ export async function runInstallerWithOptions(
     location = sel;
   }
 
-  // Step 3: auto-allow permissions — defaulted, never asked (REQ-SLIM-003.A1).
-  // `--no-permissions` is the opt-out; the summary names it.
-  const autoAllow = resolveAutoAllow(opts.autoAllow, autoAllowHost);
-  const autoAllowDefaulted = opts.autoAllow === undefined && autoAllowHost;
-
-  // Step 3b: status-line segment (SHIP-STATUSLINE-DOC) — default-ON and no
-  // longer prompted (REQ-SLIM-003.A1). `--skip-statusline` opts out. A status
-  // line the user already configured is NEVER overwritten
-  // (REQ-SLIM-003.A4): the authoritative guard is `writeStatusLineEntry`,
-  // which returns `kept` for a foreign entry; we read `statusLineState` here
-  // only to report the outcome and show the composable snippet.
-  const installStatusLine = resolveStatusLine(opts.statusLine, statusLineHost);
-  const statusLineDefaulted = opts.statusLine === undefined && statusLineHost;
-  let statusLineOutcome: StatusLineOutcome = 'skipped';
-  if (installStatusLine) {
-    const state = statusLineState(location);
-    if (state === 'foreign') {
-      statusLineOutcome = 'kept-existing';
-      clack.note(getStatusLineSnippet(), 'You already have a status line — add SpecShip to it');
-    } else {
-      statusLineOutcome = 'added';
-    }
-  }
-
-  // Step 4: write Claude config. The governance tier is default-ON
+  // Step 4: write the agent config. The governance tier is default-ON
   // (INSTALL-WEDGE-DOC v2): a plain `specship install` arrives here with
   // `sdd: true`, so the full surface is provisioned; `--no-sdd` is the opt-out
   // that leaves the retrieval tier alone (see `src/bin/specship.ts`).
   for (const target of selectedTargets) {
     const result = target.install(location, {
-      autoAllow,
       sdd: opts.sdd,
       withJira: opts.withJira,
-      withDesigner: opts.withDesigner,
-      installStatusLine,
+      withConfluence: opts.withConfluence,
+      withTelemetry: opts.withTelemetry,
       trust: opts.trust,
     });
     for (const file of result.files) {
@@ -318,7 +236,7 @@ export async function runInstallerWithOptions(
         : file.action === 'created' ? 'Created'
           : file.action === 'removed' ? 'Removed'
             // `kept` = we deliberately left something the user owns alone
-            // (a foreign status line, REQ-SLIM-003.A4) — never "Updated".
+            // (a user-authored file at one of our paths) — never "Updated".
             : file.action === 'kept' ? 'Kept'
               : 'Updated';
       clack.log.success(`${target.displayName}: ${verb} ${tildify(file.path)}`);
@@ -334,10 +252,10 @@ export async function runInstallerWithOptions(
       recordInstall(target.id, location, location === 'local' ? process.cwd() : undefined, getVersion(), process.env, {
         // Booleans only: what this install opted into, so a reinstall repeats it.
         sdd: opts.sdd === true,
-        autoAllow: autoAllow === true,
-        statusLine: installStatusLine === true,
         withJira: opts.withJira === true,
-        withDesigner: opts.withDesigner === true,
+        withConfluence: opts.withConfluence === true,
+        withTelemetry: opts.withTelemetry === true,
+        trust: opts.trust === true,
       });
     } catch { /* record is advisory */ }
   }
@@ -347,7 +265,7 @@ export async function runInstallerWithOptions(
   // drift + behaviour checks is offered once, recommended on. Local installs
   // only — the config is per-project (specship.config.json at the project
   // root); a global install gets the one-liner instead. `--yes` keeps the
-  // advisory-only default (same posture as the status-line prompt).
+  // advisory-only default.
   if (opts.sdd !== false) {
     if (location === 'local' && !useDefaults) {
       const gate = await clack.confirm({
@@ -391,21 +309,13 @@ export async function runInstallerWithOptions(
   // (INSTALL-INTEG-SETUP-DOC). Interactive-only; --yes plans nothing.
   await runEnabledIntegrationSetup(clack, {
     withJira: opts.withJira,
-    withDesigner: opts.withDesigner,
     useDefaults,
   });
 
   // Step 7: name everything that was decided FOR the user, with its opt-out
   // flag (REQ-SLIM-003.A2) — the price of not asking is saying so.
-  const outcome: InstallRunOutcome = {
-    statusLine: statusLineOutcome,
-    statusLineDefaulted,
-    autoAllow,
-    autoAllowDefaulted,
-    indexed,
-  };
+  const outcome: InstallRunOutcome = { indexed };
   const summary = describeInstallDefaults({
-    ...outcome,
     index: indexed ? 'indexed' : 'skipped',
     indexDefaulted: indexed,
   });
@@ -434,10 +344,10 @@ export async function runInstallerWithOptions(
  * best-effort — nothing here fails the install.
  */
 async function runEnabledIntegrationSetup(
-  clack: Awaited<ReturnType<typeof importESM>>,
-  input: { withJira?: boolean; withDesigner?: boolean; useDefaults: boolean },
+  clack: Awaited<ReturnType<typeof loadPrompts>>,
+  input: { withJira?: boolean; useDefaults: boolean },
 ): Promise<void> {
-  if (!input.withJira && !input.withDesigner) return;
+  if (!input.withJira) return;
   const {
     planIntegrationSetup,
     runIntegrationSetup,
@@ -470,8 +380,8 @@ async function runEnabledIntegrationSetup(
 
 export interface RunUninstallerOptions {
   /**
-   * Vestigial — preserved for backwards compatibility. Accepts `claude`
-   * / `auto` / `all` / `none`. Anything else throws.
+   * Same values as install: `gemini` / `auto` / `all` / `none`. Anything
+   * else throws.
    */
   target?: string;
   /** Only meaningful with `keepData`: which wiring location to sweep. */
@@ -480,7 +390,7 @@ export interface RunUninstallerOptions {
   yes?: boolean;
   /**
    * Escape hatch (REQ-UNINSTALL-003): perform ONLY the original wiring-only
-   * uninstall — remove the Claude Code config, keep the index, `~/.specship`,
+   * uninstall — remove the Gemini CLI config, keep the index, `~/.specship`,
    * and the binary. No confirmation, no data loss.
    */
   keepData?: boolean;
@@ -490,8 +400,8 @@ export interface RunUninstallerOptions {
    * installer module's own `__dirname` as the method-detection anchor.
    */
   purgeEnv?: PurgeEnv;
-  /** Test seam: the prompt UI (defaults to `@clack/prompts`). */
-  clack?: typeof import('@clack/prompts');
+  /** Test seam: the prompt UI (defaults to src/ui/prompts). */
+  clack?: typeof import('../ui/prompts');
   /** Test seam: the purge's filesystem/spawn deps (defaults to the production ones). */
   purgeExecDeps?: PurgeExecDeps;
 }
@@ -501,8 +411,8 @@ export type UninstallStatus = 'removed' | 'not-configured' | 'unsupported';
 /**
  * Per-target outcome of an uninstall sweep. `removed` means we deleted
  * at least one thing; `not-configured` means there was no specship
- * config at this location (nothing to do); `unsupported` is dead in
- * the Claude-only build but kept for the test surface.
+ * config at this location (nothing to do); `unsupported` is unused by the
+ * Gemini target (it supports both locations) but kept for the contract.
  */
 export interface UninstallReport {
   id: TargetId;
@@ -567,10 +477,10 @@ export interface ReinstallReport {
  * run, through the NEW binary, so each agent gets the new version's files.
  *
  * Each entry is reinstalled at its own scope with the choices it was
- * installed with (SDD tier, auto-allow, status line); only an entry rebuilt
+ * installed with (SDD tier, integrations, trust policy); only an entry rebuilt
  * from config files, whose choices are unknown, gets the defaults of a
- * non-interactive `specship install -y`. Prior opt-ins (integrations, a
- * Gemini trust policy) are preserved by the targets themselves. A local
+ * non-interactive `specship install -y`. Prior opt-ins are also preserved by
+ * the target itself. A local
  * entry whose project root no longer exists is skipped and reported.
  */
 export function reinstallRecordedAgents(
@@ -598,18 +508,13 @@ export function reinstallRecordedAgents(
       // non-interactive install.
       const c = entry.choices;
       const choices = {
-        autoAllow: c?.autoAllow ?? resolveAutoAllow(undefined, target.traits.autoAllowByDefault),
         sdd: c?.sdd ?? true,
-        statusLine: c?.statusLine ?? resolveStatusLine(undefined, target.traits.hasStatusLine),
-      };
-      target.install(entry.scope, {
-        autoAllow: choices.autoAllow,
-        sdd: choices.sdd,
-        installStatusLine: choices.statusLine,
-        // Integrations a previous install enabled stay enabled.
         ...(c?.withJira ? { withJira: true } : {}),
-        ...(c?.withDesigner ? { withDesigner: true } : {}),
-      });
+        ...(c?.withConfluence ? { withConfluence: true } : {}),
+        ...(c?.withTelemetry ? { withTelemetry: true } : {}),
+        ...(c?.trust ? { trust: true } : {}),
+      };
+      target.install(entry.scope, choices);
       recordInstall(target.id, entry.scope, entry.projectRoot, getVersion(), process.env, choices);
       reports.push({ entry, status: 'reinstalled', detail: `${target.displayName} (${tildify(where)}): reinstalled` });
     } catch (err) {
@@ -627,12 +532,12 @@ export function reinstallRecordedAgents(
 
 /**
  * Uninstaller entry. By default a COMPLETE removal (UNINSTALL-PURGE-DOC): the
- * Claude Code wiring at both locations, the current project's `.specship/`
+ * Gemini CLI wiring at both locations, the current project's `.specship/`
  * index, the user-level `~/.specship/` data, and the binary itself. The
  * `--keep-data` escape hatch runs the original wiring-only behavior instead.
  */
 export async function runUninstaller(opts: RunUninstallerOptions): Promise<void> {
-  const clack = opts.clack ?? (await importESM('@clack/prompts'));
+  const clack = opts.clack ?? (await loadPrompts());
   clack.intro(`SpecShip v${getVersion()} — uninstall`);
 
   if (opts.target === 'none') {
@@ -650,19 +555,18 @@ export async function runUninstaller(opts: RunUninstallerOptions): Promise<void>
     await wiringOnlyUninstall(clack, opts, selectedTargets);
     return;
   }
-  // `all` / `auto` mean every agent here: they resolve to Claude for install,
-  // but a purge that kept another agent's wiring would not be complete.
+  // No target / `all` / `auto`: sweep every registered target's wiring.
   const sweepsEveryAgent = opts.target === undefined || opts.target === 'all' || opts.target === 'auto';
   await purgeUninstall(clack, opts, sweepsEveryAgent ? null : selectedTargets);
 }
 
 /**
  * REQ-UNINSTALL-003 — the original behavior: strip only the agent wiring
- * (Claude Code unless `--target` says otherwise) at the chosen location,
+ * (Gemini CLI) at the chosen location,
  * leaving the index, `~/.specship`, and the binary.
  */
 async function wiringOnlyUninstall(
-  clack: typeof import('@clack/prompts'),
+  clack: typeof import('../ui/prompts'),
   opts: RunUninstallerOptions,
   targets: readonly AgentTarget[],
 ): Promise<void> {
@@ -674,8 +578,7 @@ async function wiringOnlyUninstall(
   } else {
     const sel = await clack.select({
       message: 'Remove SpecShip from just this project, or all of them?',
-      // Hints name the selected targets' own files — never Claude's for a
-      // `--target gemini` uninstall (REQ-AGENTSWITCH-002.A2).
+      // Hints name the selected targets' own files (REQ-AGENTSWITCH-002.A2).
       options: [
           { value: 'local'  as const, label: 'Just this project (local)', hint: describeFirstPaths(targets, 'local') },
           { value: 'global' as const, label: 'All projects (global)', hint: describeFirstPaths(targets, 'global') },
@@ -716,13 +619,13 @@ async function wiringOnlyUninstall(
 }
 
 /**
- * REQ-UNINSTALL-001/002 — complete removal: the Claude Code wiring at BOTH
+ * REQ-UNINSTALL-001/002 — complete removal: the Gemini CLI wiring at BOTH
  * locations, the current project's index, the user-level `~/.specship`, and the
  * binary (by detected install method). Gated by a confirmation that lists
  * exactly what will be deleted; `--yes` skips the prompt.
  */
 async function purgeUninstall(
-  clack: typeof import('@clack/prompts'),
+  clack: typeof import('../ui/prompts'),
   opts: RunUninstallerOptions,
   named: readonly AgentTarget[] | null,
 ): Promise<void> {
@@ -730,9 +633,7 @@ async function purgeUninstall(
   const plan = planPurge(env);
   // No `--target`: every registered agent's wiring, described as today.
   const sweep = named ?? allTargets();
-  const wiringLabel = named
-    ? named.map((t) => t.displayName).join(' / ')
-    : DEFAULT_HOST_TRAITS.displayName;
+  const wiringLabel = sweep.map((t) => t.displayName).join(' / ');
 
   const targets: string[] = [
     `${wiringLabel} wiring (global + this project)`,
@@ -758,7 +659,7 @@ async function purgeUninstall(
   }
 
   // 1. Every registered target's wiring at BOTH locations — a purge that left
-  //    a Gemini MCP entry behind wouldn't be a complete removal.
+  //    an MCP entry behind wouldn't be a complete removal.
   const restart = new Set<string>();
   for (const location of ['global', 'local'] as Location[]) {
     for (const report of uninstallTargets(sweep, location)) {
@@ -803,7 +704,7 @@ function deriveDefaultPurgeEnv(): PurgeEnv {
 
 /** Production filesystem/spawn deps for `executePurge`, guarded against unsafe paths. */
 function productionPurgeDeps(
-  clack: typeof import('@clack/prompts'),
+  clack: typeof import('../ui/prompts'),
   homedir: string,
 ): PurgeExecDeps {
   return {
@@ -852,7 +753,7 @@ function tildify(p: string): string {
  * caller can name it among the defaulted decisions (REQ-SLIM-003.A2).
  */
 async function initializeLocalProject(
-  clack: typeof import('@clack/prompts'),
+  clack: typeof import('../ui/prompts'),
   useDefaults = false,
 ): Promise<'indexed' | 'skipped'> {
   const projectPath = process.cwd();
@@ -908,7 +809,7 @@ async function initializeLocalProject(
  * `specship sync`. No-op on environments where the watcher runs normally.
  */
 export async function offerWatchFallback(
-  clack: typeof import('@clack/prompts'),
+  clack: typeof import('../ui/prompts'),
   projectPath: string,
   opts: { yes?: boolean } = {},
 ): Promise<void> {

@@ -219,7 +219,7 @@ export const fetchData = async () => {
 
 // =============================================================================
 // Graph Traversal 'both' Direction Fix
-// (requires better-sqlite3 - will use SpecShip integration)
+// (requires node:sqlite - will use SpecShip integration)
 // =============================================================================
 
 describe('Graph Traversal Both Direction', () => {
@@ -299,7 +299,7 @@ describe('Best-Candidate Resolution', () => {
 describe('Schema v2 Migration', () => {
   it.skipIf(!HAS_SQLITE)('should have correct current schema version', async () => {
     const { CURRENT_SCHEMA_VERSION } = await import('../src/db/migrations');
-    expect(CURRENT_SCHEMA_VERSION).toBe(13);
+    expect(CURRENT_SCHEMA_VERSION).toBe(14);
   });
 
   it.skipIf(!HAS_SQLITE)('should have migration for version 2', async () => {
@@ -678,11 +678,23 @@ describe('CLI uninit', () => {
 
 describe('Tree-sitter WASM Setup', () => {
   it('should use web-tree-sitter and tree-sitter-wasms in dependencies', () => {
+    // Name kept as a regression anchor. REQ-LITE-008: `tree-sitter-wasms` is
+    // replaced by grammars vendored under src/extraction/wasm/.
     const pkgPath = path.join(__dirname, '..', 'package.json');
     const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
 
     expect(pkg.dependencies['web-tree-sitter']).toBeDefined();
-    expect(pkg.dependencies['tree-sitter-wasms']).toBeDefined();
+    expect(pkg.dependencies['tree-sitter-wasms']).toBeUndefined();
+    expect(pkg.devDependencies?.['tree-sitter-wasms']).toBeUndefined();
+    const wasmDir = path.join(__dirname, '..', 'src', 'extraction', 'wasm');
+    expect(fs.readdirSync(wasmDir).filter((f) => f.endsWith('.wasm')).sort()).toEqual([
+      'tree-sitter-go.wasm',
+      'tree-sitter-java.wasm',
+      'tree-sitter-javascript.wasm',
+      'tree-sitter-python.wasm',
+      'tree-sitter-tsx.wasm',
+      'tree-sitter-typescript.wasm',
+    ]);
   });
 
   it('should not have native tree-sitter in dependencies', () => {

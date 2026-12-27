@@ -78,9 +78,28 @@ describe('resolveVendoredGrammar (SLIM-DOC)', () => {
   });
 });
 
+// REQ-LITE-008: exactly these six grammars are vendored. Each is above the
+// copy-assets gzip threshold, so dist ships every one of them as `.wasm.gz`.
+const VENDORED_GRAMMARS = [
+  'tree-sitter-go.wasm',
+  'tree-sitter-java.wasm',
+  'tree-sitter-javascript.wasm',
+  'tree-sitter-python.wasm',
+  'tree-sitter-tsx.wasm',
+  'tree-sitter-typescript.wasm',
+];
+
+describe('vendored grammars (REQ-LITE-008)', () => {
+  it('src/extraction/wasm holds exactly the six vendored grammars', () => {
+    expect(fs.readdirSync(srcWasmDir).filter((f) => f.endsWith('.wasm')).sort()).toEqual(VENDORED_GRAMMARS);
+  });
+});
+
 describe.runIf(distBuilt)('shipped dist grammars (SLIM-DOC)', () => {
-  it('REQ-SLIM-002.A1: dist carries scala/pascal only as .gz, and they decompress byte-identically', () => {
-    for (const name of ['tree-sitter-scala.wasm', 'tree-sitter-pascal.wasm']) {
+  it('REQ-SLIM-002.A1: dist carries the vendored grammars only as .gz, and they decompress byte-identically', () => {
+    const shipped = fs.readdirSync(distWasmDir).filter((f) => f.endsWith('.wasm') || f.endsWith('.wasm.gz'));
+    expect(shipped.sort()).toEqual(VENDORED_GRAMMARS.map((n) => `${n}.gz`));
+    for (const name of VENDORED_GRAMMARS) {
       expect(fs.existsSync(path.join(distWasmDir, name))).toBe(false);
       const gz = path.join(distWasmDir, `${name}.gz`);
       expect(fs.existsSync(gz)).toBe(true);
@@ -89,7 +108,7 @@ describe.runIf(distBuilt)('shipped dist grammars (SLIM-DOC)', () => {
     }
   });
 
-  it('REQ-SLIM-002.A2: Scala and Pascal extraction work against the compressed build', () => {
+  it('REQ-SLIM-002.A2: every vendored language extracts against the compressed build', () => {
     // Driven in a child process so it exercises dist/ (where only the .gz is
     // present) rather than the src/ grammars this suite already has loaded.
     const script = `
@@ -97,17 +116,22 @@ describe.runIf(distBuilt)('shipped dist grammars (SLIM-DOC)', () => {
         const { initGrammars, loadGrammarsForLanguages } = require('./dist/extraction/grammars');
         const { extractFromSource } = require('./dist/extraction');
         await initGrammars();
-        await loadGrammarsForLanguages(['scala', 'pascal']);
-        const scala = extractFromSource('UserService.scala',
-          'class UserService(repo: Repo) {\\n  def findUser(id: Int): String = repo.get(id)\\n}\\n');
-        const pascal = extractFromSource('Unit1.pas',
-          'unit Unit1;\\ninterface\\nprocedure DoWork;\\nimplementation\\nprocedure DoWork;\\nbegin\\nend;\\nend.\\n');
-        console.log(JSON.stringify({
-          scala: scala.nodes.map(n => n.name),
-          scalaErrors: scala.errors.map(e => e.message),
-          pascal: pascal.nodes.map(n => n.name),
-          pascalErrors: pascal.errors.map(e => e.message),
-        }));
+        await loadGrammarsForLanguages(['java', 'typescript', 'tsx', 'javascript', 'jsx', 'python', 'go']);
+        const samples = {
+          java: ['UserService.java', 'class UserService {\\n  String findUser(int id) { return null; }\\n}\\n'],
+          typescript: ['user.ts', 'export function findUser(id: number): string { return ""; }\\n'],
+          tsx: ['User.tsx', 'export function UserCard(): JSX.Element { return <div />; }\\n'],
+          javascript: ['user.js', 'function findUser(id) { return id; }\\n'],
+          jsx: ['User.jsx', 'function UserCard() { return <div />; }\\n'],
+          python: ['user.py', 'def find_user(id):\\n    return id\\n'],
+          go: ['user.go', 'package user\\n\\nfunc FindUser(id int) string { return "" }\\n'],
+        };
+        const out = {};
+        for (const [lang, [file, src]] of Object.entries(samples)) {
+          const r = extractFromSource(file, src);
+          out[lang] = { names: r.nodes.map(n => n.name), errors: r.errors.map(e => e.message) };
+        }
+        console.log(JSON.stringify(out));
       })().catch(e => { console.error(e); process.exit(1); });
     `;
     const stdout = execFileSync(process.execPath, ['-e', script], {
@@ -117,10 +141,18 @@ describe.runIf(distBuilt)('shipped dist grammars (SLIM-DOC)', () => {
     });
     const out = JSON.parse(stdout.trim().split('\n').pop()!);
 
-    expect(out.scalaErrors).toEqual([]);
-    expect(out.scala).toContain('UserService');
-    expect(out.scala).toContain('findUser');
-    expect(out.pascalErrors).toEqual([]);
-    expect(out.pascal).toContain('DoWork');
+    const expected: Record<string, string> = {
+      java: 'findUser',
+      typescript: 'findUser',
+      tsx: 'UserCard',
+      javascript: 'findUser',
+      jsx: 'UserCard',
+      python: 'find_user',
+      go: 'FindUser',
+    };
+    for (const [lang, name] of Object.entries(expected)) {
+      expect(out[lang].errors, lang).toEqual([]);
+      expect(out[lang].names, lang).toContain(name);
+    }
   });
 });

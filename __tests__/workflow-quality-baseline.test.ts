@@ -14,7 +14,7 @@ import { discoverWorkflows } from '../src/workflows/discovery';
  */
 
 type Node = { id: string; bash?: string };
-const WORKFLOWS = ['spec-implement', 'spec-implement-mixed'];
+const WORKFLOWS = ['spec-implement'];
 
 function nodeBash(workflow: string, id: string): string {
   // Through the loader, so a workflow that `extends` another (REQ-THRU-004)

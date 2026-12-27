@@ -6,11 +6,12 @@
 
 import { SqliteDatabase } from './sqlite-adapter';
 import { specshipToolPrefix } from '../analytics/canonical-tools';
+import { OUTBOX_DDL } from '../telemetry/outbox';
 
 /**
  * Current schema version
  */
-export const CURRENT_SCHEMA_VERSION = 13;
+export const CURRENT_SCHEMA_VERSION = 14;
 
 /**
  * Migration definition
@@ -482,6 +483,14 @@ const migrations: Migration[] = [
     up: (db) => {
       if (!hasColumn(db, 'spec_links', 'drift_kind'))
         db.exec(`ALTER TABLE spec_links ADD COLUMN drift_kind TEXT;`);
+    },
+  },
+  {
+    version: 14,
+    description:
+      'Telemetry outbox (REQ-TELEM-001): telemetry_outbox holds allowlisted events until the telemetry sender delivers them.',
+    up: (db) => {
+      db.exec(OUTBOX_DDL);
     },
   },
 ];

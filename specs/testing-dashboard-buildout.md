@@ -24,6 +24,7 @@ jira_issue_REQ-TVIZ-009: SSHIP-316
 jira_fingerprint_REQ-TVIZ-009: f4f0947bae31241a
 jira_issue_REQ-TVIZ-010: SSHIP-320
 jira_fingerprint_REQ-TVIZ-010: 7cb0d224ea4067ce
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: TVIZ-DOC -->

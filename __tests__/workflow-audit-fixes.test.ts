@@ -243,16 +243,14 @@ describe('workflow docs-audit fixes', () => {
           expect(onReject.revises).not.toBe(node.id);
         }
       }
-      // spec-implement, spec-implement-mixed, spec-author ×2, claude-design-implement.
-      expect(gatesWithOnReject).toBeGreaterThanOrEqual(5);
+      // spec-implement, spec-author ×2.
+      expect(gatesWithOnReject).toBeGreaterThanOrEqual(3);
     });
 
     it('REQ-AUDFIX-003.A4: bundled revising gates target the expected nodes', () => {
       const expected: Record<string, Record<string, string>> = {
         'spec-implement': { approve_plan: 'plan' },
-        'spec-implement-mixed': { approve_plan: 'plan' },
         'spec-author': { gap_review: 'draft', finalize: 'incorporate' },
-        'claude-design-implement': { gap_review: 'draft_spec' },
       };
       for (const [name, gates] of Object.entries(expected)) {
         const bw = bundledDefaults.find((b) => b.name === name)!;

@@ -13,6 +13,7 @@ jira_issue_REQ-WFREJ-004: SSHIP-1817
 jira_fingerprint_REQ-WFREJ-004: afe46e21bda31d04
 jira_issue_REQ-WFREJ-005: SSHIP-1820
 jira_fingerprint_REQ-WFREJ-005: 333d054ae2f6e368
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: WF-REJECT-DOC -->

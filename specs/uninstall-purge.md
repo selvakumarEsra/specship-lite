@@ -10,6 +10,7 @@ jira_issue_REQ-UNINSTALL-002: SSHIP-1597
 jira_fingerprint_REQ-UNINSTALL-002: 5fb060dce0a76021
 jira_issue_REQ-UNINSTALL-003: SSHIP-1607
 jira_fingerprint_REQ-UNINSTALL-003: 1f30e455fc3102bf
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: UNINSTALL-PURGE-DOC -->

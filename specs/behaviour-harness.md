@@ -13,6 +13,7 @@ jira_issue_REQ-BEHAVIOUR-003: SSHIP-104
 jira_fingerprint_REQ-BEHAVIOUR-003: cfc844aabd051b9a
 jira_issue_REQ-BEHAVIOUR-004: SSHIP-109
 jira_fingerprint_REQ-BEHAVIOUR-004: 77dd41438f6c9887
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: BEHAVIOUR-DOC -->

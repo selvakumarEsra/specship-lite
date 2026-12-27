@@ -9,6 +9,7 @@ jira_issue_REQ-LINKWB-002: SSHIP-1124
 jira_fingerprint_REQ-LINKWB-002: 12a4f5791bc435f1
 jira_issue_REQ-LINKWB-003: SSHIP-1128
 jira_fingerprint_REQ-LINKWB-003: a14148005c16853a
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: LINK-TRUTH-DOC -->

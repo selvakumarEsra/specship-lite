@@ -1076,6 +1076,24 @@ export class SpecShip {
     });
   }
 
+  /**
+   * One-shot ingest of the coding agent's session transcripts into this
+   * project's store (sessions, prompts, tool calls, cost). Replaces the
+   * dashboard's background watcher in SpecShip-lite: the learning loop and the
+   * usage metrics read these tables.
+   */
+  ingestTranscripts(options: { roots?: Partial<Record<'claude' | 'gemini', string>>; verbose?: boolean } = {}): import('./analytics/ingest/types').IngestStats {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { ingestAll, primaryProjectMatcher } = require('./analytics/ingest/ingestor') as typeof import('./analytics/ingest/ingestor');
+    const isPrimary = primaryProjectMatcher(this.projectRoot);
+    return ingestAll(this.db.getDb() as unknown as import('./analytics/ingest/ingestor').IngestDb, {
+      roots: options.roots,
+      verbose: options.verbose,
+      projectPaths: [this.projectRoot],
+      resolveGraph: (projectPath: string) => (isPrimary(projectPath) ? (this as unknown as import('./analytics/ingest/specship-classify').GraphLike) : null),
+    });
+  }
+
   /** Run a sweep: analyze + return new high-severity proposals to notify on. */
   reflectSweep(): SweepResult {
     return reflectSweepImpl(this.db.getDb(), this.reflectContext());

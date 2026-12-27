@@ -153,11 +153,7 @@ This writes the `specship` entry into Gemini CLI's `mcpServers` — `~/.gemini/s
 
 Only the status line has no Gemini equivalent. A Gemini CLI extension also ships in the package at `gemini-extension/` (`gemini extensions install <path-to-package>/gemini-extension`).
 
-### Automatic setup on an agent switch
-
-SpecShip records the agents it is installed for in `~/.specship/installed-agents.json`. When it notices it is running under the other agent — from the MCP client name, the agent's launcher variable (`GEMINI_CLI` / `CLAUDECODE`) when a `specship` command (including the git hook's `specship sync`) runs in its shell, or a hook event only one agent sends — it installs its own files for that agent. It prints one line naming what it wrote and the undo command (`specship uninstall --target <id> --local|--global`). The spec-driven, auto-allow and integration choices carry over, the `--trust` policy only when auto-allow was on. It works in both directions, never rewrites your own content, and puts files back if a write fails. An agent that never runs anything of SpecShip can't be detected. Opt out with `SPECSHIP_AUTO_MIGRATE=0` or `"autoMigrate": false` in `specship.config.json`.
-
-SpecShip reads the model from `GEMINI_MODEL` or `model` in `.gemini/settings.json` (read-only), so a Gemini Flash session gets the compact output meant for lightweight models. To remove just the Gemini entry, run `specship uninstall --target gemini --keep-data`. See the [Gemini CLI guide](/guides/gemini-cli/) for the full walkthrough.
+SpecShip reads the model from `GEMINI_MODEL` or `model` in `.gemini/settings.json` (read-only), so a Gemini 3.8 Flash session gets the standard output tier, and older Flash models get the compact output meant for lightweight models. To remove just the Gemini entry, run `specship uninstall --target gemini --keep-data`. See the [Gemini CLI guide](/guides/gemini-cli/) for the full walkthrough.
 
 ## Other agents
 

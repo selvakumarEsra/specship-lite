@@ -17,25 +17,26 @@ nodes:
       # (REQ-REVINT-006, REQ-VSTATE-005): the marker is what the routing node
       # reads. This node used to emit no marker at all and `exit 0` when it
       # found no runner — a no-runner repo read as a clean verification pass.
-      if [ -f package.json ]; then
-        # Run against a built tree so a missing dist/ can't false-fail the
-        # verify leg (WF-REJECT-DOC, REQ-WFREJ-005).
-        if ! npm run build --if-present; then echo "VERIFY_RESULT=build-failed"; exit 1; fi
-        if npm test; then echo "VERIFY_RESULT=ran-and-passed"; else echo "VERIFY_RESULT=ran-and-failed"; exit 1; fi
-      elif [ -f Cargo.toml ]; then
-        if ! cargo build; then echo "VERIFY_RESULT=build-failed"; exit 1; fi
-        if cargo test; then echo "VERIFY_RESULT=ran-and-passed"; else echo "VERIFY_RESULT=ran-and-failed"; exit 1; fi
-      elif [ -f pyproject.toml ] || [ -f requirements.txt ]; then
-        if ! python -c 'import pytest' 2>/dev/null; then echo "VERIFY_RESULT=env-failed"; exit 1; fi
-        if python -m pytest; then echo "VERIFY_RESULT=ran-and-passed"; else echo "VERIFY_RESULT=ran-and-failed"; exit 1; fi
-      else
-        echo "no recognised test framework; tests did NOT run" >&2
-        echo "VERIFY_RESULT=skipped"
+      if [ -n "$SPECSHIP_CLI_SCRIPT" ]; then ss_cli() { "$SPECSHIP_CLI_NODE" "$SPECSHIP_CLI_SCRIPT" "$@"; }; SS=ss_cli
+      elif command -v specship >/dev/null 2>&1; then SS=specship
+      elif [ -x node_modules/.bin/specship ]; then SS=node_modules/.bin/specship
+      else SS=""
       fi
+      if [ -z "$SS" ]; then
+        echo "specship CLI not found; tests did NOT run"
+        echo "VERIFY_RESULT=env-failed"; exit 1
+      fi
+      # STACK-RUN-DOC (REQ-STACK-005): Maven, Go, Python or Node — the runner
+      # installs/compiles first and prints the VERIFY_RESULT marker.
+      $SS stack test --path .
 
   - id: route_verify
     kind: bash
     depends_on: [run_tests]
+    # Runs on a failed test run too: ran-and-failed must reach the ingest so
+    # the failing links turn `broken` (REQ-STACK-006.A2). Every other marker,
+    # and a missing one, still halts here.
+    trigger_rule: all_done
     output_type: verify_route
     bash: |
       # Deterministic routing (REQ-VSTATE-005.A1): code decides what the
@@ -62,9 +63,29 @@ nodes:
           exit 1 ;;
       esac
 
+  - id: ingest_report
+    kind: bash
+    depends_on: [route_verify]
+    output_type: verify_ingest
+    bash: |
+      # REQ-STACK-006 — no manual step: the report `stack test` left is
+      # ingested here, in code, so links move to verified/broken from the run
+      # itself (any stack: vitest JSON, JUnit XML, go test -json).
+      VERIFY_OUT=$run_tests.output
+      REPORT=$(printf '%s' "$VERIFY_OUT" | grep -oE 'VERIFY_REPORT=[^ ]+' | tail -n 1 | cut -d= -f2-)
+      if [ -z "$REPORT" ]; then echo "INGEST=none (the test run left no report)"; exit 0; fi
+      if [ -n "$SPECSHIP_CLI_SCRIPT" ]; then ss_cli() { "$SPECSHIP_CLI_NODE" "$SPECSHIP_CLI_SCRIPT" "$@"; }; SS=ss_cli
+      elif command -v specship >/dev/null 2>&1; then SS=specship
+      elif [ -x node_modules/.bin/specship ]; then SS=node_modules/.bin/specship
+      else SS=""
+      fi
+      COMMIT=$(git rev-parse HEAD 2>/dev/null || true)
+      if [ -n "$COMMIT" ]; then $SS verify --path . --report "$REPORT" --commit "$COMMIT"; else $SS verify --path . --report "$REPORT"; fi
+      echo "INGEST=done"
+
   - id: summarize
     kind: prompt
-    depends_on: [route_verify]
+    depends_on: [route_verify, ingest_report]
     output_type: link_summary
     trigger_rule: all_done
     allowed_tools:
@@ -80,6 +101,10 @@ nodes:
       from the log above):
 
       $route_verify.output
+
+      Report ingest (links it lists already moved — do not move them again):
+
+      $ingest_report.output
 
       Promotion is EVIDENCE-BASED (VERIFY-EVID-DOC): a spec may only become
       "verified" when a test linked to it as evidence passed. Evidence links
@@ -108,7 +133,7 @@ nodes:
          blocks (REQ-VEVID-003).
 
       For a fully deterministic alternative to steps 2–3, run
-      `specship verify --report <vitest-json>` (REQ-VSTATE-004): it maps
+      `specship verify --report <report>` (REQ-VSTATE-004): it maps
       reported test cases to `tests` links by file + title and moves the
       state itself, with the run recorded as evidence.
 

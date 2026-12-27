@@ -1,0 +1,55 @@
+requirement: REQ-PEVID-003
+criteria:
+  A1: EXAMPLE — one report per mutation tool in its real format
+  A2: PROPERTY P1
+  A3: COVERED BY P1
+  A4: EXAMPLE — the survivor list of one report
+targets:
+  src/properties/evidence/mutants.ts:parseStrykerReport:
+    round-trip: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    idempotence: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    conservation: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    invariant: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    metamorphic: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    model: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    monotonic: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    total: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    authorization: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    stateful: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+  src/properties/evidence/mutants.ts:parsePitXml:
+    round-trip: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    idempotence: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    conservation: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    invariant: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    metamorphic: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    model: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    monotonic: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    total: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    authorization: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    stateful: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+  src/properties/evidence/mutants.ts:parseGremlinsReport:
+    round-trip: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    idempotence: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    conservation: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    invariant: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    metamorphic: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    model: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    monotonic: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    total: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    authorization: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+    stateful: DOES NOT APPLY — a reader of one third-party report format; proved by an example report in the tool's real format (A1)
+  src/properties/evidence/mutants.ts:computeBite:
+    conservation: APPLIES P1
+    invariant: COVERED BY P1 — P1 checks bite is absent or in [0, 1] for every input
+    total: COVERED BY P1 — P1 runs every mutant list, range and killer set through the function
+    round-trip: DOES NOT APPLY — a share has no inverse
+    idempotence: DOES NOT APPLY — not an operation applied to its own output
+    metamorphic: EXAMPLE — the A2 example shows a mutant killed only by another test turns into a survivor
+    model: EXAMPLE — the A2 and A3 examples fix the expected counts; a reference would restate the function
+    monotonic: DOES NOT APPLY — adding a mutant can raise or lower the share by design
+    authorization: DOES NOT APPLY — no roles or scopes
+    stateful: DOES NOT APPLY — pure function, no state
+signals:
+  spec:word:REQ-PEVID-003:never: COVERED BY P1
+  spec:word:REQ-PEVID-003.A2:only: COVERED BY P1
+  spec:word:REQ-PEVID-003.A3:never: COVERED BY P1

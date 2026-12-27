@@ -31,6 +31,7 @@ jira_issue_REQ-LINKACC-012: SSHIP-837
 jira_fingerprint_REQ-LINKACC-012: bc4c977a40760aef
 jira_issue_REQ-LINKACC-013: SSHIP-841
 jira_fingerprint_REQ-LINKACC-013: 4179c2137f99e58b
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: LINKACC-DOC -->

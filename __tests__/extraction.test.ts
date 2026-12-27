@@ -12,6 +12,7 @@ import { SpecShip } from '../src';
 import { extractFromSource, scanDirectory } from '../src/extraction';
 import { detectLanguage, isLanguageSupported, getSupportedLanguages, initGrammars, loadAllGrammars, isSourceFile, getParser } from '../src/extraction/grammars';
 import { normalizePath } from '../src/utils';
+import { describeIfGrammar, itIfGrammar, hasGrammar } from './helpers/grammar-gate';
 
 beforeAll(async () => {
   await initGrammars();
@@ -116,19 +117,16 @@ describe('Language Support', () => {
   });
 
   it('should list all supported languages', () => {
+    // REQ-LITE-008: grammars are vendored for the six enterprise languages only.
     const languages = getSupportedLanguages();
-    expect(languages).toContain('typescript');
-    expect(languages).toContain('javascript');
-    expect(languages).toContain('python');
-    expect(languages).toContain('go');
-    expect(languages).toContain('rust');
-    expect(languages).toContain('java');
-    expect(languages).toContain('csharp');
-    expect(languages).toContain('php');
-    expect(languages).toContain('ruby');
-    expect(languages).toContain('swift');
-    expect(languages).toContain('kotlin');
-    expect(languages).toContain('dart');
+    for (const lang of ['typescript', 'tsx', 'javascript', 'jsx', 'python', 'go', 'java'] as const) {
+      expect(languages).toContain(lang);
+      expect(isLanguageSupported(lang)).toBe(true);
+    }
+    for (const lang of ['rust', 'c', 'cpp', 'csharp', 'php', 'ruby', 'swift', 'kotlin', 'dart', 'pascal', 'scala', 'lua', 'luau', 'objc'] as const) {
+      expect(languages).not.toContain(lang);
+      expect(isLanguageSupported(lang)).toBe(false);
+    }
   });
 });
 
@@ -659,7 +657,7 @@ func (s *Service) GetUser(id string) (*User, error) {
   });
 });
 
-describe('Rust Extraction', () => {
+describeIfGrammar('rust')('Rust Extraction', () => {
   it('should extract function declarations', () => {
     const code = `
 pub fn process_data(input: &str) -> Result<Output, Error> {
@@ -940,7 +938,7 @@ public class Splitter {
   });
 });
 
-describe('C# Extraction', () => {
+describeIfGrammar('csharp')('C# Extraction', () => {
   it('should extract class declarations', () => {
     const code = `
 public class OrderService
@@ -967,7 +965,7 @@ public class OrderService
   });
 });
 
-describe('PHP Extraction', () => {
+describeIfGrammar('php')('PHP Extraction', () => {
   it('should extract class declarations', () => {
     const code = `<?php
 
@@ -1025,7 +1023,7 @@ class ChildController extends BaseController implements Serializable, JsonSerial
   });
 });
 
-describe('Swift Extraction', () => {
+describeIfGrammar('swift')('Swift Extraction', () => {
   it('should extract class declarations', () => {
     const code = `
 public class NetworkManager {
@@ -1141,7 +1139,7 @@ protocol UploadConvertible: URLRequestConvertible {
   });
 });
 
-describe('Kotlin Extraction', () => {
+describeIfGrammar('kotlin')('Kotlin Extraction', () => {
   it('should extract class declarations', () => {
     const code = `
 class UserRepository(private val database: Database) {
@@ -1347,7 +1345,7 @@ class Bar {
   });
 });
 
-describe('Dart Extraction', () => {
+describeIfGrammar('dart')('Dart Extraction', () => {
   it('should extract class declarations', () => {
     const code = `
 class UserService {
@@ -1665,7 +1663,7 @@ import sys
     });
   });
 
-  describe('Rust imports', () => {
+  describeIfGrammar('rust')('Rust imports', () => {
     it('should extract simple use declaration', () => {
       const code = `use std::io;`;
       const result = extractFromSource('main.rs', code);
@@ -1795,7 +1793,7 @@ import _ "github.com/go-sql-driver/mysql"
     });
   });
 
-  describe('Swift imports', () => {
+  describeIfGrammar('swift')('Swift imports', () => {
     it('should extract simple import', () => {
       const code = `import Foundation`;
       const result = extractFromSource('main.swift', code);
@@ -1843,7 +1841,7 @@ import Alamofire
     });
   });
 
-  describe('Kotlin imports', () => {
+  describeIfGrammar('kotlin')('Kotlin imports', () => {
     it('should extract simple import', () => {
       const code = `import java.io.IOException`;
       const result = extractFromSource('Main.kt', code);
@@ -1950,7 +1948,7 @@ import java.io.IOException;
     });
   });
 
-  describe('C# imports', () => {
+  describeIfGrammar('csharp')('C# imports', () => {
     it('should extract simple using', () => {
       const code = `using System;`;
       const result = extractFromSource('Program.cs', code);
@@ -2008,7 +2006,7 @@ using Microsoft.Extensions.DependencyInjection;
     });
   });
 
-  describe('PHP imports', () => {
+  describeIfGrammar('php')('PHP imports', () => {
     it('should extract simple use', () => {
       const code = `<?php use PHPUnit\\Framework\\TestCase;`;
       const result = extractFromSource('Test.php', code);
@@ -2068,7 +2066,7 @@ use Closure;
     });
   });
 
-  describe('Ruby imports', () => {
+  describeIfGrammar('ruby')('Ruby imports', () => {
     it('should extract require', () => {
       const code = `require 'json'`;
       const result = extractFromSource('app.rb', code);
@@ -2124,7 +2122,7 @@ require_relative 'helper'
     });
   });
 
-  describe('Ruby modules', () => {
+  describeIfGrammar('ruby')('Ruby modules', () => {
     it('should extract module as module node with containment', () => {
       const code = `
 module CachedCounting
@@ -2188,7 +2186,7 @@ end
     });
   });
 
-  describe('C/C++ imports', () => {
+  describeIfGrammar('c', 'cpp')('C/C++ imports', () => {
     it('should extract system include', () => {
       const code = `#include <iostream>`;
       const result = extractFromSource('main.cpp', code);
@@ -2265,7 +2263,7 @@ end
     });
   });
 
-  describe('Dart imports', () => {
+  describeIfGrammar('dart')('Dart imports', () => {
     it('should extract dart: import', () => {
       const code = `import 'dart:async';`;
       const result = extractFromSource('main.dart', code);
@@ -2396,13 +2394,13 @@ describe('Pascal / Delphi Extraction', () => {
       expect(detectLanguage('MainForm.fmx')).toBe('pascal');
     });
 
-    it('should report Pascal as supported', () => {
+    itIfGrammar('pascal')('should report Pascal as supported', () => {
       expect(isLanguageSupported('pascal')).toBe(true);
       expect(getSupportedLanguages()).toContain('pascal');
     });
   });
 
-  describe('Unit extraction', () => {
+  describeIfGrammar('pascal')('Unit extraction', () => {
     it('should extract unit as module', () => {
       const code = `unit MyUnit;\ninterface\nimplementation\nend.`;
       const result = extractFromSource('MyUnit.pas', code);
@@ -2433,7 +2431,7 @@ describe('Pascal / Delphi Extraction', () => {
     });
   });
 
-  describe('Uses clause (imports)', () => {
+  describeIfGrammar('pascal')('Uses clause (imports)', () => {
     it('should extract uses as individual imports', () => {
       const code = `unit Test;\ninterface\nuses\n  System.SysUtils,\n  System.Classes;\nimplementation\nend.`;
       const result = extractFromSource('Test.pas', code);
@@ -2456,7 +2454,7 @@ describe('Pascal / Delphi Extraction', () => {
     });
   });
 
-  describe('Class extraction', () => {
+  describeIfGrammar('pascal')('Class extraction', () => {
     it('should extract class declarations', () => {
       const code = `unit Test;\ninterface\ntype\n  TMyClass = class\n  public\n    procedure DoSomething;\n  end;\nimplementation\nend.`;
       const result = extractFromSource('Test.pas', code);
@@ -2492,7 +2490,7 @@ describe('Pascal / Delphi Extraction', () => {
     });
   });
 
-  describe('Record extraction', () => {
+  describeIfGrammar('pascal')('Record extraction', () => {
     it('should extract records as class nodes', () => {
       const code = `unit Test;\ninterface\ntype\n  TPoint = record\n    X: Double;\n    Y: Double;\n  end;\nimplementation\nend.`;
       const result = extractFromSource('Test.pas', code);
@@ -2508,7 +2506,7 @@ describe('Pascal / Delphi Extraction', () => {
     });
   });
 
-  describe('Interface extraction', () => {
+  describeIfGrammar('pascal')('Interface extraction', () => {
     it('should extract interface declarations', () => {
       const code = `unit Test;\ninterface\ntype\n  ILogger = interface\n    procedure Log(const AMsg: string);\n  end;\nimplementation\nend.`;
       const result = extractFromSource('Test.pas', code);
@@ -2519,7 +2517,7 @@ describe('Pascal / Delphi Extraction', () => {
     });
   });
 
-  describe('Method extraction', () => {
+  describeIfGrammar('pascal')('Method extraction', () => {
     it('should extract methods with visibility', () => {
       const code = `unit Test;\ninterface\ntype\n  TMyClass = class\n  private\n    FValue: Integer;\n  public\n    constructor Create;\n    function GetValue: Integer;\n  end;\nimplementation\nend.`;
       const result = extractFromSource('Test.pas', code);
@@ -2548,7 +2546,7 @@ describe('Pascal / Delphi Extraction', () => {
     });
   });
 
-  describe('Enum extraction', () => {
+  describeIfGrammar('pascal')('Enum extraction', () => {
     it('should extract enums with members', () => {
       const code = `unit Test;\ninterface\ntype\n  TColor = (clRed, clGreen, clBlue);\nimplementation\nend.`;
       const result = extractFromSource('Test.pas', code);
@@ -2563,7 +2561,7 @@ describe('Pascal / Delphi Extraction', () => {
     });
   });
 
-  describe('Property extraction', () => {
+  describeIfGrammar('pascal')('Property extraction', () => {
     it('should extract properties', () => {
       const code = `unit Test;\ninterface\ntype\n  TObj = class\n  public\n    property Name: string read FName write FName;\n  end;\nimplementation\nend.`;
       const result = extractFromSource('Test.pas', code);
@@ -2575,7 +2573,7 @@ describe('Pascal / Delphi Extraction', () => {
     });
   });
 
-  describe('Constant extraction', () => {
+  describeIfGrammar('pascal')('Constant extraction', () => {
     it('should extract constants', () => {
       const code = `unit Test;\ninterface\nconst\n  MAX_RETRIES = 3;\n  APP_NAME = 'MyApp';\nimplementation\nend.`;
       const result = extractFromSource('Test.pas', code);
@@ -2587,7 +2585,7 @@ describe('Pascal / Delphi Extraction', () => {
     });
   });
 
-  describe('Type alias extraction', () => {
+  describeIfGrammar('pascal')('Type alias extraction', () => {
     it('should extract type aliases', () => {
       const code = `unit Test;\ninterface\ntype\n  TUserName = string;\nimplementation\nend.`;
       const result = extractFromSource('Test.pas', code);
@@ -2598,7 +2596,7 @@ describe('Pascal / Delphi Extraction', () => {
     });
   });
 
-  describe('Call extraction', () => {
+  describeIfGrammar('pascal')('Call extraction', () => {
     it('should extract calls from implementation bodies', () => {
       const code = `unit Test;\ninterface\ntype\n  TObj = class\n  public\n    procedure DoWork;\n  end;\nimplementation\nprocedure TObj.DoWork;\nbegin\n  WriteLn('hello');\nend;\nend.`;
       const result = extractFromSource('Test.pas', code);
@@ -2611,7 +2609,7 @@ describe('Pascal / Delphi Extraction', () => {
     });
   });
 
-  describe('Containment edges', () => {
+  describeIfGrammar('pascal')('Containment edges', () => {
     it('should create contains edges for class members', () => {
       const code = `unit Test;\ninterface\ntype\n  TObj = class\n  public\n    procedure Foo;\n  end;\nimplementation\nend.`;
       const result = extractFromSource('Test.pas', code);
@@ -2628,7 +2626,7 @@ describe('Pascal / Delphi Extraction', () => {
     });
   });
 
-  describe('Full fixture: UAuth.pas', () => {
+  describeIfGrammar('pascal')('Full fixture: UAuth.pas', () => {
     const code = `unit UAuth;
 
 interface
@@ -2768,7 +2766,7 @@ end.`;
     });
   });
 
-  describe('Full fixture: UTypes.pas', () => {
+  describeIfGrammar('pascal')('Full fixture: UTypes.pas', () => {
     const code = `unit UTypes;
 
 interface
@@ -3529,13 +3527,13 @@ describe('Scala Extraction', () => {
       expect(detectLanguage('src/UserService.scala')).toBe('scala');
     });
 
-    it('should report Scala as supported', () => {
+    itIfGrammar('scala')('should report Scala as supported', () => {
       expect(isLanguageSupported('scala')).toBe(true);
       expect(getSupportedLanguages()).toContain('scala');
     });
   });
 
-  describe('Class extraction', () => {
+  describeIfGrammar('scala')('Class extraction', () => {
     it('should extract class definitions', () => {
       const code = `
 class UserService(private val repo: UserRepository) {
@@ -3572,7 +3570,7 @@ trait Repository[A] {
     });
   });
 
-  describe('Method and function extraction', () => {
+  describeIfGrammar('scala')('Method and function extraction', () => {
     it('should extract method definitions inside a class', () => {
       const code = `
 class Calculator {
@@ -3610,7 +3608,7 @@ def greet(name: String): String = s"Hello, \${name}!"
     });
   });
 
-  describe('Val and var extraction', () => {
+  describeIfGrammar('scala')('Val and var extraction', () => {
     it('should extract val inside a class as field', () => {
       const code = `
 class Config {
@@ -3667,7 +3665,7 @@ class Service {
     });
   });
 
-  describe('Enum extraction', () => {
+  describeIfGrammar('scala')('Enum extraction', () => {
     it('should extract enum definitions', () => {
       const code = `
 enum Color:
@@ -3696,7 +3694,7 @@ enum Direction:
     });
   });
 
-  describe('Type alias extraction', () => {
+  describeIfGrammar('scala')('Type alias extraction', () => {
     it('should extract type aliases', () => {
       const code = `
 type UserId = String
@@ -3709,7 +3707,7 @@ type UserMap = Map[String, String]
     });
   });
 
-  describe('Import extraction', () => {
+  describeIfGrammar('scala')('Import extraction', () => {
     it('should extract import declarations', () => {
       const code = `
 import scala.collection.mutable.ListBuffer
@@ -3721,7 +3719,7 @@ import scala.concurrent.Future
     });
   });
 
-  describe('Visibility modifiers', () => {
+  describeIfGrammar('scala')('Visibility modifiers', () => {
     it('should extract private visibility', () => {
       const code = `
 class Service {
@@ -3759,7 +3757,7 @@ class Greeter {
     });
   });
 
-  describe('Inheritance', () => {
+  describeIfGrammar('scala')('Inheritance', () => {
     it('should extract extends relationships', () => {
       const code = `
 class AdminUser extends User {
@@ -3772,7 +3770,7 @@ class AdminUser extends User {
     });
   });
 
-  describe('Call extraction', () => {
+  describeIfGrammar('scala')('Call extraction', () => {
     it('should extract function call expressions', () => {
       const code = `
 def processData(): Unit = {
@@ -4119,13 +4117,13 @@ describe('Lua Extraction', () => {
       expect(detectLanguage('src/util.lua')).toBe('lua');
     });
 
-    it('should report Lua as supported', () => {
+    itIfGrammar('lua')('should report Lua as supported', () => {
       expect(isLanguageSupported('lua')).toBe(true);
       expect(getSupportedLanguages()).toContain('lua');
     });
   });
 
-  describe('Function extraction', () => {
+  describeIfGrammar('lua')('Function extraction', () => {
     it('should extract global and local functions', () => {
       const code = `
 function configure(opts) return opts end
@@ -4154,7 +4152,7 @@ function M:send(data) return self end
     });
   });
 
-  describe('Variable extraction', () => {
+  describeIfGrammar('lua')('Variable extraction', () => {
     it('should extract local variable declarations', () => {
       const code = `
 local M = {}
@@ -4167,7 +4165,7 @@ local count = 0
     });
   });
 
-  describe('Import extraction (require)', () => {
+  describeIfGrammar('lua')('Import extraction (require)', () => {
     it('should extract require() in local declarations and bare calls', () => {
       const code = `
 local socket = require("socket")
@@ -4200,7 +4198,7 @@ require("side.effect")
     });
   });
 
-  describe('Call extraction', () => {
+  describeIfGrammar('lua')('Call extraction', () => {
     it('should record intra-file calls as resolvable references', () => {
       const code = `
 local function helper(x) return x end
@@ -4226,13 +4224,13 @@ describe('Luau Extraction', () => {
       expect(detectLanguage('src/Client.luau')).toBe('luau');
     });
 
-    it('should report Luau as supported', () => {
+    itIfGrammar('luau')('should report Luau as supported', () => {
       expect(isLanguageSupported('luau')).toBe(true);
       expect(getSupportedLanguages()).toContain('luau');
     });
   });
 
-  describe('Type aliases', () => {
+  describeIfGrammar('luau')('Type aliases', () => {
     it('should extract `type` and `export type` definitions', () => {
       const code = `
 export type Vector = { x: number, y: number }
@@ -4249,7 +4247,7 @@ type Handler = (msg: string) -> boolean
     });
   });
 
-  describe('Typed functions and methods', () => {
+  describeIfGrammar('luau')('Typed functions and methods', () => {
     it('should capture typed signatures and split methods by receiver', () => {
       const code = `
 function configure(opts: { debug: boolean }): boolean
@@ -4268,7 +4266,7 @@ end
     });
   });
 
-  describe('Imports and variables', () => {
+  describeIfGrammar('luau')('Imports and variables', () => {
     it('should extract string and Roblox instance-path require imports', () => {
       const code = `
 local http = require("http")
@@ -4324,7 +4322,7 @@ void helperFunction(int count) {
 }
 `;
 
-  it('should extract classes, methods, functions, and imports', () => {
+  itIfGrammar('objc')('should extract classes, methods, functions, and imports', () => {
     const result = extractFromSource('App.m', sample);
 
     const classes = result.nodes.filter((n) => n.kind === 'class');
@@ -4347,7 +4345,7 @@ void helperFunction(int count) {
     expect(imports).toContain('MyClass.h');
   });
 
-  it('should record inheritance and protocol conformance', () => {
+  itIfGrammar('objc')('should record inheritance and protocol conformance', () => {
     const result = extractFromSource('App.m', sample);
     const extendsRefs = result.unresolvedReferences.filter((r) => r.referenceKind === 'extends');
     const implementsRefs = result.unresolvedReferences.filter((r) => r.referenceKind === 'implements');
@@ -4355,7 +4353,7 @@ void helperFunction(int count) {
     expect(implementsRefs.map((r) => r.referenceName)).toContain('NSCopying');
   });
 
-  it('should record message sends and C calls', () => {
+  itIfGrammar('objc')('should record message sends and C calls', () => {
     const result = extractFromSource('App.m', sample);
     const calls = result.unresolvedReferences
       .filter((r) => r.referenceKind === 'calls')
@@ -4363,7 +4361,7 @@ void helperFunction(int count) {
     expect(calls).toEqual(expect.arrayContaining(['NSLog', 'doWork', 'MyClass.shared', 'obj.greet']));
   });
 
-  it('should reconstruct multi-keyword selectors at the call site so they resolve to the method definition', () => {
+  itIfGrammar('objc')('should reconstruct multi-keyword selectors at the call site so they resolve to the method definition', () => {
     // Regression for the gap discovered post-#165: message_expression's
     // multi-keyword form `[obj a:1 b:2]` was only emitting the first keyword,
     // so calls never resolved to multi-part method definitions like
@@ -4397,7 +4395,7 @@ void helperFunction(int count) {
     expect(detectLanguage('stdio.h', cHeader)).toBe('c');
   });
 
-  it('should extract protocol declarations', () => {
+  itIfGrammar('objc')('should extract protocol declarations', () => {
     const code = `
 @protocol DataSource <NSObject>
 - (NSInteger)numberOfItems;
@@ -4408,7 +4406,7 @@ void helperFunction(int count) {
     expect(protocol).toBeDefined();
   });
 
-  it('should report Objective-C as supported', () => {
+  itIfGrammar('objc')('should report Objective-C as supported', () => {
     expect(isLanguageSupported('objc')).toBe(true);
     expect(getSupportedLanguages()).toContain('objc');
   });
@@ -4546,9 +4544,11 @@ describe('REQ-HTMLLEX-001', () => {
 
   async function reqHtmllex001A5(): Promise<void> {
     // The repo's own affected files extract the declarations they lost.
+    // The original anchors (src/design-md/*) were removed by REQ-LITE-004; these
+    // surviving files hold the same shape — a regex literal with `<!--` / `-->`.
     const expected: Record<string, string[]> = {
-      'src/design-md/check.ts': ['checkDesignMd', 'runDesignCheckCli'],
-      '__tests__/design-md-upkeep.test.ts': ['uiChangeWithoutChangeLogFails', 'upkeep'],
+      'src/jira/spec-generator.ts': ['neutralizeLine'],
+      'src/extraction/tree-sitter.ts': ['countHtmlCommentDelimiters'],
       // The spec names `reqEvkind005A5` here; no such function exists in the
       // file. Its declarations extract either way — assert they all do.
       '__tests__/criterion-ids.test.ts': ['shorthandChainsExpand', 'postcheckCountsShorthandCriteria'],
@@ -4571,9 +4571,9 @@ describe('REQ-HTMLLEX-001', () => {
         '---', 'id: DEMO-DOC', 'title: Demo', '---', '', '<!-- id: DEMO-DOC -->', '# Demo', '',
         '<!-- id: REQ-DEMO-001 -->', '## Demo requirement', '', 'Body.', '',
         'implementations:',
-        '  - src/design-md/check.ts:checkDesignMd',
-        '  - src/design-md/check.ts:runDesignCheckCli',
-        '  - __tests__/design-md-upkeep.test.ts:uiChangeWithoutChangeLogFails',
+        '  - src/jira/spec-generator.ts:neutralizeLine',
+        '  - src/extraction/tree-sitter.ts:countHtmlCommentDelimiters',
+        '  - __tests__/criterion-ids.test.ts:shorthandChainsExpand',
         '',
       ].join('\n'));
       cg = await SpecShip.init(dir);
@@ -4581,7 +4581,7 @@ describe('REQ-HTMLLEX-001', () => {
       await cg.indexSpecs();
       const links = cg.getSpecQueries().getLinksBySpec('REQ-DEMO-001');
       expect(links.map((l) => l.targetQualifiedName).sort())
-        .toEqual(['checkDesignMd', 'runDesignCheckCli', 'uiChangeWithoutChangeLogFails']);
+        .toEqual(['countHtmlCommentDelimiters', 'neutralizeLine', 'shorthandChainsExpand']);
       for (const link of links) {
         expect(link.state, link.targetQualifiedName).not.toBe('orphaned');
         expect(link.resolvedNodeId, link.targetQualifiedName).toBeTruthy();
@@ -4599,7 +4599,8 @@ describe('REQ-HTMLLEX-001', () => {
       ['a.go', 'go', 'package a\n\nfunc A() string { return "<!-- -->" }\n'],
       ['a.rs', 'rust', 'fn a() -> &\'static str { "<!-- -->" }\n'],
     ];
-    for (const [file, lang, src] of samples) {
+    // Rust is gated on its grammar being vendored (REQ-LITE-008).
+    for (const [file, lang, src] of samples.filter(([, l]) => hasGrammar(l))) {
       const parser = getParser(lang)!;
       const spy = vi.spyOn(parser, 'parse');
       try {

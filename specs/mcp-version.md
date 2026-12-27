@@ -14,6 +14,7 @@ jira_issue_REQ-MCPVER-004: SSHIP-835
 jira_fingerprint_REQ-MCPVER-004: ac8a7c1ca67c64d1
 jira_issue_REQ-MCPVER-005: SSHIP-838
 jira_fingerprint_REQ-MCPVER-005: e38c4b1a9d1dae8c
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: MCP-VERSION-DOC -->

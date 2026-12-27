@@ -16,6 +16,7 @@ jira_issue_REQ-DASHUX-005: SSHIP-298
 jira_fingerprint_REQ-DASHUX-005: 9d42c7d4d6ff14a4
 jira_issue_REQ-DASHUX-006: SSHIP-301
 jira_fingerprint_REQ-DASHUX-006: 184367bbe61c9b5e
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: DASHUX-DOC -->

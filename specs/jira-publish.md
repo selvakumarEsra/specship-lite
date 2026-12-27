@@ -23,6 +23,7 @@ jira_issue_REQ-JIRAPUB-008: SSHIP-892
 jira_fingerprint_REQ-JIRAPUB-008: 53e60f369ced3d74
 jira_issue_REQ-JIRAPUB-009: SSHIP-896
 jira_fingerprint_REQ-JIRAPUB-009: 3f291530037f9762
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: JIRAPUB-DOC -->

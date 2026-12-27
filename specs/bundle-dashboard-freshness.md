@@ -7,6 +7,7 @@ jira_issue_REQ-BUNDLE-WEB-001: SSHIP-122
 jira_fingerprint_REQ-BUNDLE-WEB-001: 3841d67356987149
 jira_issue_REQ-BUNDLE-WEB-002: SSHIP-128
 jira_fingerprint_REQ-BUNDLE-WEB-002: 7dbd4f790c7822d5
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: BUNDLE-DASHBOARD-DOC -->

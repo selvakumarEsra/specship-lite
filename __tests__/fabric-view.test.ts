@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import * as os from 'node:os';
 import { SpecShip } from '../src';
 import { fabricViewResolver } from '../src/resolution/frameworks/fabric';
+import { itIfGrammar } from './helpers/grammar-gate';
 
 describe('Fabric view component extractor (codegenNativeComponent specs)', () => {
   it('extracts a component node + prop nodes from a Native*.ts spec', () => {
@@ -63,7 +64,8 @@ describe('Fabric end-to-end: JSX consumer → Fabric component → native class'
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  it('connects <MyView/> JSX to the native ObjC class via Fabric synthesizer', async () => {
+  // Native class is Objective-C++ (.mm) — gated on the objc grammar (REQ-LITE-008).
+  itIfGrammar('objc')('connects <MyView/> JSX to the native ObjC class via Fabric synthesizer', async () => {
     fs.writeFileSync(
       path.join(dir, 'package.json'),
       '{"dependencies":{"react-native":"^0.73"}}'

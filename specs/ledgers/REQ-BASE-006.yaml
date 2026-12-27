@@ -1,0 +1,36 @@
+requirement: REQ-BASE-006
+criteria:
+  A1: "EXAMPLE — the repo fixture result line"
+  A2: "EXAMPLE — the stream per-model shape and the SessionMetrics fixture"
+  A3: "COVERED BY P1 — malformed values of every shape are generated"
+targets:
+  src/workflows/agents/gemini.ts:readGeminiTokenStats:
+    round-trip: "DOES NOT APPLY — a read of named fields with no inverse, state, order or access rule; P1 states that it is total and in range"
+    idempotence: "DOES NOT APPLY — a read of named fields with no inverse, state, order or access rule; P1 states that it is total and in range"
+    conservation: "DOES NOT APPLY — a read of named fields with no inverse, state, order or access rule; P1 states that it is total and in range"
+    invariant: "COVERED BY P1 — every returned count is a non-negative integer"
+    metamorphic: "DOES NOT APPLY — a read of named fields with no inverse, state, order or access rule; P1 states that it is total and in range"
+    model: "DOES NOT APPLY — a read of named fields with no inverse, state, order or access rule; P1 states that it is total and in range"
+    monotonic: "DOES NOT APPLY — a read of named fields with no inverse, state, order or access rule; P1 states that it is total and in range"
+    total: "APPLIES P1"
+    authorization: "DOES NOT APPLY — a read of named fields with no inverse, state, order or access rule; P1 states that it is total and in range"
+    stateful: "DOES NOT APPLY — a read of named fields with no inverse, state, order or access rule; P1 states that it is total and in range"
+  src/workflows/agents/gemini.ts:handleGeminiStreamLine:
+    round-trip: "DOES NOT APPLY — dispatches one parsed event into the parse state; the token part is P1 and the existing stream tests cover the rest"
+    idempotence: "DOES NOT APPLY — dispatches one parsed event into the parse state; the token part is P1 and the existing stream tests cover the rest"
+    conservation: "DOES NOT APPLY — dispatches one parsed event into the parse state; the token part is P1 and the existing stream tests cover the rest"
+    invariant: "DOES NOT APPLY — dispatches one parsed event into the parse state; the token part is P1 and the existing stream tests cover the rest"
+    metamorphic: "DOES NOT APPLY — dispatches one parsed event into the parse state; the token part is P1 and the existing stream tests cover the rest"
+    model: "DOES NOT APPLY — dispatches one parsed event into the parse state; the token part is P1 and the existing stream tests cover the rest"
+    monotonic: "DOES NOT APPLY — dispatches one parsed event into the parse state; the token part is P1 and the existing stream tests cover the rest"
+    total: "COVERED BY P1 — the result branch hands any stats value to the P1 target; A3 checks the step still completes"
+    authorization: "DOES NOT APPLY — dispatches one parsed event into the parse state; the token part is P1 and the existing stream tests cover the rest"
+    stateful: "DOES NOT APPLY — dispatches one parsed event into the parse state; the token part is P1 and the existing stream tests cover the rest"
+signals:
+  "spec:word:REQ-BASE-006:only": "COVERED BY P1"
+  "spec:word:REQ-BASE-006:never": "COVERED BY P1"
+  "spec:number:REQ-BASE-006.A1:52100": "EXAMPLE — A1"
+  "spec:number:REQ-BASE-006.A1:1400": "EXAMPLE — A1"
+  "spec:number:REQ-BASE-006.A1:53500": "EXAMPLE — A1"
+  "spec:number:REQ-BASE-006.A1:9000": "EXAMPLE — A1"
+  "spec:number:REQ-BASE-006.A3:12": "EXAMPLE — A3"

@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
 import { SpecShip } from '../src';
+import { describeIfGrammar } from './helpers/grammar-gate';
 
 /**
  * End-to-end synthesizer test for closure-collection dynamic dispatch.
@@ -20,7 +21,8 @@ import { SpecShip } from '../src';
  * site, and (4) does NOT fire on a `.forEach` that doesn't invoke its element
  * (the closure-invoke is the precision gate — a plain collection is skipped).
  */
-describe('closure-collection synthesizer', () => {
+// Swift fixture — gated on the Swift grammar being vendored (REQ-LITE-008).
+describeIfGrammar('swift')('closure-collection synthesizer', () => {
   let dir: string;
 
   beforeEach(() => {

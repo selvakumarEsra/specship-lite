@@ -10,22 +10,22 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { openMemoryDb } from './helpers/memory-db';
-import { ingestAll, getLastIngestStats, resolveIngestRoots } from '../server/src/ingest/ingestor';
-import type { IngestDb } from '../server/src/ingest/ingestor';
-import { classifyToolCall } from '../server/src/ingest/specship-classify';
+import { ingestAll, getLastIngestStats, resolveIngestRoots } from '../src/analytics/ingest/ingestor';
+import type { IngestDb } from '../src/analytics/ingest/ingestor';
+import { classifyToolCall } from '../src/analytics/ingest/specship-classify';
 import {
   geminiProjectHash,
   normalizeGeminiToolName,
   parseGeminiSession,
-} from '../server/src/ingest/transcripts/index';
-import { CANONICAL_TOOLS as SERVER_TOOLS, specshipToolPrefix as SERVER_SHARED_PREFIX } from '../server/src/canonical-tools';
+} from '../src/analytics/ingest/transcripts/index';
+import { CANONICAL_TOOLS as SERVER_TOOLS, specshipToolPrefix as SERVER_SHARED_PREFIX } from '../src/analytics/canonical-tools';
 import { CANONICAL_TOOLS, specshipToolPrefix } from '../src/analytics/canonical-tools';
 import { sessionsTouchingFiles } from '../src/reflect/session-outcomes';
 import type { SqliteDatabase } from '../src/db/sqlite-adapter';
 import { runMigrations, getCurrentVersion } from '../src/db/migrations';
 import { mineProposals } from '../src/reflect/miner';
-import { startWatcher } from '../server/src/ingest/watcher';
-import { geminiTranscriptAdapter } from '../server/src/ingest/transcripts/gemini';
+import { startWatcher } from '../src/analytics/ingest/watcher';
+import { geminiTranscriptAdapter } from '../src/analytics/ingest/transcripts/gemini';
 import { GEMINI_CLI_TRAITS } from '../src/activation/hook-output';
 
 const FIXTURES = path.join(__dirname, 'fixtures', 'transcripts');
@@ -211,7 +211,7 @@ describe('REQ-AGENTSWITCH-004 — per-agent transcript adapters', () => {
                  VALUES ('p1', 's1', 'a1', 'Read', 'x.ts', 10, 1)`).run();
 
     runMigrations(raw, 11);
-    expect(getCurrentVersion(raw)).toBe(13);
+    expect(getCurrentVersion(raw)).toBe(14);
     expect(raw.prepare('SELECT host FROM claude_sessions WHERE id = ?').get('s1')).toEqual({ host: 'claude' });
     expect(raw.prepare('SELECT host, raw_tool_name, tool_name FROM claude_tool_calls').get()).toEqual({
       host: 'claude',

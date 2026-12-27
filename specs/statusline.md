@@ -30,6 +30,7 @@ jira_issue_REQ-STATUSLINE-012: SSHIP-1529
 jira_fingerprint_REQ-STATUSLINE-012: ff1cc0b0fda02b6e
 jira_issue_REQ-STATUSLINE-013: SSHIP-1543
 jira_fingerprint_REQ-STATUSLINE-013: d9aaf170714cf49d
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: SHIP-STATUSLINE-DOC -->

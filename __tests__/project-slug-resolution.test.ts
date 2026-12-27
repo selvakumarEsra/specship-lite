@@ -6,9 +6,7 @@ import {
   encodeProjectSlug,
   createSlugResolver,
   resolveProjectSlug,
-} from '../server/src/ingest/project-paths';
-import { ProjectRegistry } from '../server/src/project-registry';
-import { enumerate } from '../server/src/routes/projects';
+} from '../src/analytics/ingest/project-paths';
 
 /**
  * REQ-SLUGRES-001..003 (specs/project-slug-resolution.md).
@@ -102,44 +100,5 @@ describe('resolveProjectSlug', () => {
     const future = new Date(Date.now() + 5000);
     fs.utimesSync(claudeJsonPath, future, future);
     expect(resolve(slug)).toBe(real);
-  });
-});
-
-describe('ProjectRegistry.getBySlug (REQ-SLUGRES-003)', () => {
-  it('opens the resolver-provided real path, not the lossy decode', async () => {
-    const real = '/Users/a/dev/claude-projects/x';
-    fs.writeFileSync(claudeJsonPath, JSON.stringify({ projects: { [real]: {} } }));
-    const opened: string[] = [];
-    const registry = new ProjectRegistry(
-      {
-        openImpl: async (p: string) => {
-          opened.push(p);
-          return { close(): void { /* noop */ } } as never;
-        },
-        resolveSlug: createSlugResolver({ claudeJsonPath, claudeRoot }),
-      },
-      async () => { throw new Error('default open must not be used'); },
-    );
-    await registry.getBySlug(encodeProjectSlug(real));
-    expect(opened).toEqual([real]);
-  });
-});
-
-describe('projects enumerate (REQ-SLUGRES-002)', () => {
-  it('A1: reports real path + exists/initialized for a hyphenated project', async () => {
-    // Real project dir lives inside tmp and contains .specship/.
-    const real = path.join(tmp, 'dev', 'claude-projects', 'x');
-    fs.mkdirSync(path.join(real, '.specship'), { recursive: true });
-    fs.writeFileSync(claudeJsonPath, JSON.stringify({ projects: { [real]: {} } }));
-    const slug = encodeProjectSlug(real);
-    fs.mkdirSync(path.join(claudeRoot, slug), { recursive: true });
-    fs.writeFileSync(path.join(claudeRoot, slug, 's.jsonl'), '{}\n');
-
-    const list = await enumerate(claudeRoot, { claudeJsonPath, claudeRoot, home: tmp });
-    const entry = list.find((p) => p.slug === slug);
-    expect(entry).toBeDefined();
-    expect(entry!.path).toBe(real);
-    expect(entry!.exists).toBe(true);
-    expect(entry!.initialized).toBe(true);
   });
 });

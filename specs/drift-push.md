@@ -8,6 +8,7 @@ jira_issue_REQ-DRIFT-PUSH-001: SSHIP-379
 jira_fingerprint_REQ-DRIFT-PUSH-001: 625604e032f0f190
 jira_issue_REQ-DRIFT-PUSH-002: SSHIP-383
 jira_fingerprint_REQ-DRIFT-PUSH-002: 0cd3e063e87c2e09
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: DRIFT-PUSH-DOC -->

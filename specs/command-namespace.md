@@ -14,6 +14,7 @@ jira_issue_REQ-CMD-NS-004: SSHIP-217
 jira_fingerprint_REQ-CMD-NS-004: e1b5aa9ac550cb9e
 jira_issue_REQ-CMD-NS-005: SSHIP-220
 jira_fingerprint_REQ-CMD-NS-005: 04f04764e23e3882
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: CMD-NS-DOC -->

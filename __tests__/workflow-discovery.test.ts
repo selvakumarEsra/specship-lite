@@ -21,6 +21,8 @@ function clean(d: string): void {
   if (fs.existsSync(d)) fs.rmSync(d, { recursive: true, force: true });
 }
 
+import { verifyMarkers } from '../src/stacks/run';
+
 describe('Workflow discovery', () => {
   let dir: string;
   beforeEach(() => { dir = tempDir(); });
@@ -30,34 +32,10 @@ describe('Workflow discovery', () => {
     const result = discoverWorkflows(dir);
     expect(result.errors).toEqual([]);
     const names = result.workflows.map((w) => w.workflow.name).sort();
-    expect(names).toEqual(['claude-design-implement', 'spec-author', 'spec-fix', 'spec-implement', 'spec-implement-mixed', 'spec-relink', 'spec-verify']);
+    expect(names).toEqual(['spec-author', 'spec-fix', 'spec-implement', 'spec-relink', 'spec-verify', 'specship-build']);
     for (const w of result.workflows) {
       expect(w.scope).toBe('bundled');
     }
-  });
-
-  it('spec-implement-mixed splits judgment from execution (MIXMODEL-DOC, REQ-MIX-001.A2)', () => {
-    const result = discoverWorkflows(dir);
-    const mixed = result.workflows.find((w) => w.workflow.name === 'spec-implement-mixed')!.workflow;
-    const base = result.workflows.find((w) => w.workflow.name === 'spec-implement')!.workflow;
-    const modelOf = (wf: typeof mixed, id: string) =>
-      (wf.nodes.find((n) => n.id === id) as { model?: string } | undefined)?.model;
-
-    // Judgment pinned up, mechanical steps pinned down.
-    expect(modelOf(mixed, 'plan')).toBe('sonnet');
-    for (const id of ['fetch_spec', 'implement', 'link']) {
-      expect(modelOf(mixed, id)).toBe('haiku');
-    }
-    // Verification, routing, coverage and gates are model-free and structurally
-    // identical to spec-implement — correctness comes from tests + code + the
-    // reviewer. `coverage` joined this list when it stopped being a prompt
-    // (REQ-VSTATE-005.A2): a counted number must not depend on a model at all.
-    for (const id of ['verify', 'route_verify', 'coverage', 'approve_plan', 'final_review']) {
-      expect(modelOf(mixed, id)).toBeUndefined();
-      expect(mixed.nodes.find((n) => n.id === id)?.kind).toBe(base.nodes.find((n) => n.id === id)?.kind);
-    }
-    // Same step graph.
-    expect(mixed.nodes.map((n) => n.id)).toEqual(base.nodes.map((n) => n.id));
   });
 
   it('project workflow overrides bundled by name', () => {
@@ -122,11 +100,14 @@ describe('bundled spec-implement — verified integrity (REQ-IMPLINT-001/002)', 
     const wf = loadSpecImplement();
     const verify = wf.nodes.find((n) => n.id === 'verify') as { bash: string };
     expect(verify).toBeDefined();
-    expect(verify.bash).toContain('VERIFY_RESULT=ran-and-passed');
-    expect(verify.bash).toContain('VERIFY_RESULT=ran-and-failed');
-    expect(verify.bash).toContain('VERIFY_RESULT=skipped');
-    // The skipped branch must not claim tests ran.
-    expect(verify.bash).not.toContain('skipping"');
+    // The markers are printed by `specship stack test` (REQ-STACK-005.A3),
+    // which the verify node delegates to.
+    expect(verify.bash).toMatch(/\$SS stack test\b/);
+    for (const result of ['ran-and-passed', 'ran-and-failed', 'skipped'] as const) {
+      expect(verifyMarkers({ result, stack: 'none' })).toContain(`VERIFY_RESULT=${result}`);
+    }
+    // The skipped result must not claim tests ran.
+    expect(verifyMarkers({ result: 'skipped', stack: 'none', reason: 'no recognised test stack (maven, go, python, node); tests did NOT run' }).join('\n')).toMatch(/did NOT run/);
   });
 
   it('link node routes on the marker — a skipped verify never calls link_verify (A2, REQ-VSTATE-005.A1)', () => {
@@ -218,18 +199,18 @@ describe('bundled workflows — review-truth integrity (REQ-REVINT-005/006)', ()
   function verifyEmitsDistinctEnvAndBuildMarkers(name: string): void {
     const verify = nodeOf(load(name), 'verify');
     expect(verify.kind).toBe('bash');
-    for (const marker of [
-      'VERIFY_RESULT=env-failed',
-      'VERIFY_RESULT=build-failed',
-      'VERIFY_RESULT=ran-and-passed',
-      'VERIFY_RESULT=ran-and-failed',
-      'VERIFY_RESULT=skipped',
-    ]) {
-      expect(verify.bash, `${name} verify should emit ${marker}`).toContain(marker);
+    // The verify node delegates to `specship stack test` (REQ-STACK-005.A3);
+    // a missing CLI is itself an environment failure.
+    expect(verify.bash, `${name} verify delegates to stack test`).toMatch(/\$SS stack test\b/);
+    expect(verify.bash).toContain('VERIFY_RESULT=env-failed');
+    for (const result of ['env-failed', 'build-failed', 'ran-and-passed', 'ran-and-failed', 'skipped'] as const) {
+      expect(verifyMarkers({ result, stack: 'node' })).toContain(`VERIFY_RESULT=${result}`);
     }
-    // Bootstrap: install when node_modules is missing, build before test.
-    expect(verify.bash).toContain('node_modules');
-    expect(verify.bash).toContain('npm run build --if-present');
+    // Bootstrap (install when node_modules is missing, build before test)
+    // lives in the runner now.
+    const run = fs.readFileSync(path.join(__dirname, '..', 'src', 'stacks', 'run.ts'), 'utf8');
+    expect(run).toContain('node_modules');
+    expect(run).toContain("'run', 'build', '--if-present'");
   }
 
   function linkNodeHaltsOnEnvOrBuildFailure(name: string): void {
@@ -281,14 +262,15 @@ describe('bundled workflows — review-truth integrity (REQ-REVINT-005/006)', ()
   function specVerifyIsOnTheMarkerContract(): void {
     const wf = load('spec-verify');
     const run = nodeOf(wf, 'run_tests');
-    for (const marker of [
-      'VERIFY_RESULT=build-failed',
-      'VERIFY_RESULT=ran-and-passed',
-      'VERIFY_RESULT=ran-and-failed',
-      'VERIFY_RESULT=skipped',
-    ]) {
-      expect(run.bash, `spec-verify run_tests should emit ${marker}`).toContain(marker);
+    // run_tests delegates to `specship stack test`, which prints the markers
+    // (REQ-STACK-005.A3); the report it leaves is ingested in code (REQ-STACK-006).
+    expect(run.bash).toMatch(/\$SS stack test\b/);
+    for (const result of ['build-failed', 'ran-and-passed', 'ran-and-failed', 'skipped'] as const) {
+      expect(verifyMarkers({ result, stack: 'none' })).toContain(`VERIFY_RESULT=${result}`);
     }
+    const ingest = nodeOf(wf, 'ingest_report');
+    expect(ingest.depends_on).toContain('route_verify');
+    expect(ingest.bash).toMatch(/\$SS verify --path \. --report "\$REPORT"/);
     const route = nodeOf(wf, 'route_verify');
     expect(route.kind).toBe('bash');
     expect(route.depends_on).toContain('run_tests');
@@ -304,17 +286,17 @@ describe('bundled workflows — review-truth integrity (REQ-REVINT-005/006)', ()
   it('spec-verify carries the same VERIFY_RESULT marker contract (REQ-VSTATE-005.A1)',
     specVerifyIsOnTheMarkerContract);
 
-  it.each(['spec-implement', 'spec-implement-mixed'])(
+  it.each(['spec-implement'])(
     'the %s link node is forbidden from asserting tests-kind links (REQ-REVINT-005.A1)',
     linkNodeCannotAssertTestsKind,
   );
 
-  it.each(['spec-implement', 'spec-implement-mixed', 'spec-fix'])(
+  it.each(['spec-implement', 'spec-fix'])(
     '%s attributes env and build failures to their own markers (REQ-REVINT-006.A1/A2)',
     verifyEmitsDistinctEnvAndBuildMarkers,
   );
 
-  it.each(['spec-implement', 'spec-implement-mixed'])(
+  it.each(['spec-implement'])(
     'the %s link node halts on env/build failure instead of mutating links (REQ-REVINT-006.A1)',
     linkNodeHaltsOnEnvOrBuildFailure,
   );
@@ -571,66 +553,54 @@ describe('bundled implement workflows — pipeline quality gates (REQ-AUTHG-004/
     expect(nodeOf(wf, 'final_review').message).toContain('$adversarial_review.output');
   }
 
-  it.each(['spec-implement', 'spec-implement-mixed'])(
+  it.each(['spec-implement'])(
     '%s computes the diff artifact from git (REQ-AUTHG-004.A1)', diffArtifactComesFromGit);
 
-  it.each(['spec-implement', 'spec-implement-mixed'])(
+  it.each(['spec-implement'])(
     'the %s final gate shows the git diff stat, not the agent summary (REQ-AUTHG-004.A2)',
     finalGateShowsTheGitStat);
 
-  it.each(['spec-implement', 'spec-implement-mixed'])(
+  it.each(['spec-implement'])(
     '%s runs lint/typecheck between implement and verify (REQ-AUTHG-005.A1)',
     qualityGateRunsBeforeVerify);
 
-  it.each(['spec-implement', 'spec-implement-mixed'])(
+  it.each(['spec-implement'])(
     '%s captures a quality baseline before implement (REQ-AUTHG-008.A1)',
     qualityBaselineRunsBeforeImplement);
 
-  it.each(['spec-implement', 'spec-implement-mixed'])(
+  it.each(['spec-implement'])(
     '%s runs the readiness gate before planning (REQ-PIPETRUST-004.A3)', readinessGatesThePlan);
 
-  it.each(['spec-implement', 'spec-implement-mixed'])(
+  it.each(['spec-implement'])(
     'the %s final review is never auto-approved (REQ-THRU-003.A4)', finalReviewIsNeverSkipped);
 
-  it.each(['spec-implement', 'spec-implement-mixed'])(
+  it.each(['spec-implement'])(
     'the %s probe step writes probes, never tracked files (REQ-THRU-008.A1, REQ-THRU-008.A2)', reviewWritesProbesNotTrackedFiles);
 
-  it.each(['spec-implement', 'spec-implement-mixed'])(
+  it.each(['spec-implement'])(
     '%s proposes knowledge but never writes specs/domain (REQ-KNOW-004.A1)',
     workflowProposesKnowledgeButNeverWritesDomain);
 
-  it.each(['spec-implement', 'spec-implement-mixed'])(
+  it.each(['spec-implement'])(
     'the %s plan and implement prompts treat enforced rules as constraints (REQ-KNOW-005.A2)',
     promptsRespectEnforcedRules);
 
-  it.each(['spec-implement', 'spec-implement-mixed'])(
+  it.each(['spec-implement'])(
     '%s runs postcheck after the quality recheck and halts on failure (REQ-PIPETRUST-005.A5)',
     postcheckRunsAfterQualityAndHalts);
 
-  it.each(['spec-implement', 'spec-implement-mixed'])(
+  it.each(['spec-implement'])(
     'the %s link step records spec blocks instead of link_assert (REQ-PIPETRUST-006.A3)',
     linkStepUsesSpecBlocksNotLinkAssert);
 
-  it.each(['spec-implement', 'spec-implement-mixed'])(
+  it.each(['spec-implement'])(
     'a %s quality failure feeds the revise loop and halts if unfixed (REQ-AUTHG-005.A1)',
     qualityFailureFeedsTheReviseLoop);
 
-  it.each(['spec-implement', 'spec-implement-mixed'])(
+  it.each(['spec-implement'])(
     'the %s adversarial reviewer is read-only and scores every criterion (REQ-AUTHG-005.A3)',
     adversarialReviewIsReadOnlyAndScoresEveryCriterion);
 
-  it('spec-implement-mixed pins the new nodes by role (MIXMODEL-DOC, REQ-AUTHG-005.A3)', () => {
-    const mixed = load('spec-implement-mixed');
-    // Judgment → sonnet; mechanical fix → haiku; the deterministic gates carry
-    // no model at all.
-    expect(nodeOf(mixed, 'adversarial_review').model).toBe('sonnet');
-    expect(nodeOf(mixed, 'fix_quality').model).toBe('haiku');
-    for (const id of ['quality_gate', 'quality_recheck', 'diff', 'diff_stat']) {
-      expect(nodeOf(mixed, id).model).toBeUndefined();
-    }
-    // Same step graph as the single-model workflow.
-    expect(mixed.nodes.map((n) => n.id)).toEqual(load('spec-implement').nodes.map((n) => n.id));
-  });
 });
 
 describe('validateWorkflow', () => {

@@ -9,6 +9,7 @@ jira_issue_REQ-DESKTOP-CMD-002: SSHIP-327
 jira_fingerprint_REQ-DESKTOP-CMD-002: 79c6fc43b902627e
 jira_issue_REQ-DESKTOP-CMD-003: SSHIP-330
 jira_fingerprint_REQ-DESKTOP-CMD-003: 2500aed27cab12d1
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: DESKTOP-CMD-DOC -->

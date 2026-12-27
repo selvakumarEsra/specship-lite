@@ -45,6 +45,10 @@ import { runInstaller } from '../update/run-installer';
 import { relaunchWithWasmRuntimeFlagsIfNeeded } from '../extraction/wasm-runtime-flags';
 import { formatParseWarningSummary } from '../extraction/parse-warnings';
 import { formatRepointNotices } from '../resolution/link-repoint';
+import { registerTelemetryCommand } from '../telemetry/cli';
+import { registerNexusCommand } from '../nexus/cli';
+import { registerBaselineCommand } from '../baseline/cli';
+import { registerPhase6Commands } from '../lifecycle/cli';
 
 // Lazy-load heavy modules (SpecShip, runInstaller) to keep CLI startup fast.
 async function loadSpecShip(): Promise<typeof import('../index')> {
@@ -61,66 +65,13 @@ async function loadSpecShip(): Promise<typeof import('../index')> {
 }
 
 /**
- * Lazy-load the HTTP server package. Tries (in order):
- *   1. Installed npm dependency `@specship/specship-server`
- *   2. Dev sibling at `<repoRoot>/server/dist/index.js`
- *
- * Errors are surfaced with a hint about which install/build step is missing.
- */
-interface ServerHandleLike { url: string; port: number; host: string; stop: () => Promise<void> }
-interface ServerPackage {
-  createServer: (opts: {
-    /** Optional — server boots projectless when omitted; UI picks one. */
-    projectRoot?: string;
-    host?: string;
-    port?: number;
-    ingest?: boolean;
-    /** Built desktop SPA dir; when set the server serves the SPA. */
-    webDir?: string | null;
-    watcher?: { stop: () => void; ingestNow: () => unknown } | null;
-    verbose?: boolean;
-  }) => Promise<ServerHandleLike>;
-}
-
-async function loadServerPackage(): Promise<ServerPackage> {
-  // Resolution order:
-  //   1. Bundled mode — `dist/server/index.js` next to this CLI. This is
-  //      what every `npm i -g @specship/specship` install hits, since
-  //      the publish pipeline copies the compiled server into the root's
-  //      `dist/`.
-  //   2. npm dep `@specship/specship-server` if some downstream
-  //      consumer ever wires it as a separate package (kept for forward
-  //      compatibility — not the shipped path).
-  //   3. Dev/workspace sibling: `server/dist/index.js` for
-  //      running from a checkout without a prior `npm run build`.
-  const candidates: string[] = [
-    path.resolve(__dirname, '..', 'server', 'index.js'),
-    '@specship/specship-server',
-    path.resolve(__dirname, '..', '..', 'server', 'dist', 'index.js'),
-    path.resolve(__dirname, '..', '..', '..', 'server', 'dist', 'index.js'),
-  ];
-  let lastErr: unknown = null;
-  for (const c of candidates) {
-    try {
-      return (await import(c)) as ServerPackage;
-    } catch (e) { lastErr = e; }
-  }
-  console.error(`\x1b[31m${getGlyphs().err}\x1b[0m Could not load the bundled HTTP server. Re-run \`npm run build\` (or the bundled npm install is corrupt).`);
-  if (lastErr) console.error('  ' + (lastErr instanceof Error ? lastErr.message : String(lastErr)));
-  process.exit(1);
-}
-
-/**
  * The JSONL ingest watcher now ships inside `@specship/specship-server`
  * itself — `createServer({ ingest: true })` starts it. No separate package.
  */
 
 
-// Dynamic import helper — tsc compiles import() to require() in CJS mode,
-// which fails for ESM-only packages. This bypasses the transformation.
-// eslint-disable-next-line @typescript-eslint/no-implied-eval
-const importESM = new Function('specifier', 'return import(specifier)') as
-  (specifier: string) => Promise<typeof import('@clack/prompts')>;
+// Terminal prompts on node:readline (REQ-LITE-007) — replaces @clack/prompts.
+const loadPrompts = async (): Promise<typeof import('../ui/prompts')> => import('../ui/prompts');
 
 // Block SpecShip on Node.js 25.x — V8's turboshaft WASM JIT has a Zone
 // allocator bug that reliably crashes when compiling tree-sitter
@@ -243,36 +194,9 @@ const AGENT_RECORD_SKIP_COMMANDS = new Set([
 // REQ-AGENTSWITCH-006.A2: any other command rebuilds a missing/unreadable
 // installed-agents record from the agents' configs. A present record costs one
 // file read and no write. Silent: the record never blocks or fails a command.
-/**
- * Commands that never auto-set-up a newly used agent (REQ-AGENTSWITCH-008):
- * the install commands do it explicitly, and the MCP server detects its
- * agent from the client name in its own session instead.
- */
-const AUTO_MIGRATE_SKIP_COMMANDS = new Set(['install', 'uninstall', 'serve', 'update']);
-
 program.hook('preAction', (_root, actionCommand) => {
   let top = actionCommand;
   while (top.parent && top.parent !== program) top = top.parent;
-  // REQ-AGENTSWITCH-008: a `specship` command in a supported agent's shell —
-  // typed by the user, run by a hook, or by the git hook a commit from that
-  // shell fires — sets SpecShip up for that agent if the record doesn't list
-  // it here. Unknown agent → no file access; recorded agent → one small read.
-  // The notice goes to stderr so hook stdout stays the host's JSON.
-  if (!AUTO_MIGRATE_SKIP_COMMANDS.has(top.name())) {
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const { agentFromEnv } = require('../agents/detect') as typeof import('../agents/detect');
-      const agent = agentFromEnv();
-      if (agent !== 'unknown') {
-        // eslint-disable-next-line @typescript-eslint/no-require-imports
-        const { maybeAutoMigrate, migrationLine } = require('../installer/auto-migrate') as typeof import('../installer/auto-migrate');
-        const line = migrationLine(maybeAutoMigrate(agent));
-        if (line) process.stderr.write(line + '\n');
-      }
-    } catch {
-      /* advisory — never blocks or fails a command */
-    }
-  }
   if (AGENT_RECORD_SKIP_COMMANDS.has(top.name())) return;
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -287,12 +211,6 @@ program.hook('preAction', (_root, actionCommand) => {
 // Helper Functions
 // =============================================================================
 
-/** Every supported agent's display name, from the target registry (REQ-AGENTSWITCH-012). */
-function agentNames(): string {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { allTargets } = require('../installer/targets/registry') as typeof import('../installer/targets/registry');
-  return allTargets().map((t) => t.displayName).join(', ');
-}
 
 /**
  * Resolve project path from argument or current directory
@@ -491,7 +409,7 @@ type IndexResult = {
 /**
  * Print indexing results using clack log methods
  */
-function printIndexResult(clack: typeof import('@clack/prompts'), result: IndexResult, projectPath?: string): void {
+function printIndexResult(clack: typeof import('../ui/prompts'), result: IndexResult, projectPath?: string): void {
   const hasErrors = result.filesErrored > 0;
 
   // Surface non-file-level failures (e.g. lock-acquisition failure
@@ -628,7 +546,7 @@ program
   .option('-v, --verbose', 'Show detailed worker lifecycle and memory info')
   .action(async (pathArg: string | undefined, options: { index?: boolean; verbose?: boolean }) => {
     const projectPath = path.resolve(pathArg || process.cwd());
-    const clack = await importESM('@clack/prompts');
+    const clack = await loadPrompts();
 
     clack.intro('Initializing SpecShip');
 
@@ -768,7 +686,7 @@ program
         return;
       }
 
-      const clack = await importESM('@clack/prompts');
+      const clack = await loadPrompts();
       clack.intro('Indexing project');
 
       if (options.force) {
@@ -988,7 +906,7 @@ program
         return;
       }
 
-      const clack = await importESM('@clack/prompts');
+      const clack = await loadPrompts();
       clack.intro('Syncing SpecShip');
 
       process.stdout.write(`${colors.dim}${getGlyphs().rail}${colors.reset}\n`);
@@ -1147,12 +1065,9 @@ program
       console.log(`  Nodes:     ${formatNumber(stats.nodeCount)}`);
       console.log(`  Edges:     ${formatNumber(stats.edgeCount)}`);
       console.log(`  DB Size:   ${(stats.dbSizeBytes / 1024 / 1024).toFixed(2)} MB`);
-      // Surface the active SQLite backend. Two paths:
-      //   - 'node-sqlite'    → Node's built-in module (production: bundled Node 24 has FTS5).
-      //   - 'better-sqlite3' → optional devDep that ships its own SQLite with FTS5.
-      const backendLabel = backend === 'better-sqlite3'
-        ? chalk.green(`better-sqlite3 ${getGlyphs().dash} ships its own SQLite (FTS5)`)
-        : chalk.green(`node:sqlite ${getGlyphs().dash} built-in (full WAL)`);
+      // The one SQLite backend in SpecShip-lite (REQ-LITE-002.A4).
+      void backend;
+      const backendLabel = chalk.green(`node:sqlite ${getGlyphs().dash} built-in (full WAL)`);
       console.log(`  Backend:   ${backendLabel}`);
       // Effective journal mode: 'wal' means concurrent reads never block on a
       // writer; anything else means they can ("database is locked"). node:sqlite
@@ -1210,36 +1125,6 @@ program
     }
   });
 
-/**
- * specship statusline
- *
- * Reads Claude Code's status-line JSON on stdin and prints ONE composable
- * segment on stdout (sync state · backend health · session calls · active
- * run). Resolves entirely from cache files — never opens the database — so it
- * stays within the sub-second status-line render budget (SHIP-STATUSLINE-DOC).
- * Append it to your own status-line script.
- */
-program
-  .command('statusline')
-  .description('Print a SpecShip status-line segment (Claude-only surface — reads the status-line JSON the agent pipes on stdin)')
-  .action(async () => {
-    const { buildSegment } = await import('../statusline/index');
-    let raw = '';
-    try {
-      const chunks: Buffer[] = [];
-      for await (const c of process.stdin) chunks.push(c as Buffer);
-      raw = Buffer.concat(chunks).toString('utf-8');
-    } catch {
-      /* no stdin — buildSegment falls back to cwd */
-    }
-    // buildSegment never throws; print the segment with no trailing newline so
-    // a composing script controls line layout.
-    process.stdout.write(buildSegment(raw));
-  });
-
-/**
- * specship query <search>
- */
 program
   .command('query <search>')
   .description('Search for symbols in the codebase')
@@ -1517,6 +1402,35 @@ function printFileTree(
 }
 
 /**
+ * specship ingest [path] — one-shot transcript ingest (SpecShip-lite replaces
+ * the dashboard's background watcher with this command; REQ-LITE-003).
+ */
+program
+  .command('ingest [path]')
+  .description('Ingest coding-agent session transcripts into the local store (sessions, prompts, tool calls, cost)')
+  .option('-v, --verbose', 'Log each transcript file')
+  .option('-j, --json', 'Print the ingest stats as JSON')
+  .action(async (pathArg: string | undefined, options: { verbose?: boolean; json?: boolean }) => {
+    const projectPath = resolveProjectPath(pathArg);
+    if (!isInitialized(projectPath)) {
+      error(`SpecShip not initialized in ${projectPath}. Run \`specship init\` first.`);
+      process.exit(1);
+    }
+    const { default: SpecShip } = await loadSpecShip();
+    const cg = await SpecShip.open(projectPath);
+    try {
+      const stats = cg.ingestTranscripts({ verbose: options.verbose });
+      if (options.json) {
+        console.log(JSON.stringify(stats, null, 2));
+      } else {
+        success(`Ingested ${stats.promptsInserted} prompts and ${stats.toolCallsInserted} tool calls from ${stats.filesScanned} transcript files (${stats.durationMs} ms)`);
+      }
+    } finally {
+      cg.close();
+    }
+  });
+
+/**
  * specship reflect
  *
  * Run a reflection pass over the ingested Claude Code transcripts and print the
@@ -1612,7 +1526,7 @@ program
       // pass mined nothing new — they are what apply/dismiss act on.
       if (result.open.length === 0) {
         info('No proposals yet — not enough signal in the ingested transcripts.');
-        info('Tip: run the dashboard with `specship desktop --ingest` to build transcript history.');
+        info('Tip: run `specship ingest` to build transcript history.');
         cg.destroy();
         return;
       }
@@ -2077,12 +1991,21 @@ program
         const { preloadCommitGrammars } = await import('../spec-lint/commit-suggestions');
         await preloadCommitGrammars(projectRoot);
       }
-      const { output, exitCode } = runLintCli(
-        [...(paths ?? []), ...(options.json ? ['--json'] : []), ...(options.suggest === false ? ['--no-suggest'] : [])],
-        { projectRoot }
-      );
-      console.log(output);
-      if (exitCode !== 0) process.exit(exitCode);
+      // The property rules that need the graph (PROP-DOC) use the index when
+      // the project has one; without it they check only that targets exist.
+      const { openIndexCodeView } = await import('../properties/open-index');
+      const opened = await openIndexCodeView(projectRoot);
+      let result: { output: string; exitCode: number };
+      try {
+        result = runLintCli(
+          [...(paths ?? []), ...(options.json ? ['--json'] : []), ...(options.suggest === false ? ['--no-suggest'] : [])],
+          { projectRoot, propertyCodeView: opened?.view ?? null }
+        );
+      } finally {
+        opened?.close();
+      }
+      console.log(result.output);
+      if (result.exitCode !== 0) process.exit(result.exitCode);
     } catch (err) {
       error(`lint failed: ${err instanceof Error ? err.message : String(err)}`);
       process.exit(1);
@@ -2090,52 +2013,40 @@ program
   });
 
 /**
- * design.md (DESIGNMD-DOC). `extract` turns a Claude Design snapshot or a
- * Figma export into a pixel-exact reference; `check` fails one that is
- * incomplete, stale or vague. File-based, needs no index.
+ * specship properties <harvest|ledger|prompt> <REQ-ID> — the property
+ * contract's discovery tools (PROP-DOC). Logic lives in src/properties/cli.ts.
  */
 program
-  .command('design <action> [paths...]')
-  .description('design.md reference: extract <source...> [--out|--update <design.md>] | check <design.md> | verify <build.html> --against <design.md>')
-  .option('-p, --path <path>', 'Project path (paths are resolved against it; defaults to cwd)')
-  .option('-o, --out <file>', 'extract: write a new design.md')
-  .option('-u, --update <file>', 'extract: refresh the generated block of an existing design.md')
-  .option('-t, --title <title>', 'extract --out: the design title')
-  .option('--origin <link>', 'extract --out: where the design came from (claude.ai/design or figma.com link)')
-  .option('-j, --json', 'check: output as JSON')
-  .option('-a, --against <file>', 'verify: the design.md to compare the build with')
-  .action(async (action: string, paths: string[], options: { path?: string; out?: string; update?: string; title?: string; origin?: string; json?: boolean; against?: string }) => {
-    const projectRoot = resolveProjectPath(options.path);
-    const { runDesignExtractCli, runDesignCheckCli, runDesignVerifyCli } = await import('../design-md/check');
-    const flags = (pairs: [string, string | undefined][]): string[] =>
-      pairs.flatMap(([k, v]) => (v ? [k, v] : []));
-    let result: { output: string; exitCode: number };
-    if (action === 'extract') {
-      result = runDesignExtractCli(
-        [...(paths ?? []), ...flags([['--out', options.out], ['--update', options.update], ['--title', options.title], ['--origin', options.origin]])],
-        { projectRoot },
-      );
-    } else if (action === 'check') {
-      result = runDesignCheckCli([...(paths ?? []), ...(options.json ? ['--json'] : [])], { projectRoot });
-    } else if (action === 'verify') {
-      result = runDesignVerifyCli([...(paths ?? []), ...flags([['--against', options.against]])], { projectRoot });
-    } else {
-      error(`unknown design action "${action}" — use extract, check or verify`);
+  .command('properties <action> <requirementId>')
+  .description('Property discovery for a requirement: harvest its signals, check or write its ledger, or print the discovery / critic prompt')
+  .option('-p, --path <path>', 'Project path (defaults to cwd)')
+  .option('-j, --json', 'Output as JSON (harvest, ledger)')
+  .option('--write', 'ledger: write the skeleton, keeping existing dispositions')
+  .option('--critic', 'prompt: print the critic prompt with the ledger')
+  .action(async (action: string, requirementId: string, options: { path?: string; json?: boolean; write?: boolean; critic?: boolean }) => {
+    const projectRoot = options.path ? path.resolve(options.path) : process.cwd();
+    try {
+      const { runPropertiesCli } = await import('../properties/cli');
+      const { openIndexCodeView } = await import('../properties/open-index');
+      const opened = await openIndexCodeView(projectRoot);
+      let result: { output: string; exitCode: number };
+      try {
+        result = runPropertiesCli(
+          [action, requirementId, ...(options.json ? ['--json'] : []), ...(options.write ? ['--write'] : []), ...(options.critic ? ['--critic'] : [])],
+          { projectRoot, codeView: opened?.view ?? null }
+        );
+      } finally {
+        opened?.close();
+      }
+      console.log(result.output);
+      if (result.exitCode !== 0) process.exit(result.exitCode);
+    } catch (err) {
+      error(`properties failed: ${err instanceof Error ? err.message : String(err)}`);
       process.exit(1);
     }
-    console.log(result.output);
-    if (result.exitCode !== 0) process.exit(result.exitCode);
   });
 
-/**
- * specship knowledge <action> — the knowledge layer (KNOWLEDGE-DOC).
- *   stale            external facts whose dependency version changed (REQ-KNOW-002/006)
- *   check            enforced rules → violations (REQ-KNOW-003)
- *   proposals        pending proposals drafted by the implement workflow (REQ-KNOW-004)
- *   apply <id>       move a confirmed proposal into specs/domain/ (human-only)
- *   reject <id>      delete a proposal
- * File-based: needs no index, so it runs in CI and inside run worktrees.
- */
+
 program
   .command('knowledge <action> [id]')
   .description('Knowledge layer: stale | check | proposals | apply <id> | reject <id>')
@@ -2226,7 +2137,16 @@ program
     const projectRoot = options.path ? path.resolve(options.path) : process.cwd();
     try {
       const { assessReadinessFromFile, formatEvidencePlan } = await import('../spec-quality/readiness');
-      const result = assessReadinessFromFile(projectRoot, specId);
+      // An index at this exact root, when present, lets the property rules
+      // resolve targets (PROP-DOC); a worktree has none and stays file-based.
+      const { openIndexCodeView } = await import('../properties/open-index');
+      const opened = await openIndexCodeView(projectRoot);
+      let result: ReturnType<typeof assessReadinessFromFile>;
+      try {
+        result = assessReadinessFromFile(projectRoot, specId, new Set(), opened?.view ?? null);
+      } finally {
+        opened?.close();
+      }
       console.log(options.json ? JSON.stringify(result, null, 2) : formatEvidencePlan(result));
       if (!result.ready) process.exit(1);
     } catch (err) {
@@ -2271,8 +2191,8 @@ program
  */
 program
   .command('verify')
-  .description('Ingest a test report (vitest JSON) and promote/demote spec test links from it')
-  .requiredOption('--report <file>', 'Path to the test report (vitest `--reporter=json` output)')
+  .description('Ingest a test report (vitest JSON, JUnit XML or go test -json) and promote/demote spec test links from it')
+  .requiredOption('--report <file>', 'Test report file, or a directory of JUnit XML reports (format detected from content)')
   .option('-p, --path <path>', 'Project path')
   .option('-j, --json', 'Output as JSON')
   .option('--run-id <id>', 'Identifier recorded as the run behind the verdict')
@@ -2329,6 +2249,94 @@ program
       cg.destroy();
     } catch (err) {
       error(`verify failed: ${err instanceof Error ? err.message : String(err)}`);
+      process.exit(1);
+    }
+  });
+
+/**
+ * specship stack detect|test (STACK-RUN-DOC, REQ-STACK-001/005)
+ *
+ * `detect` names the project's stack and its lanes; `test` runs the test lane,
+ * leaves the report in the artifacts dir and prints the VERIFY_RESULT /
+ * VERIFY_REPORT markers the spec-implement verify step routes on.
+ */
+program
+  .command('stack <action>')
+  .description('Detect the project\'s test stack (detect) or run its test lane and leave a report (test)')
+  .option('-p, --path <path>', 'Project path')
+  .option('-j, --json', 'Output as JSON')
+  .option('--artifacts <dir>', 'Where the test report goes (default: $SPECSHIP_ARTIFACTS_DIR, else .specship/reports)')
+  .action(async (action: string, options: { path?: string; json?: boolean; artifacts?: string }) => {
+    const projectPath = resolveProjectPath(options.path);
+    const { detectStack } = await import('../stacks/registry');
+    if (action === 'detect') {
+      const { runner, alsoMatched } = detectStack(projectPath);
+      if (options.json) {
+        console.log(JSON.stringify({ stack: runner?.id ?? 'none', runner, alsoMatched: alsoMatched.map((r) => r.id) }, null, 2));
+        return;
+      }
+      if (!runner) {
+        console.log('stack: none (no maven, go, python or node test stack found)');
+        return;
+      }
+      console.log(`stack: ${runner.id} — ${runner.displayName}`);
+      for (const [lane, l] of Object.entries(runner.lanes)) {
+        console.log(`  ${lane.padEnd(9)} ${l.tier.padEnd(4)} ${l.argv.join(' ')}  ${chalk.dim(`(${l.tools.join(', ')})`)}`);
+      }
+      console.log(`  report    ${runner.report.format}`);
+      if (alsoMatched.length) console.log(chalk.dim(`  also matched: ${alsoMatched.map((r) => r.id).join(', ')}`));
+      return;
+    }
+    if (action !== 'test') {
+      error(`Unknown stack action "${action}" — use detect or test`);
+      process.exit(1);
+    }
+    const { runStackTests, verifyMarkers } = await import('../stacks/run');
+    const artifactsDir = options.artifacts ?? process.env.SPECSHIP_ARTIFACTS_DIR ?? undefined;
+    const result = runStackTests({
+      projectRoot: projectPath,
+      artifactsDir,
+      onOutput: options.json ? undefined : (t) => process.stderr.write(t.endsWith('\n') ? t : `${t}\n`),
+    });
+    if (options.json) {
+      console.log(JSON.stringify(result, null, 2));
+    } else {
+      let commit: string | undefined;
+      try {
+        const { execFileSync } = require('child_process') as typeof import('child_process');
+        commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: projectPath, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || undefined;
+      } catch {
+        commit = undefined;
+      }
+      for (const line of verifyMarkers(result, commit)) console.log(line);
+    }
+    if (result.result !== 'ran-and-passed' && result.result !== 'skipped') process.exit(1);
+  });
+
+/**
+ * specship evidence <REQ-ID...> — the lite property tier (PEVID-DOC,
+ * REQ-PEVID-005): run each declared property's test alone with 100 tries and a
+ * per-commit seed, measure reach, score generator health and fail-first, and
+ * print one of held / falsified / vacuous / unrun per property plus the
+ * PROPERTY_EVIDENCE_RESULT marker. Logic lives in src/properties/evidence/.
+ */
+program
+  .command('evidence <requirementIds...>')
+  .description('Run the lite property tier for requirements: held / falsified / vacuous / unrun per property, with reach, discards and seed')
+  .option('-p, --path <path>', 'Project path')
+  .option('-j, --json', 'Output as JSON')
+  .option('--fail-first', 'Tests-first stage: record whether each property fails before the code exists (a pass makes it vacuous)')
+  .action(async (requirementIds: string[], options: { path?: string; json?: boolean; failFirst?: boolean }) => {
+    const projectPath = resolveProjectPath(options.path);
+    try {
+      const { runEvidenceTier } = await import('../properties/evidence/cli');
+      const { evidencePassed } = await import('../properties/evidence/tier');
+      const { formatEvidence } = await import('../properties/evidence/format');
+      const report = await runEvidenceTier({ projectPath, tier: 'lite', requirementIds, failFirst: options.failFirst });
+      console.log(options.json ? JSON.stringify(report, null, 2) : formatEvidence(report));
+      if (!evidencePassed(report)) process.exit(1);
+    } catch (err) {
+      error(`evidence failed: ${err instanceof Error ? err.message : String(err)}`);
       process.exit(1);
     }
   });
@@ -2414,7 +2422,10 @@ program
   .option('--strict', 'Treat every check as gating for this run only (nothing read from or written to config)')
   .option('--enable-gate <checks...>', 'Persist gating for the named checks into specship.config.json, then run the gate')
   .option('--since <ref>', 'Evaluate only requirements whose links or spec files touch files changed since <ref> (drift + behaviour; fitness and maintainability stay repo-global), and report links that resolved at <ref> but this branch broke (branchBroken)')
-  .action(async (pathArg: string | undefined, options: { json?: boolean; strict?: boolean; enableGate?: string[]; since?: string }) => {
+  .option('--full', 'Also run the full property tier: every property in the repo with 1,000 tries, and mutation (bite) for property targets changed since --since')
+  .option('--nightly', 'With --full: 10,000 tries, a random recorded seed, and mutation for every property target')
+  .option('--mutation-report <path>', 'With --full: read this mutation report (Stryker JSON, PIT mutations.xml, gremlins JSON) instead of running the mutation lane')
+  .action(async (pathArg: string | undefined, options: { json?: boolean; strict?: boolean; enableGate?: string[]; since?: string; full?: boolean; nightly?: boolean; mutationReport?: string }) => {
     const projectPath = resolveProjectPath(pathArg);
     try {
       if (!isInitialized(projectPath)) {
@@ -2467,10 +2478,26 @@ program
         ? cg.getEnforce(enforce.strictEnforceConfig(), scope)
         : cg.getEnforce(undefined, scope);
 
+      // The full property tier (PEVID-DOC, REQ-PEVID-007): every property,
+      // many tries, bite for the targets changed since --since.
+      let evidence: import('../properties/evidence/tier').EvidenceReport | undefined;
+      if (options.full || options.nightly) {
+        const { runEvidenceTier } = await import('../properties/evidence/cli');
+        const { createIndexCodeView } = await import('../properties/code-view');
+        evidence = await runEvidenceTier({
+          projectPath,
+          tier: options.nightly ? 'nightly' : 'full',
+          changedFiles: scope?.changedFiles ?? [],
+          mutationReport: options.mutationReport,
+          codeView: createIndexCodeView(cg),
+        });
+      }
+      const evidenceOk = !evidence || (await import('../properties/evidence/tier')).evidencePassed(evidence);
+
       if (options.json) {
-        console.log(JSON.stringify(r, null, 2));
+        console.log(JSON.stringify(evidence ? { ...r, propertyEvidence: evidence } : r, null, 2));
         cg.destroy();
-        process.exit(r.passed ? 0 : 1);
+        process.exit(r.passed && evidenceOk ? 0 : 1);
       }
 
       console.log(chalk.bold('\nEnforcement gate\n'));
@@ -2493,6 +2520,15 @@ program
         if (!c.passed && c.findings.length > 8) console.log(chalk.dim(`        …and ${c.findings.length - 8} more`));
       }
       console.log();
+      if (evidence) {
+        const { formatEvidence } = await import('../properties/evidence/format');
+        console.log(`${formatEvidence(evidence)}\n`);
+      }
+      if (r.passed && !evidenceOk) {
+        error(`Property evidence: ${evidence!.result} — only held properties count in the full tier.`);
+        cg.destroy();
+        process.exit(1);
+      }
       if (r.passed) {
         success(r.gatedFailures.length === 0 && r.checks.some((c) => c.gating)
           ? 'All gating checks pass.'
@@ -2526,125 +2562,6 @@ program
 /**
  * specship serve
  */
-interface DesktopOptions {
-  path?: string;
-  port?: string;
-  host?: string;
-  ingest?: boolean;
-  webDir?: string;
-  web?: boolean;
-  watch?: boolean;
-  mcp?: boolean;
-}
-
-/**
- * `specship desktop` (DESKTOP-CMD-DOC, REQ-DESKTOP-CMD-001): boot the
- * in-process Fastify server + built desktop SPA, optionally also starting
- * MCP stdio (`--mcp`) against the resolved project. This is the behavior the
- * retired `serve --ui` branch carried, now under its own verb.
- */
-async function runDesktop(options: DesktopOptions): Promise<void> {
-  const projectPath = options.path ? resolveProjectPath(options.path) : undefined;
-
-  // Commander sets watch=false when --no-watch is passed. Route it through
-  // the same env-var chokepoint the watcher and MCP server already honor.
-  if (options.watch === false) {
-    process.env.SPECSHIP_NO_WATCH = '1';
-  }
-
-  try {
-    // Project root resolution:
-    //   1. `-p <path>` if passed.
-    //   2. The current cwd if it has been `specship init`-ed.
-    //   3. Most-recently-touched initialized project under
-    //      ~/.claude/projects/ — so a user who runs `specship desktop`
-    //      from anywhere lands on the project they were last active in.
-    //   4. None — server boots projectless, the desktop picker prompts
-    //      the user to choose one (analytics endpoints return 409 until
-    //      a primary exists).
-    let root: string | null = null;
-    if (projectPath) {
-      root = projectPath;
-      if (!isInitialized(root)) {
-        error(`SpecShip not initialized in ${root}. Run \`specship init -i\` first.`);
-        process.exit(1);
-      }
-    } else if (isInitialized(process.cwd())) {
-      root = process.cwd();
-    } else {
-      root = await (await import('../agents/recent-project')).pickRecentInitializedProject();
-    }
-
-    const port = options.port ? parseInt(options.port, 10) : 4242;
-    const host = options.host ?? '127.0.0.1';
-
-    // Lazy-load the server package via dist path. The npm bin is
-    // packaged with the server already built under
-    // node_modules/@specship/specship-server, OR (dev) the
-    // sibling server/dist directory.
-    const { createServer } = await loadServerPackage();
-
-    // The dashboard is the built desktop SPA, served in-process by the
-    // server itself (REQ-DESKTOP-033 — the server-rendered dashboard
-    // retired). `--no-web` opts out to run API-only.
-    const serveUi = options.web !== false;
-    // Resolve the SPA static dir:
-    //   - headless (--no-web): no SPA.
-    //   - otherwise the built SPA — explicit --web-dir, else auto-detect
-    //     the bundled ui/dist (webDir === undefined triggers the probe).
-    const webDir = !serveUi ? null : (options.webDir ?? undefined);
-
-    // The JSONL ingest watcher now starts in-process inside createServer
-    // when `ingest: true`. The server owns its lifecycle; CLI just toggles.
-    const handle = await createServer({
-      projectRoot: root ?? undefined,
-      host,
-      port,
-      ingest: options.ingest !== false,
-      webDir,
-      verbose: false,
-    });
-    console.error(chalk.bold('\nSpecShip Desktop server\n'));
-    console.error(chalk.green(getGlyphs().ok) + ` HTTP API: ${handle.url}`);
-    if (root) {
-      console.error(chalk.dim(`  project: ${root}`));
-    } else {
-      console.error(chalk.yellow(getGlyphs().warn) + ' no primary project — pick one in the dashboard');
-      console.error(chalk.dim('  analytics endpoints will return 409 until one is selected'));
-    }
-    if (serveUi) {
-      console.error(chalk.green(getGlyphs().ok) + ` Dashboard: ${handle.url}/`);
-    }
-    if (options.ingest !== false) {
-      console.error(chalk.dim(`  Transcript ingest watcher active (${agentNames()})`));
-    }
-    if (options.mcp) {
-      if (!root) {
-        console.error(chalk.yellow(getGlyphs().warn) + ' --mcp needs an initialized project — skipping MCP stdio');
-      } else {
-        // Also start MCP stdio in this process. The two are unrelated
-        // surfaces hitting the same specship instance, both safe under WAL.
-        const { MCPServer } = await import('../mcp/index');
-        const mcp = new MCPServer(root);
-        void mcp.start();
-        console.error(chalk.green(getGlyphs().ok) + ' MCP stdio: running');
-      }
-    }
-
-    const shutdown = async () => {
-      console.error(chalk.dim('shutting down…'));
-      await handle.stop();
-      process.exit(0);
-    };
-    process.on('SIGINT', () => { void shutdown(); });
-    process.on('SIGTERM', () => { void shutdown(); });
-    // Server now runs until terminated.
-  } catch (err) {
-    error(`Failed to start desktop server: ${err instanceof Error ? err.message : String(err)}`);
-    process.exit(1);
-  }
-}
-
 program
   .command('suppressions [path]')
   .description('Scan the change under review for newly introduced lint/type suppression comments (noqa, eslint-disable, @ts-ignore, …); exits non-zero when any were added')
@@ -2685,11 +2602,11 @@ program
   // `--ui` (and its companions) moved to `specship desktop` (DESKTOP-CMD-DOC,
   // REQ-DESKTOP-CMD-002). Kept as HIDDEN options so the invocation errors with
   // a pointer to the new command instead of commander's bare "unknown option".
-  .addOption(new Option('--ui', 'Moved to `specship desktop`').hideHelp())
-  .addOption(new Option('--port <n>', 'Moved to `specship desktop`').hideHelp())
-  .addOption(new Option('--host <h>', 'Moved to `specship desktop`').hideHelp())
-  .addOption(new Option('--ingest', 'Moved to `specship desktop`').hideHelp())
-  .addOption(new Option('--web-dir <path>', 'Moved to `specship desktop`').hideHelp())
+  .addOption(new Option('--ui', 'Removed in SpecShip-lite').hideHelp())
+  .addOption(new Option('--port <n>', 'Removed in SpecShip-lite').hideHelp())
+  .addOption(new Option('--host <h>', 'Removed in SpecShip-lite').hideHelp())
+  .addOption(new Option('--ingest', 'Removed in SpecShip-lite').hideHelp())
+  .addOption(new Option('--web-dir <path>', 'Removed in SpecShip-lite').hideHelp())
   .option('--no-watch', 'Disable the file watcher (no auto-sync; useful on slow filesystems like WSL2 /mnt drives)')
   .action(async (options: { path?: string; mcp?: boolean; ui?: boolean; port?: string; host?: string; ingest?: boolean; webDir?: string; watch?: boolean }) => {
     const projectPath = options.path ? resolveProjectPath(options.path) : undefined;
@@ -2697,7 +2614,7 @@ program
     // The dashboard moved to its own verb (REQ-DESKTOP-CMD-002.A1): fail loud
     // with a pointer rather than silently ignoring a UI-only flag.
     if (options.ui || options.port || options.host || options.ingest || options.webDir) {
-      error('The dashboard moved to its own command. Run `specship desktop` (see `specship desktop --help`).');
+      error('The dashboard is not part of SpecShip-lite; fleet views live on the metrics backend.');
       process.exit(1);
     }
 
@@ -2744,26 +2661,6 @@ program
       error(`Failed to start server: ${err instanceof Error ? err.message : String(err)}`);
       process.exit(1);
     }
-  });
-
-/**
- * specship desktop (DESKTOP-CMD-DOC) — the local dashboard + HTTP API, the
- * surface formerly reached via `serve --ui`.
- */
-program
-  .command('desktop')
-  .description('Start the SpecShip Desktop dashboard + HTTP API (binds 127.0.0.1)')
-  .option('-p, --path <path>', 'Project path (default: cwd, else your most recent initialized project)')
-  .option('--port <n>', 'HTTP port (default 4242)')
-  .option('--host <h>', 'HTTP bind host (default 127.0.0.1)')
-  .option('--ingest', 'Enable the agent transcript watcher (every supported agent)', true)
-  .option('--no-ingest', 'Disable the agent transcript watcher')
-  .option('--web-dir <path>', 'Path to a built desktop SPA (index.html lives here); auto-detected by default from the bundled ui/dist')
-  .option('--no-web', 'Run headless (API only, no dashboard SPA)')
-  .option('--no-watch', 'Disable the file watcher (no auto-sync; useful on slow filesystems like WSL2 /mnt drives)')
-  .option('--mcp', 'Also start the MCP stdio server against the resolved project')
-  .action(async (options: DesktopOptions) => {
-    await runDesktop(options);
   });
 
 /**
@@ -3197,26 +3094,21 @@ program
  */
 program
   .command('install')
-  .description('Install the specship MCP server into your coding agent (choose one with --target)')
+  .description(`Install the specship MCP server, hooks, commands and skill into ${DEFAULT_HOST_TRAITS.displayName}`)
   .option('-l, --location <where>', 'Install location: "global" or "local". Default: prompt (local)')
   .option('-y, --yes', 'Non-interactive: defaults to --location=local (the only question an interactive install asks)')
-  .option('--no-permissions', 'Skip writing the auto-allow permissions list (written by default)')
-  .option('--sdd', '(default) Install the spec-driven-development governance tier (spec/authoring/review/design commands + the spec-author nudge hook)')
+  .option('--sdd', '(default) Install the spec-driven-development governance tier (spec/check/learn/day commands, the spec-author skill + the spec-author nudge hook)')
   .option('--no-sdd', 'Skip the governance tier — retrieval-only install (the pre-0.18 default)')
   .option('--path <repo>', 'Target repo to wire and initialize (default: current directory). Project-local files and the .specship index land there')
   .option('--with-jira', 'Enable the optional JIRA integration (talks to your Atlassian instance; off by default — the core install is 100% local)')
-  .option('--with-designer', 'Enable the optional Designer integration (EXPERIMENTAL — drives claude.ai/design via a debug Chrome session and may break without notice; off by default)')
-  .option('--statusline', '(default; Claude-only surface) Wire the SpecShip status-line segment; never overwrites an existing status line')
-  .option('--skip-statusline', 'Do not add the status-line segment (it is added by default)')
+  .option('--with-confluence', 'Enable the optional Confluence Data Center tools (preview, and a confirmed publish of approved specs; off by default)')
+  .option('--with-telemetry', 'Also register the specship-telemetry MCP server (sends quality reports to your metrics backend once configured; off by default)')
   .option('--skip-index', 'Do not index the current project (it is indexed by default)')
-  .option('--print-config', 'Print the target agent\'s MCP config snippet and exit (no file writes); pick the agent with --target')
-  // -t/--target SELECTS the agents to wire (GEMINI-TARGET-DOC, REQ-GEMINI-002)
-  // and also picks the snippet --print-config prints. The legacy spellings
-  // ("claude" / "auto" / "all" / "none") keep their Claude-only meanings, so
-  // existing invocations — including our own offline-install scripts — behave
-  // exactly as before.
-  .option('-t, --target <ids>', 'Agents to wire, comma-separated: "claude" (default) | "gemini" | "claude,gemini". Also selects the snippet `--print-config` prints. Legacy: "auto"/"all" = claude, "none" = skip')
-  .option('--trust', `Gemini only (REQ-GEMINI-009): write ~/${hostTraitsFor('gemini').configDir}/policies/specship.toml auto-allowing SpecShip's read-only tools. Opt-in — an admin policy still wins and run_shell_command is unaffected`)
+  .option('--print-config', `Print the ${DEFAULT_HOST_TRAITS.displayName} MCP config snippet and exit (no file writes)`)
+  // SpecShip-lite has one target (REQ-LITE-006): "gemini" (default; "auto" /
+  // "all" mean the same) or "none" to skip. Any other id exits non-zero.
+  .option('-t, --target <id>', 'Agent to wire: "gemini" (default and only target; "auto"/"all" mean the same) | "none" = skip')
+  .option('--trust', `(REQ-GEMINI-009) Write ~/${hostTraitsFor('gemini').configDir}/policies/specship.toml auto-allowing SpecShip's read-only tools. Opt-in — an admin policy still wins and run_shell_command is unaffected`)
   // REQ-AGENTSWITCH-006.A3: reinstall for every recorded agent. Run by
   // `specship update` (through the new binary) and the bundle installer; exits
   // 3 when nothing is recorded so the bundle installer can fall back.
@@ -3226,12 +3118,10 @@ program
     target?: string;
     location?: string;
     yes?: boolean;
-    permissions?: boolean;
     sdd?: boolean;
     withJira?: boolean;
-    withDesigner?: boolean;
-    statusline?: boolean;
-    skipStatusline?: boolean;
+    withConfluence?: boolean;
+    withTelemetry?: boolean;
     skipIndex?: boolean;
     trust?: boolean;
     printConfig?: boolean;
@@ -3254,11 +3144,15 @@ program
 
     if (opts.printConfig) {
       const loc = (opts.location === 'local' ? 'local' : 'global') as 'global' | 'local';
-      // A registered target id prints that target's snippet; any other value
-      // (including the vestigial "auto" / "all" / "none") prints the default
-      // host's, so existing invocations print exactly what they printed before.
-      const { getTarget } = await import('../installer/targets/registry');
-      const target = getTarget(String(opts.target ?? '')) ?? getTarget(DEFAULT_HOST_TRAITS.id)!;
+      // One target (REQ-LITE-006): an unknown id is an error, as for install.
+      const { resolveInstallTargets } = await import('../installer');
+      let target;
+      try {
+        target = resolveInstallTargets(opts.target === 'none' ? undefined : opts.target)[0]!;
+      } catch (err) {
+        error(err instanceof Error ? err.message : String(err));
+        process.exit(1);
+      }
       process.stdout.write(target.printConfig(loc));
       return;
     }
@@ -3282,38 +3176,18 @@ program
       process.exit(1);
     }
     try {
-      // Commander's `--no-permissions` makes `opts.permissions === false`;
-      // omitting the flag leaves it `true` (the positive-form default), which
-      // we must forward as `undefined` — "user did not override" — so the
-      // installer can tell a default from an explicit choice and name the
-      // defaults in its summary (REQ-SLIM-003.A2).
-      const explicitNoPermissions = opts.permissions === false;
-      const autoAllow: boolean | undefined = explicitNoPermissions ? false : undefined;
-
-      // Status line: default ON, never prompted (REQ-SLIM-003.A1).
-      // `--skip-statusline` is the opt-out; `--statusline` is now a no-op
-      // affirmation kept for compatibility (REQ-SLIM-003.A3). Distinct flag
-      // names (rather than `--no-statusline`) dodge commander's `--no-*`
-      // default-true coupling.
-      const statusLine: boolean | undefined = opts.skipStatusline
-        ? false
-        : opts.statusline
-          ? true
-          : undefined;
-
       const outcome = await runInstallerWithOptions({
         target: opts.target,
         location: opts.location as 'global' | 'local' | undefined,
-        autoAllow,
         // SDD/governance is default-ON (INSTALL-WEDGE-DOC v2): commander's
         // --no-sdd sets opts.sdd=false; otherwise install the full surface.
         sdd: opts.sdd === false ? false : true,
         withJira: opts.withJira === true ? true : undefined,
-        withDesigner: opts.withDesigner === true ? true : undefined,
-        statusLine,
+        withConfluence: opts.withConfluence === true ? true : undefined,
+        withTelemetry: opts.withTelemetry === true ? true : undefined,
         // REQ-AUDFIX-001: a local install must honor --skip-index too.
         skipIndex: opts.skipIndex === true,
-        // REQ-GEMINI-009: strictly opt-in, no prompt. Claude target ignores it.
+        // REQ-GEMINI-009: strictly opt-in, no prompt.
         trust: opts.trust === true ? true : undefined,
         yes: opts.yes,
       });
@@ -3349,10 +3223,6 @@ program
       if (doIndex && !outcome?.indexed) {
         const { describeInstallDefaults } = await import('../installer/install-defaults');
         for (const line of describeInstallDefaults({
-          statusLine: 'skipped',
-          statusLineDefaulted: false,
-          autoAllow: false,
-          autoAllowDefaulted: false,
           index: 'indexed',
           indexDefaulted: true,
         })) {
@@ -3709,7 +3579,7 @@ program
   .option('-l, --location <where>', 'With --keep-data: which wiring to remove ("global" or "local")')
   .option('--local', 'Only unwire this project (same as --keep-data --location local); keeps indexes, data and the binary')
   .option('--global', 'Only unwire the user-wide install (same as --keep-data --location global); keeps indexes, data and the binary')
-  .option('-t, --target <ids>', 'Agents to unwire: "claude" | "gemini" | "claude,gemini". With --keep-data/--local/--global the default is claude; a full purge with no --target unwires every agent')
+  .option('-t, --target <id>', 'Agent to unwire: "gemini" (the only target; "auto"/"all" mean the same) | "none" = skip')
   .action(async (opts: {
     target?: string;
     location?: string;
@@ -4520,8 +4390,11 @@ program
                 let announced = false;
                 while (!TERMINAL_RUN_STATUSES.has(current)) {
                   if (current === 'paused' && !announced) {
+                    // With --json the notice goes to stderr so the saved JSON parses (REQ-BASE-008.A2).
+                    const notice = `  ${runId} is paused — approve it with \`specship workflow approve ${runId}\`, then \`specship workflow resume ${runId}\``;
+                    if (options.json) process.stderr.write(`${notice}\n`);
                     // eslint-disable-next-line no-console
-                    console.log(`  ${runId} is paused — approve it with \`specship workflow approve ${runId}\`, then \`specship workflow resume ${runId}\``);
+                    else console.log(notice);
                     announced = true;
                   }
                   await sleep(5000);
@@ -4779,7 +4652,7 @@ jira
     } = await import('../jira');
     type JiraConfigShape = import('../jira').JiraConfig;
 
-    const clack = await importESM('@clack/prompts');
+    const clack = await loadPrompts();
     const cancelled = (v: unknown): boolean => clack.isCancel(v);
 
     // Fully-flagged (non-interactive) path: base URL + a complete credential set.
@@ -5409,6 +5282,16 @@ jira
       }
     },
   );
+
+/**
+ * specship telemetry … (TELEM-DOC): outbox, quality report, the
+ * specship-telemetry MCP server and the reference backend.
+ */
+registerTelemetryCommand(program);
+registerNexusCommand(program);
+registerBaselineCommand(program);
+// Phase 6: connectors, the four commands' CLI and the guard hooks (CONN-DOC, GATE-DOC, GUARD-DOC).
+registerPhase6Commands(program);
 
 // Parse and run
 program.parse();

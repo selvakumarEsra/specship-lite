@@ -33,11 +33,11 @@ describe('buildNode25BlockBanner', () => {
     expect(banner).toContain('Fatal process out of memory: Zone');
   });
 
-  it('points users to Node 22 LTS via nvm and Homebrew', () => {
+  it('points users to Node 24 LTS via nvm and Homebrew', () => {
     const banner = buildNode25BlockBanner('25.7.0');
-    expect(banner).toContain('Node.js 22 LTS');
-    expect(banner).toContain('nvm install 22');
-    expect(banner).toContain('brew install node@22');
+    expect(banner).toContain('Node.js 24 LTS');
+    expect(banner).toContain('nvm install 24');
+    expect(banner).toContain('brew install node@24');
   });
 
   it('documents the SPECSHIP_ALLOW_UNSAFE_NODE override', () => {
@@ -59,18 +59,18 @@ describe('buildNodeTooOldBanner', () => {
     );
   });
 
-  it('REQ-AUDFIX-007.A1: states the 22.5 floor', () => {
-    expect(MIN_NODE_MAJOR).toBe(22);
-    expect(MIN_NODE_MINOR).toBe(5);
-    expect(MIN_NODE_VERSION).toBe('22.5');
-    expect(buildNodeTooOldBanner('22.4.0')).toContain('requires Node.js 22.5 or newer');
+  it('REQ-LITE-002.A3: states the Node 24 floor', () => {
+    expect(MIN_NODE_MAJOR).toBe(24);
+    expect(MIN_NODE_MINOR).toBe(0);
+    expect(MIN_NODE_VERSION).toBe('24.0');
+    expect(buildNodeTooOldBanner('22.12.0')).toContain('requires Node.js 24.0 or newer');
   });
 
-  it('points users to Node 22 LTS via nvm and Homebrew', () => {
+  it('points users to Node 24 LTS via nvm and Homebrew', () => {
     const banner = buildNodeTooOldBanner('16.0.0');
-    expect(banner).toContain('Node.js 22 LTS');
-    expect(banner).toContain('nvm install 22');
-    expect(banner).toContain('brew install node@22');
+    expect(banner).toContain('Node.js 24 LTS');
+    expect(banner).toContain('nvm install 24');
+    expect(banner).toContain('brew install node@24');
   });
 
   it('documents the SPECSHIP_ALLOW_UNSAFE_NODE override', () => {
@@ -78,16 +78,16 @@ describe('buildNodeTooOldBanner', () => {
   });
 });
 
-describe('REQ-AUDFIX-007.A1 — the Node floor is 22.5 (major + minor)', () => {
-  it('REQ-AUDFIX-007.A1: blocks 22.4 and older', () => {
-    for (const v of ['22.4.1', '22.4.0', '22.0.0', '21.7.3', '20.19.0', '18.20.0', 'v20.0.0']) {
+describe('REQ-AUDFIX-007.A1 — the Node floor is 24 (REQ-LITE-002)', () => {
+  it('REQ-AUDFIX-007.A1: blocks Node 23 and older', () => {
+    for (const v of ['23.11.0', '22.12.0', '22.5.0', '21.7.3', '20.19.0', '18.20.0', 'v20.0.0']) {
       expect(isNodeTooOld(v)).toBe(true);
       expect(nodeFloorDecision(v, {})).toBe('block');
     }
   });
 
-  it('REQ-AUDFIX-007.A1: lets 22.5 and newer (below 25) through', () => {
-    for (const v of ['22.5.0', '22.5.1', '22.12.0', '23.0.0', '24.18.0', 'v22.5.0']) {
+  it('REQ-AUDFIX-007.A1: lets Node 24 through', () => {
+    for (const v of ['24.0.0', '24.18.0', 'v24.1.0']) {
       expect(isNodeTooOld(v)).toBe(false);
       expect(nodeFloorDecision(v, {})).toBe('ok');
     }
@@ -98,10 +98,10 @@ describe('REQ-AUDFIX-007.A1 — the Node floor is 22.5 (major + minor)', () => {
   });
 
   it('REQ-AUDFIX-007.A1: SPECSHIP_ALLOW_UNSAFE_NODE=1 still overrides the block (warn, continue)', () => {
-    expect(nodeFloorDecision('22.4.0', { SPECSHIP_ALLOW_UNSAFE_NODE: '1' })).toBe('warn');
+    expect(nodeFloorDecision('22.12.0', { SPECSHIP_ALLOW_UNSAFE_NODE: '1' })).toBe('warn');
     expect(nodeFloorDecision('20.0.0', { SPECSHIP_ALLOW_UNSAFE_NODE: '1' })).toBe('warn');
     // The override never changes the verdict for a supported version.
-    expect(nodeFloorDecision('22.5.0', { SPECSHIP_ALLOW_UNSAFE_NODE: '1' })).toBe('ok');
+    expect(nodeFloorDecision('24.0.0', { SPECSHIP_ALLOW_UNSAFE_NODE: '1' })).toBe('ok');
   });
 
   it('REQ-AUDFIX-007.A1: the CLI bootstrap routes the floor through nodeFloorDecision and exits on block', () => {
@@ -111,9 +111,9 @@ describe('REQ-AUDFIX-007.A1 — the Node floor is 22.5 (major + minor)', () => {
   });
 });
 
-describe('REQ-AUDFIX-007.A2 — every engines.node and CI job agree on >=22.5', () => {
+describe('REQ-AUDFIX-007.A2 — every engines.node and CI job agree on Node 24', () => {
   const root = path.join(__dirname, '..');
-  const ENGINES = '>=22.5.0 <25.0.0';
+  const ENGINES = '>=24.0.0 <25.0.0';
 
   it('REQ-AUDFIX-007.A2: package.json engines.node', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf-8'));

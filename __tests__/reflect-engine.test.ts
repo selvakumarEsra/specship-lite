@@ -5,14 +5,16 @@
  * classification, the persisted store's state machine + new-vs-seen tracking,
  * and the apply/preview/undo pipeline's idempotency, reversibility, and conflict
  * refusal. Apply tests drive the pure functions with a TEMP homeDir/projectRoot
- * so they never touch the real ~/.claude.
+ * so they never touch the real ~/.gemini. SpecShip-lite is Gemini-only
+ * (REQ-LITE-010.A5): with no host given, proposals target GEMINI.md,
+ * ~/.gemini/GEMINI.md and .gemini/settings.json — never a Claude path.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { DatabaseConnection } from '../src/db';
-import { CLAUDE_CODE_TRAITS, GEMINI_CLI_TRAITS } from '../src/activation/hook-output';
+import { GEMINI_CLI_TRAITS } from '../src/activation/hook-output';
 import { SqliteDatabase } from '../src/db/sqlite-adapter';
 import {
   mineProposals,
@@ -33,10 +35,15 @@ beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'specship-reflect-'));
   conn = DatabaseConnection.initialize(path.join(dir, 'test.db'));
   db = conn.getDb();
-  fs.mkdirSync(path.join(dir, 'home', '.claude', 'memory'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'home', '.gemini'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'proj'), { recursive: true });
   ctx = { projectRoot: path.join(dir, 'proj'), homeDir: path.join(dir, 'home') };
 });
+
+/** Gemini CLI has no memory-notes dir: portable rules are marked blocks here. */
+const userMemoryFile = () => path.join(ctx.homeDir, '.gemini', 'GEMINI.md');
+const isPortableRule = (x: { type: string; targetKind: string; targetPath: string }) =>
+  x.type === 'memory_rule' && x.targetKind === 'claude_md' && x.targetPath === userMemoryFile();
 
 afterEach(() => {
   try { conn.close(); } catch { /* ignore */ }
@@ -125,26 +132,27 @@ describe('reflect miner', () => {
     expect(mineProposals(db, ctx)).toEqual([]);
   });
 
-  it('proposes a project CLAUDE.md rule for repeated reads of one file (R1 → memory_rule)', () => {
+  it('proposes a project GEMINI.md rule for repeated reads of one file (R1 → memory_rule)', () => {
     seedSession('s1');
     const p = seedPrompt('s1', 'work');
     for (let i = 0; i < 11; i++) seedTool('s1', p, 'Read', 'src/big-file.ts');
     const props = mineProposals(db, ctx);
     const r1 = props.find((x) => x.type === 'memory_rule' && x.targetKind === 'claude_md');
     expect(r1).toBeTruthy();
-    expect(r1!.targetPath).toBe(path.join(ctx.projectRoot, 'CLAUDE.md'));
+    expect(r1!.targetPath).toBe(path.join(ctx.projectRoot, 'GEMINI.md'));
     expect(r1!.evidence.sessions).toContain('s1');
     expect(r1!.evidence.detail).toMatch(/× 11/);
   });
 
-  it('proposes a portable memory note for a grep/find habit (R2 → memory_note)', () => {
+  it('proposes a portable ~/.gemini/GEMINI.md rule for a grep/find habit (R2 → memory_rule/portable)', () => {
     seedSession('s1');
     const p = seedPrompt('s1', 'work');
     for (let i = 0; i < 13; i++) seedTool('s1', p, 'Bash', `grep -r foo${i} .`);
     const props = mineProposals(db, ctx);
-    const r2 = props.find((x) => x.type === 'memory_rule' && x.targetKind === 'memory_note');
+    const r2 = props.find((x) => isPortableRule(x) && /specship_search over grep/i.test(x.title));
     expect(r2).toBeTruthy();
-    expect(r2!.targetPath).toBe(path.join(ctx.homeDir, '.claude', 'memory', 'prefer-specship-search-over-grep.md'));
+    expect(r2!.targetPath).toBe(userMemoryFile());
+    expect(props.some((x) => x.targetKind === 'memory_note')).toBe(false);
   });
 
   it('proposes a skill for a repeated identical ask (R3 → command)', () => {
@@ -167,7 +175,8 @@ describe('reflect miner', () => {
     const r4 = props.find((x) => x.type === 'hook');
     expect(r4).toBeTruthy();
     expect(r4!.targetKind).toBe('settings_hook');
-    expect(r4!.targetPath).toBe(path.join(ctx.projectRoot, '.claude', 'settings.json'));
+    expect(r4!.targetPath).toBe(path.join(ctx.projectRoot, '.gemini', 'settings.json'));
+    expect(r4!.payload).toMatchObject({ event: 'AfterTool', matcher: 'write_file|replace' });
   });
 
   it('REQ-AGENTSWITCH-019.A2 a mined hook names the host’s own event and edit tools', reqAgentswitch019A2);
@@ -177,9 +186,10 @@ describe('reflect miner', () => {
       const p = seedPrompt(s, 'work');
       for (let i = 0; i < 3; i++) seedTool(s, p, 'Bash', 'npm test');
     }
-    const hookFor = (host: typeof CLAUDE_CODE_TRAITS) => mineProposals(db, { ...ctx, host }).find((x) => x.type === 'hook')!.payload;
-    expect(hookFor(GEMINI_CLI_TRAITS)).toMatchObject({ event: 'AfterTool', matcher: 'write_file|replace', entry: { command: 'npm test' } });
-    expect(hookFor(CLAUDE_CODE_TRAITS)).toMatchObject({ event: 'PostToolUse', matcher: 'Edit|Write', entry: { command: 'npm test' } });
+    const hook = mineProposals(db, { ...ctx, host: GEMINI_CLI_TRAITS }).find((x) => x.type === 'hook')!;
+    expect(hook.payload).toMatchObject({ event: 'AfterTool', matcher: 'write_file|replace', entry: { command: 'npm test' } });
+    expect(hook.body).toContain('AfterTool');
+    expect(hook.body).not.toContain('PostToolUse');
   }
 
   it('proposes a high-severity caution for destructive commands (R5 → memory_rule/project)', () => {
@@ -221,7 +231,7 @@ describe('reflect miner', () => {
     seedSession('s1');
     for (let i = 0; i < 3; i++) seedPrompt('s1', "don't add comments to every line");
     const props = mineProposals(db, ctx);
-    const r7 = props.find((x) => x.type === 'memory_rule' && x.targetKind === 'memory_note' && /correction/i.test(x.title));
+    const r7 = props.find((x) => isPortableRule(x) && /correction/i.test(x.title));
     expect(r7).toBeTruthy();
     expect(r7!.severity).toBe('warn');
     expect(r7!.evidence.prompts.length).toBeGreaterThanOrEqual(3);
@@ -232,7 +242,7 @@ describe('reflect miner', () => {
     for (let i = 0; i < 3; i++) seedPrompt('s1', 'show me the architecture overview');
     const props = mineProposals(db, ctx);
     // It may surface as an R3 skill, but never as an R7 correction note.
-    expect(props.find((x) => x.targetKind === 'memory_note' && /correction/i.test(x.title))).toBeUndefined();
+    expect(props.find((x) => isPortableRule(x) && /correction/i.test(x.title))).toBeUndefined();
   });
 
   it('proposes a query-SpecShip-first note for read-heavy, specship-cold sessions (R8 → memory_rule/portable)', () => {
@@ -245,7 +255,7 @@ describe('reflect miner', () => {
     const r8 = props.find((x) => /query specship/i.test(x.title));
     expect(r8).toBeTruthy();
     expect(r8!.type).toBe('memory_rule');
-    expect(r8!.targetKind).toBe('memory_note');
+    expect(isPortableRule(r8!)).toBe(true);
     expect(r8!.evidence.detail).toMatch(/2 read-heavy sessions/);
   });
 
@@ -293,7 +303,7 @@ describe('reflect miner', () => {
       seedTool(s, p, 'Read', 'src/index.ts');
     }
     const props = mineProposals(db, ctx);
-    expect(props.find((x) => /reference index\.ts from CLAUDE/i.test(x.title))).toBeUndefined();
+    expect(props.find((x) => /reference index\.ts from GEMINI/i.test(x.title))).toBeUndefined();
   });
 });
 
@@ -355,7 +365,7 @@ describe('reflect store (REQ-REFLECT-007)', () => {
 });
 
 describe('apply / preview / undo (REQ-REFLECT-003 / 004)', () => {
-  function claudeMdProposal() {
+  function projectRuleProposal() {
     return buildProposal(ctx, {
       type: 'memory_rule', scope: 'project', severity: 'high', nameSeed: 'foo.ts',
       title: 'Prefer specship_explore over re-reading foo.ts', body: 'b',
@@ -363,10 +373,17 @@ describe('apply / preview / undo (REQ-REFLECT-003 / 004)', () => {
       evidence: { sessions: ['s1'], prompts: [], detail: 'd' },
     });
   }
-  function memoryNoteProposal() {
+  function portableRuleProposal() {
     return buildProposal(ctx, {
       type: 'memory_rule', scope: 'portable', severity: 'warn', nameSeed: 'prefer-search',
       title: 'Prefer specship_search', body: 'habit', content: 'Use specship_search.',
+      evidence: { sessions: [], prompts: [], detail: 'd' },
+    });
+  }
+  function skillProposal() {
+    return buildProposal(ctx, {
+      type: 'skill', severity: 'info', nameSeed: 'regression',
+      title: 'Capture the regression run', body: 'b', content: 'Run the full regression suite.',
       evidence: { sessions: [], prompts: [], detail: 'd' },
     });
   }
@@ -374,21 +391,22 @@ describe('apply / preview / undo (REQ-REFLECT-003 / 004)', () => {
     return buildProposal(ctx, {
       type: 'hook', severity: 'info', nameSeed: 'npm test',
       title: 'Automate npm test', body: 'b', content: 'npm test',
-      hook: { event: 'PostToolUse', matcher: 'Edit|Write', command: 'npm test' },
+      hook: { event: 'AfterTool', matcher: 'write_file|replace', command: 'npm test' },
       evidence: { sessions: [], prompts: [], detail: 'd' },
     });
   }
 
   it('preview does not write to disk (REQ-REFLECT-003.A1)', () => {
-    const p = claudeMdProposal();
+    const p = projectRuleProposal();
     const pre = previewProposal(p);
     expect(pre.before).toBe('');
     expect(pre.after).toContain('SPECSHIP_LEARNING');
     expect(fs.existsSync(p.targetPath)).toBe(false);
   });
 
-  it('applies a CLAUDE.md rule idempotently and undoes it cleanly (REQ-REFLECT-004.A2/A3)', function reqReflect004A2A3() {
-    const p = claudeMdProposal();
+  it('applies a GEMINI.md rule idempotently and undoes it cleanly (REQ-REFLECT-004.A2/A3)', function reqReflect004A2A3() {
+    const p = projectRuleProposal();
+    expect(p.targetPath).toBe(path.join(ctx.projectRoot, 'GEMINI.md'));
     // surrounding user content must survive.
     fs.writeFileSync(p.targetPath, '# My project\n\nHand-written notes.\n');
     expect(applyProposal(p, ctx.homeDir)).toBe('applied');
@@ -402,31 +420,35 @@ describe('apply / preview / undo (REQ-REFLECT-003 / 004)', () => {
     expect(restored).not.toContain('SPECSHIP_LEARNING');
   });
 
-  it('writes a memory note + MEMORY.md line and removes both on undo', () => {
-    const p = memoryNoteProposal();
+  it('writes a portable rule block into ~/.gemini/GEMINI.md and strips it on undo', () => {
+    const p = portableRuleProposal();
+    expect(p.targetPath).toBe(userMemoryFile());
+    fs.writeFileSync(p.targetPath, '# Global rules\n\nUser content.\n');
     expect(applyProposal(p, ctx.homeDir)).toBe('applied');
-    expect(fs.existsSync(p.targetPath)).toBe(true);
-    const index = path.join(ctx.homeDir, '.claude', 'memory', 'MEMORY.md');
-    expect(fs.readFileSync(index, 'utf-8')).toContain('Prefer specship_search');
+    expect(fs.readFileSync(p.targetPath, 'utf-8')).toContain('Prefer specship_search');
     expect(applyProposal(p, ctx.homeDir)).toBe('unchanged');
     expect(undoProposal(p, ctx.homeDir)).toBe('undone');
-    expect(fs.existsSync(p.targetPath)).toBe(false);
-    expect(fs.readFileSync(index, 'utf-8')).not.toContain('Prefer specship_search');
+    const after = fs.readFileSync(p.targetPath, 'utf-8');
+    expect(after).toContain('User content.');
+    expect(after).not.toContain('Prefer specship_search');
+    expect(fs.existsSync(path.join(ctx.homeDir, '.claude'))).toBe(false);
   });
 
   it('refuses to clobber a non-SpecShip file at the target path (REQ-REFLECT-004.A4)', function reqReflect004A4() {
-    const p = memoryNoteProposal();
-    fs.writeFileSync(p.targetPath, 'a user-authored note, not ours\n');
+    const p = skillProposal();
+    fs.mkdirSync(path.dirname(p.targetPath), { recursive: true });
+    fs.writeFileSync(p.targetPath, 'a user-authored command, not ours\n');
     expect(previewProposal(p).conflict).toBe(true);
     expect(applyProposal(p, ctx.homeDir)).toBe('conflict');
-    expect(fs.readFileSync(p.targetPath, 'utf-8')).toBe('a user-authored note, not ours\n');
+    expect(fs.readFileSync(p.targetPath, 'utf-8')).toBe('a user-authored command, not ours\n');
   });
 
   it('merges a hook into settings.json idempotently and strips it on undo', () => {
     const p = hookProposal();
     expect(applyProposal(p, ctx.homeDir)).toBe('applied');
     const settings = JSON.parse(fs.readFileSync(p.targetPath, 'utf-8'));
-    expect(settings.hooks.PostToolUse[0].matcher).toBe('Edit|Write');
+    expect(p.targetPath).toBe(path.join(ctx.projectRoot, '.gemini', 'settings.json'));
+    expect(settings.hooks.AfterTool[0].matcher).toBe('write_file|replace');
     expect(applyProposal(p, ctx.homeDir)).toBe('unchanged');
     expect(undoProposal(p, ctx.homeDir)).toBe('undone');
     const stripped = JSON.parse(fs.readFileSync(p.targetPath, 'utf-8'));
@@ -439,11 +461,11 @@ describe('apply / preview / undo (REQ-REFLECT-003 / 004)', () => {
 describe('reflect proposals per agent (REQ-AGENTSWITCH-003)', () => {
   function reqAgentswitch003A2() {
     const gctx: ReflectContext = { ...ctx, host: GEMINI_CLI_TRAITS };
-    // Callers keep writing hooks in the default host's vocabulary.
+    // Callers write hooks in the default host's (Gemini's) vocabulary.
     const p = buildProposal(gctx, {
       type: 'hook', severity: 'info', nameSeed: 'npm test',
       title: 'Automate npm test', body: 'b', content: 'npm test',
-      hook: { event: 'PostToolUse', matcher: 'Edit|Write', command: 'npm test' },
+      hook: { event: 'AfterTool', matcher: 'write_file|replace', command: 'npm test' },
       evidence: { sessions: [], prompts: [], detail: 'd' },
     });
     expect(p.targetPath).toBe(path.join(ctx.projectRoot, '.gemini', 'settings.json'));
@@ -489,16 +511,16 @@ describe('reflect proposals per agent (REQ-AGENTSWITCH-003)', () => {
   }
   it('REQ-AGENTSWITCH-003.A3: a Gemini memory proposal lands in a SpecShip-marked GEMINI.md block', reqAgentswitch003A3);
 
-  it('keeps Claude proposals byte-identical when no host is given', () => {
+  it('keeps Gemini proposals byte-identical when no host is given', () => {
     const input = {
       type: 'hook' as const, severity: 'info' as const, nameSeed: 'npm test',
       title: 'Automate npm test', body: 'b', content: 'npm test',
-      hook: { event: 'PostToolUse', matcher: 'Edit|Write', command: 'npm test' },
+      hook: { event: 'AfterTool', matcher: 'write_file|replace', command: 'npm test' },
       evidence: { sessions: [], prompts: [], detail: 'd' },
     };
     const none = buildProposal(ctx, input);
-    expect(buildProposal({ ...ctx, host: CLAUDE_CODE_TRAITS }, input)).toEqual(none);
-    expect(none.targetPath).toBe(path.join(ctx.projectRoot, '.claude', 'settings.json'));
-    expect(none.payload).toMatchObject({ event: 'PostToolUse', matcher: 'Edit|Write' });
+    expect(buildProposal({ ...ctx, host: GEMINI_CLI_TRAITS }, input)).toEqual(none);
+    expect(none.targetPath).toBe(path.join(ctx.projectRoot, '.gemini', 'settings.json'));
+    expect(none.payload).toMatchObject({ event: 'AfterTool', matcher: 'write_file|replace' });
   });
 });

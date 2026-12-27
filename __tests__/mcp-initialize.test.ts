@@ -116,7 +116,7 @@ describe('REQ-DOMAIN-005 — no new MCP tool; instructions pointer present', () 
     //   it (REQ-SURF-006)
     // + 4 spec (spec/link_assert/link_verify/drifted)
     // + 1 harness (health — maintainability + fitness merged, REQ-SURF-007)
-    // + 6 designer
+    // (the 6 designer tools were removed in the SpecShip-lite carve-out)
     // + 14 jira (specship_jira_issues — REQ-JIRA-002; specship_jira_issue —
     //   REQ-JIRA-003; specship_jira_pick — REQ-JIRA-004; specship_jira_start —
     //   REQ-JIRA-005; specship_jira_track — REQ-JIRA-008;
@@ -126,8 +126,11 @@ describe('REQ-DOMAIN-005 — no new MCP tool; instructions pointer present', () 
     //   REQ-TASKSHIP-003; specship_jira_anchor — REQ-JIRATEAM-007;
     //   specship_jira_epics — REQ-JIRATEAM-008;
     //   specship_jira_regression_pack — REQ-JIRAREG-001;
-    //   specship_jira_regression_record — REQ-JIRAREG-005) = 33.
-    expect(tools.length).toBe(33);
+    //   specship_jira_regression_record — REQ-JIRAREG-005)
+    // + 2 confluence, opt-in (specship_confluence_preview / _publish — CONFL-DOC,
+    //   REQ-CONFL-005) = 29.
+    expect(tools.length).toBe(29);
+    expect(tools.some((t) => /design/i.test(t.name))).toBe(false);
     expect(tools.some((t) => /domain/i.test(t.name))).toBe(false);
   });
 

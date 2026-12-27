@@ -19,8 +19,8 @@ import type { SqliteDatabase } from '../src/db/sqlite-adapter';
 const fts5Available = ((): boolean => {
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const Database = require('better-sqlite3');
-    const db = new Database(':memory:');
+    const { DatabaseSync } = require('node:sqlite');
+    const db = new DatabaseSync(':memory:');
     db.exec('CREATE VIRTUAL TABLE t USING fts5(x)');
     db.close();
     return true;
@@ -193,10 +193,10 @@ describe('REQ-AUDFIX-002 — prefix resolution + pointers (no DB)', () => {
     };
     try {
       expect(hostWith({ GEMINI_CLI: '1' })).toBe('gemini');
-      expect(hostWith({ CLAUDECODE: '1' })).toBe('claude');
-      // No agent, or both claimed: the default host, never a guess.
-      expect(hostWith({})).toBe('claude');
-      expect(hostWith({ GEMINI_CLI: '1', CLAUDECODE: '1' })).toBe('claude');
+      // Gemini CLI is the only host (REQ-LITE-010.A5): a Claude launcher env
+      // or no env at all gets the Gemini default, never Claude.
+      expect(hostWith({ CLAUDECODE: '1' })).toBe('gemini');
+      expect(hostWith({})).toBe('gemini');
     } finally {
       for (const k of keys) {
         if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k];

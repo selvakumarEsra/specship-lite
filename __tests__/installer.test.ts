@@ -14,10 +14,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 
-// We test the exported functions from config-writer
-import {
-  writeMcpConfig,
-} from '../src/installer/targets/claude-config-writer';
+// The MCP-entry writer of the one install target (REQ-LITE-006).
+import { writeGeminiMcpEntry } from '../src/installer/targets/gemini';
+const writeMcpConfig = (loc: 'local' | 'global') => writeGeminiMcpEntry(loc, []);
 
 function createTempDir(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'specship-installer-test-'));
@@ -46,10 +45,10 @@ describe('Installer Config Writer', () => {
 
   describe('readJsonFile error handling', () => {
     it('should return empty object for non-existent file', () => {
-      // writeMcpConfig reads .mcp.json - if it doesn't exist, it should create it
+      // The writer reads .gemini/settings.json - if it doesn't exist, it creates it
       writeMcpConfig('local');
 
-      const mcpJson = path.join(tempDir, '.mcp.json');
+      const mcpJson = path.join(tempDir, '.gemini', 'settings.json');
       expect(fs.existsSync(mcpJson)).toBe(true);
 
       const content = JSON.parse(fs.readFileSync(mcpJson, 'utf-8'));
@@ -58,8 +57,9 @@ describe('Installer Config Writer', () => {
     });
 
     it('should handle corrupted JSON by creating backup', () => {
-      // Create a corrupted .mcp.json
-      const mcpJson = path.join(tempDir, '.mcp.json');
+      // Create a corrupted settings file
+      const mcpJson = path.join(tempDir, '.gemini', 'settings.json');
+      fs.mkdirSync(path.dirname(mcpJson), { recursive: true });
       fs.writeFileSync(mcpJson, '{ this is not valid json !!!');
 
       // Suppress console.warn during test
@@ -87,7 +87,8 @@ describe('Installer Config Writer', () => {
     });
 
     it('should preserve existing valid config when adding specship', () => {
-      const mcpJson = path.join(tempDir, '.mcp.json');
+      const mcpJson = path.join(tempDir, '.gemini', 'settings.json');
+      fs.mkdirSync(path.dirname(mcpJson), { recursive: true });
       fs.writeFileSync(mcpJson, JSON.stringify({
         mcpServers: { other: { command: 'other-tool' } },
         customField: 'preserved',

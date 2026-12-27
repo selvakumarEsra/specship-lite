@@ -601,15 +601,6 @@ import {
   handleSpecshipHealth,
 } from './health-tool';
 import {
-  designerToolDefinitions,
-  handleDesignerSession,
-  handleDesignerPrompt,
-  handleDesignerAsk,
-  handleDesignerList,
-  handleDesignerSnapshot,
-  handleDesignerHandoff,
-} from './designer-tools';
-import {
   jiraToolDefinitions,
   handleSpecshipJiraIssues,
   handleSpecshipJiraIssue,
@@ -626,6 +617,11 @@ import {
   handleSpecshipJiraRegressionPack,
   handleSpecshipJiraRegressionRecord,
 } from './jira-tools';
+import {
+  confluenceToolDefinitions,
+  handleSpecshipConfluencePreview,
+  handleSpecshipConfluencePublish,
+} from './confluence-tools';
 
 export const tools: ToolDefinition[] = [
   {
@@ -810,24 +806,23 @@ export const tools: ToolDefinition[] = [
   // (REQ-SURF-007). The two former tools still execute for clients holding a
   // cached list, but they are off the menu.
   ...healthToolDefinitions,
-  // Designer tools: claude.ai/design driving, vendored from @pro-vi/designer.
-  // See ./designer-tools.ts for handlers. Drives a debug Chrome over CDP.
-  ...designerToolDefinitions,
   // JIRA tools (REQ-JIRA-002/003): list issues assigned to the authenticated
   // user + fetch one issue by key. See ./jira-tools.ts for handlers.
   // Independent of the code graph.
   ...jiraToolDefinitions,
+  // Confluence tools (CONFL-DOC, REQ-CONFL-005): opt-in like JIRA.
+  ...confluenceToolDefinitions,
 ];
 
 /**
  * Integration tiering (INTEG-TIER-DOC, REQ-INTEG-001). The core promise —
  * "100% local, no external services" — holds by construction: tools that talk
- * to a third party (JIRA → Atlassian, Designer → claude.ai) are exposed only
+ * to a third party (JIRA → Atlassian) are exposed only
  * when the integration was explicitly enabled. The installer writes
- * `SPECSHIP_INTEGRATIONS=jira,designer` into the MCP server entry's env when
- * the user opts in (`specship install --with-jira --with-designer`).
+ * `SPECSHIP_INTEGRATIONS=jira` into the MCP server entry's env when
+ * the user opts in (`specship install --with-jira`).
  */
-export type IntegrationName = 'jira' | 'designer';
+export type IntegrationName = 'jira' | 'confluence';
 
 export function integrationEnabled(name: IntegrationName, env: NodeJS.ProcessEnv = process.env): boolean {
   const raw = env.SPECSHIP_INTEGRATIONS ?? '';
@@ -836,8 +831,8 @@ export function integrationEnabled(name: IntegrationName, env: NodeJS.ProcessEnv
 
 /** Which integration (if any) a tool belongs to. Core tools return null. */
 export function toolIntegration(toolName: string): IntegrationName | null {
-  if (toolName.startsWith('designer_')) return 'designer';
   if (toolName.startsWith('specship_jira_')) return 'jira';
+  if (toolName.startsWith('specship_confluence_')) return 'confluence';
   return null;
 }
 
@@ -1072,7 +1067,6 @@ export class ToolHandler {
         const keepSpecLayer = this.hasIndexedSpecs();
         visible = visible.filter(
           t => TINY_REPO_CORE_TOOLS.has(t.name)
-            || t.name.startsWith('designer_')
             || (keepSpecLayer && (SPEC_LAYER_TOOLS.has(t.name) || t.name.startsWith('specship_jira_')))
         );
       }
@@ -1514,21 +1508,6 @@ export class ToolHandler {
           result = await handleSpecshipMaintainability(this.getSpecShip(args.projectPath as string | undefined), args); break;
         case 'specship_fitness':
           result = await handleSpecshipFitness(this.getSpecShip(args.projectPath as string | undefined), args); break;
-        // Designer tools are independent of the code graph — return directly,
-        // bypassing the worktree/staleness notice wrappers (which assume a
-        // code-graph query).
-        case 'designer_session':
-          return await handleDesignerSession(args);
-        case 'designer_prompt':
-          return await handleDesignerPrompt(args);
-        case 'designer_ask':
-          return await handleDesignerAsk(args);
-        case 'designer_list':
-          return await handleDesignerList(args);
-        case 'designer_snapshot':
-          return await handleDesignerSnapshot(args);
-        case 'designer_handoff':
-          return await handleDesignerHandoff(args);
         // JIRA tools are independent of the code graph — talk to the
         // configured JIRA host and return directly, bypassing the
         // worktree/staleness wrappers.
@@ -1594,6 +1573,14 @@ export class ToolHandler {
           // Board-first anchor gate (REQ-JIRATEAM-007). Independent of the
           // code graph — reads the repo binding + optionally calls JIRA.
           return await handleSpecshipJiraAnchor(args);
+        case 'specship_confluence_preview': {
+          const cg = this.getSpecShip(args.projectPath as string | undefined);
+          return await handleSpecshipConfluencePreview(args, { projectRoot: cg.getProjectRoot() });
+        }
+        case 'specship_confluence_publish': {
+          const cg = this.getSpecShip(args.projectPath as string | undefined);
+          return await handleSpecshipConfluencePublish(args, { projectRoot: cg.getProjectRoot() });
+        }
         case 'specship_jira_epics':
           // Epic picker for the `/specship:jira` menu (REQ-JIRATEAM-008).
           // Independent of the code graph — reads the repo binding + JIRA.

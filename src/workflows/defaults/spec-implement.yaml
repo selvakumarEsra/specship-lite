@@ -536,44 +536,25 @@ nodes:
       # REQ-WFGATE-002.A6 — drop the previous attempt's report FIRST, before
       # any env/build check: a rerun that never reaches the tests must show
       # "unavailable" in the run view, never the earlier attempt's pass.
-      if [ -n "$SPECSHIP_ARTIFACTS_DIR" ]; then rm -f "$SPECSHIP_ARTIFACTS_DIR/test-report.json"; fi
-      if [ -f package.json ]; then
-        # A fresh worktree has no node_modules/ or build output — a verify
-        # failure must mean the tests failed, not that the environment was
-        # missing (WF-REJECT-DOC, REQ-WFREJ-005).
-        if [ ! -d node_modules ]; then
-          if ! { npm ci --no-audit --no-fund || npm install --no-audit --no-fund; }; then
-            echo "VERIFY_RESULT=env-failed"; exit 1
-          fi
-        fi
-        if ! npm run build --if-present; then echo "VERIFY_RESULT=build-failed"; exit 1; fi
-        # REQ-PIPETRUST-006.A3 — a vitest project also leaves a JSON report in
-        # the run's artifacts, ingestible with `specship verify --report`.
-        TEST_ARGS=""
-        if [ -n "$SPECSHIP_ARTIFACTS_DIR" ] && node -e 'const s=((require("./package.json").scripts)||{}).test||"";process.exit(/^\s*vitest\b/.test(s)?0:1)' 2>/dev/null; then
-          mkdir -p "$SPECSHIP_ARTIFACTS_DIR"
-          REPORT="$SPECSHIP_ARTIFACTS_DIR/test-report.json"
-          TEST_ARGS="-- --reporter=default --reporter=json --outputFile.json=$REPORT"
-          # REQ-LINKACC-003.A3 — the tests run on this HEAD, so the report's
-          # commit is known here; name it so the ingest can trust it.
-          REPORT_COMMIT=$(git rev-parse HEAD 2>/dev/null || true)
-          if [ -n "$REPORT_COMMIT" ]; then
-            echo "VERIFY_REPORT=$REPORT (ingest after merge: specship verify --report $REPORT --commit $REPORT_COMMIT)"
-          else
-            echo "VERIFY_REPORT=$REPORT (ingest after merge: specship verify --report $REPORT)"
-          fi
-        fi
-        if npm test $TEST_ARGS; then echo "VERIFY_RESULT=ran-and-passed"; else echo "VERIFY_RESULT=ran-and-failed"; exit 1; fi
-      elif [ -f Cargo.toml ]; then
-        if ! cargo build; then echo "VERIFY_RESULT=build-failed"; exit 1; fi
-        if cargo test; then echo "VERIFY_RESULT=ran-and-passed"; else echo "VERIFY_RESULT=ran-and-failed"; exit 1; fi
-      elif [ -f pyproject.toml ] || [ -f requirements.txt ]; then
-        if ! python -c 'import pytest' 2>/dev/null; then echo "VERIFY_RESULT=env-failed"; exit 1; fi
-        if python -m pytest; then echo "VERIFY_RESULT=ran-and-passed"; else echo "VERIFY_RESULT=ran-and-failed"; exit 1; fi
-      else
-        echo "no recognised test framework; tests did NOT run"
-        echo "VERIFY_RESULT=skipped"
+      # STACK-RUN-DOC (REQ-STACK-005.A3): the per-stack logic lives in
+      # `specship stack test` — Maven, Go, Python (pytest) or Node (vitest /
+      # jest). It installs/compiles first (env-failed / build-failed), runs the
+      # test lane, leaves the report in the artifacts dir (VERIFY_REPORT=) and
+      # prints the VERIFY_RESULT marker; a project with no runner is `skipped`.
+      if [ -n "$SPECSHIP_ARTIFACTS_DIR" ]; then
+        rm -rf "$SPECSHIP_ARTIFACTS_DIR/test-report.json" "$SPECSHIP_ARTIFACTS_DIR/test-report.xml" \
+               "$SPECSHIP_ARTIFACTS_DIR/test-report.jsonl" "$SPECSHIP_ARTIFACTS_DIR/test-reports"
       fi
+      if [ -n "$SPECSHIP_CLI_SCRIPT" ]; then ss_cli() { "$SPECSHIP_CLI_NODE" "$SPECSHIP_CLI_SCRIPT" "$@"; }; SS=ss_cli
+      elif command -v specship >/dev/null 2>&1; then SS=specship
+      elif [ -x node_modules/.bin/specship ]; then SS=node_modules/.bin/specship
+      else SS=""
+      fi
+      if [ -z "$SS" ]; then
+        echo "specship CLI not found; tests did NOT run"
+        echo "VERIFY_RESULT=env-failed"; exit 1
+      fi
+      $SS stack test --path .
 
   - id: route_verify
     kind: bash
@@ -608,9 +589,33 @@ nodes:
           exit 1 ;;
       esac
 
+  - id: property_evidence
+    kind: bash
+    depends_on: [route_verify]
+    output_type: property_evidence
+    timeout: 300000
+    bash: |
+      # PEVID-DOC (REQ-PEVID-005.A5): the lite property tier. Each declared
+      # property's test runs alone with 100 tries and a per-commit seed;
+      # reach, discards and fail-first decide held / falsified / vacuous /
+      # unrun. PROPERTY_EVIDENCE_RESULT=held (or none, for a waived
+      # requirement) continues; anything else halts with the reasons:
+      # falsified returns to implement (the counterexample is pinned beside
+      # the ledger), vacuous returns to tests-first, unrun is never a pass.
+      if [ -n "$SPECSHIP_CLI_SCRIPT" ]; then ss_cli() { "$SPECSHIP_CLI_NODE" "$SPECSHIP_CLI_SCRIPT" "$@"; }; SS=ss_cli
+      elif command -v specship >/dev/null 2>&1; then SS=specship
+      elif [ -x node_modules/.bin/specship ]; then SS=node_modules/.bin/specship
+      else SS=""
+      fi
+      if [ -z "$SS" ]; then
+        echo "specship CLI not found; properties did NOT run"
+        echo "PROPERTY_EVIDENCE_RESULT=unrun"; exit 1
+      fi
+      $SS evidence $INPUT.SPEC_ID --path .
+
   - id: link
     kind: prompt
-    depends_on: [route_verify]
+    depends_on: [route_verify, property_evidence]
     output_type: link_summary
     allowed_tools:
       - Read

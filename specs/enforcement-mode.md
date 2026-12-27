@@ -12,6 +12,7 @@ jira_issue_REQ-ENFORCE-003: SSHIP-394
 jira_fingerprint_REQ-ENFORCE-003: c3bb0b70a129f1c6
 jira_issue_REQ-ENFORCE-004: SSHIP-399
 jira_fingerprint_REQ-ENFORCE-004: e697788fd9272d16
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: ENFORCE-DOC -->

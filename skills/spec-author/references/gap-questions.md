@@ -97,12 +97,12 @@ The one exception is **Project invariants** at the end: always walk that section
 
 Some projects carry invariants that a spec can violate without looking wrong. Walk this section against the **surface the spec touches** — these are questions to answer in the draft, not necessarily questions to put to the user.
 
-In SpecShip itself (and in any project whose `CLAUDE.md` states equivalents), the surfaces are:
+In SpecShip itself (and in any project whose `GEMINI.md` states equivalents), the surfaces are:
 
 | Surface the spec touches | What the spec must account for |
 |---|---|
 | **MCP tools** (`src/mcp/`) — new tool, changed output, changed budget | Explore budgets are **monotonic**: a change may not shrink what a given budget returns. And `src/mcp/server-instructions.ts` is the **single source of truth** for agent-facing tool guidance — a spec that changes how the agent should use a tool must say that file is updated, not that guidance is duplicated elsewhere. |
-| **Installer** (`src/installer/`) — new asset, new target, changed layout | Name **which targets** are affected (Claude Code and Gemini CLI both get the full surface — MCP entry, steering, hooks, commands, skills, subagent — except the Claude-only status line; `specship install` with no target wires the agent it runs under). Say how **markers** are handled, so install is idempotent and uninstall fully reverses. Require a **CHANGELOG entry** — installer regressions break every new install silently. |
+| **Installer** (`src/installer/`) — new asset, new target, changed layout | Gemini CLI is the only target: name which of its **surfaces** are affected (MCP entry, GEMINI.md steering, hooks, commands, skill, subagent, `--trust` policy). Say how **markers** are handled, so install is idempotent and uninstall fully reverses. Require a **CHANGELOG entry** — installer regressions break every new install silently. |
 | **Retrieval** — anything that changes how an answer is assembled | The budget is **tool-call count + wall-clock latency**, not tokens. A flow question must still resolve in 1–5 specship calls with zero Read/Grep. An acceptance bullet that lets the answer get slower or need more calls is a regression, however good the output looks. |
 | **Extraction** (`src/extraction/`) — new language, new node/edge type | Use the **exact `NodeKind` / `EdgeKind` strings** from `src/types.ts`; inventing a kind silently drops the data. Any new SQL or grammar `.wasm` must be added to **`copy-assets`** or it won't ship in the package. |
 

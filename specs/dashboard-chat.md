@@ -13,6 +13,7 @@ jira_issue_REQ-DASH-CHAT-004: SSHIP-240
 jira_fingerprint_REQ-DASH-CHAT-004: c59a4cd274a55dd1
 jira_issue_REQ-DASH-CHAT-005: SSHIP-244
 jira_fingerprint_REQ-DASH-CHAT-005: d1fcbbf9f6f3c964
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: DASH-CHAT-DOC -->

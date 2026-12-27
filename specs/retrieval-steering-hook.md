@@ -15,6 +15,7 @@ jira_issue_REQ-STEER-005: SSHIP-957
 jira_fingerprint_REQ-STEER-005: 4cf37f61f1955404
 jira_issue_REQ-STEER-006: SSHIP-962
 jira_fingerprint_REQ-STEER-006: 7914bf5e0c933b54
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: STEER-HOOK-DOC -->

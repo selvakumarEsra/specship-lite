@@ -22,7 +22,6 @@ import {
   writeAgentRecord,
 } from '../src/installer/agent-record';
 import { runInstallerWithOptions, uninstallTargets, reinstallRecordedAgents } from '../src/installer';
-import { claudeTarget } from '../src/installer/targets/claude';
 import { geminiTarget } from '../src/installer/targets/gemini';
 import { runUpdate } from '../src/update/updater';
 
@@ -75,7 +74,7 @@ function writeJson(file: string, value: unknown): void {
 /** A1 — install Gemini locally in P → recorded for P; uninstall → gone. */
 async function reqAgentswitch006A1(): Promise<void> {
   silence();
-  const clack = await import('@clack/prompts');
+  const clack = await import('../src/ui/prompts');
   await runInstallerWithOptions(
     { target: 'gemini', location: 'local', yes: true, skipIndex: true },
     { clack },
@@ -99,7 +98,8 @@ async function reqAgentswitch006A1(): Promise<void> {
 
 /** A2 — a deleted or unreadable record is rebuilt from the agents' configs. */
 function reqAgentswitch006A2(): void {
-  // Gemini wired user-wide, Claude wired into P — each carries a SpecShip MCP entry.
+  // Gemini wired user-wide with a SpecShip MCP entry. A leftover Claude Code
+  // `.mcp.json` in P is not a target SpecShip-lite knows (REQ-LITE-006).
   writeJson(path.join(tmpHome, '.gemini', 'settings.json'), {
     mcpServers: { specship: { command: 'specship', args: ['serve', '--mcp'] } },
   });
@@ -114,8 +114,7 @@ function reqAgentswitch006A2(): void {
 
   const rebuilt = ensureAgentRecord(projectP);
   const keys = rebuilt.entries.map((e) => `${e.agent}:${e.scope}`).sort();
-  expect(keys).toEqual(['claude:local', 'gemini:global']);
-  expect(rebuilt.entries.find((e) => e.agent === 'claude')!.projectRoot).toBe(projectP);
+  expect(keys).toEqual(['gemini:global']);
   expect(rebuilt.entries.find((e) => e.agent === 'gemini')!.projectRoot).toBeUndefined();
   expect(readAgentRecord()).toEqual(rebuilt);
 
@@ -123,7 +122,7 @@ function reqAgentswitch006A2(): void {
   fs.writeFileSync(file, '{ not json');
   expect(readAgentRecord()).toBeNull();
   expect(ensureAgentRecord(projectP).entries.map((e) => `${e.agent}:${e.scope}`).sort())
-    .toEqual(['claude:local', 'gemini:global']);
+    .toEqual(['gemini:global']);
 
   // A present record is neither re-detected nor rewritten (read-only commands
   // must not touch the SpecShip home on every invocation).
@@ -140,10 +139,9 @@ function reqAgentswitch006A2(): void {
 
 /** A3 — `specship update` on a machine recorded for both agents reinstalls both. */
 async function reqAgentswitch006A3(): Promise<void> {
-  recordInstall('claude', 'global', undefined, '0.1.0');
+  recordInstall('gemini', 'global', undefined, '0.1.0');
   recordInstall('gemini', 'local', projectP, '0.1.0');
 
-  const claudeInstall = vi.spyOn(claudeTarget, 'install');
   const geminiInstall = vi.spyOn(geminiTarget, 'install');
 
   // Run from elsewhere: the local entry must be reinstalled in ITS project.
@@ -163,13 +161,11 @@ async function reqAgentswitch006A3(): Promise<void> {
 
     expect(result.exitCode).toBe(0);
     expect(binaryUpdated).toBe(1);
-    expect(claudeInstall).toHaveBeenCalledTimes(1);
-    expect(claudeInstall.mock.calls[0][0]).toBe('global');
-    expect(geminiInstall).toHaveBeenCalledTimes(1);
-    expect(geminiInstall.mock.calls[0][0]).toBe('local');
+    expect(geminiInstall).toHaveBeenCalledTimes(2);
+    expect(geminiInstall.mock.calls.map((c) => c[0]).sort()).toEqual(['global', 'local']);
     expect(fs.existsSync(path.join(projectP, '.gemini', 'settings.json'))).toBe(true);
     expect(fs.existsSync(path.join(elsewhere, '.gemini'))).toBe(false);
-    expect(result.lines.join('\n')).toMatch(/Claude Code \(global\): reinstalled/);
+    expect(result.lines.join('\n')).toMatch(/Gemini CLI \(global\): reinstalled/);
     expect(result.lines.join('\n')).toMatch(/Gemini CLI .*: reinstalled/);
     expect(process.cwd()).toBe(fs.realpathSync(elsewhere));
   } finally {
@@ -208,7 +204,7 @@ async function reqAgentswitch006A4(): Promise<void> {
 
   ensureAgentRecord(projectP);
   silence();
-  const clack = await import('@clack/prompts');
+  const clack = await import('../src/ui/prompts');
   await runInstallerWithOptions({ target: 'gemini', location: 'local', yes: true, skipIndex: true }, { clack });
   vi.restoreAllMocks();
 
@@ -218,7 +214,7 @@ async function reqAgentswitch006A4(): Promise<void> {
   tampered.entries[0].token = SECRET_TOKEN;
   tampered.entries[0].env = { GEMINI_API_KEY: SECRET_KEY };
   fs.writeFileSync(file, JSON.stringify(tampered));
-  recordInstall('claude', 'global', undefined);
+  recordInstall('gemini', 'global', undefined);
 
   const raw = fs.readFileSync(file, 'utf-8');
   expect(raw).not.toContain(SECRET_KEY);
@@ -233,7 +229,7 @@ async function reqAgentswitch006A4(): Promise<void> {
     for (const key of Object.keys(entry)) expect(allowed.has(key)).toBe(true);
     // Install choices are booleans only, never config values.
     for (const [k, v] of Object.entries(entry.choices ?? {})) {
-      expect(['sdd', 'autoAllow', 'statusLine', 'withJira', 'withDesigner']).toContain(k);
+      expect(['sdd', 'withJira', 'withConfluence', 'withTelemetry', 'trust']).toContain(k);
       expect(typeof v).toBe('boolean');
     }
   }
@@ -257,20 +253,20 @@ function reqAgentswitch006A2SkipsBadEntry(): void {
     ],
   });
   const record = ensureAgentRecord(projectP);
+  // A pre-lite `claude` entry is an unknown agent now, skipped like any other.
   expect(record.entries.map((e) => `${e.agent}:${e.scope}:${e.projectRoot ?? ''}`)).toEqual([
-    'claude:global:',
     `gemini:local:${otherProject}`,
   ]);
 }
 
 /** A3 — a reinstall repeats the choices the user installed with. */
 function reqAgentswitch006A3KeepsChoices(): void {
-  recordInstall('claude', 'global', undefined, '0.1.0', process.env, { sdd: false, autoAllow: false, statusLine: false });
-  const claudeInstall = vi.spyOn(claudeTarget, 'install').mockImplementation(() => ({ ok: true }) as never);
+  recordInstall('gemini', 'global', undefined, '0.1.0', process.env, { sdd: false, withJira: true, trust: true });
+  const geminiInstall = vi.spyOn(geminiTarget, 'install').mockImplementation(() => ({ ok: true }) as never);
   reinstallRecordedAgents();
-  expect(claudeInstall).toHaveBeenCalledTimes(1);
-  expect(claudeInstall.mock.calls[0][1]).toMatchObject({ sdd: false, autoAllow: false, installStatusLine: false });
-  expect(readAgentRecord()!.entries[0]!.choices).toEqual({ sdd: false, autoAllow: false, statusLine: false });
+  expect(geminiInstall).toHaveBeenCalledTimes(1);
+  expect(geminiInstall.mock.calls[0][1]).toEqual({ sdd: false, withJira: true, trust: true });
+  expect(readAgentRecord()!.entries[0]!.choices).toEqual({ sdd: false, withJira: true, trust: true });
 }
 
 /** A3 — the CLI path `specship update` actually runs on the new binary. */
@@ -282,7 +278,7 @@ function reqAgentswitch006A3ReplayCli(): void {
   // Nothing recorded and nothing to rebuild from → exit 3, which update treats as "nothing to do".
   expect(run().status).toBe(3);
 
-  recordInstall('gemini', 'local', projectP, '0.1.0', env, { sdd: false, autoAllow: false, statusLine: false });
+  recordInstall('gemini', 'local', projectP, '0.1.0', env, { sdd: false });
   const replay = run();
   expect(replay.status, replay.stdout + replay.stderr).toBe(0);
   expect(replay.stdout).toMatch(/Gemini CLI .*reinstalled/);

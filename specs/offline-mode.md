@@ -15,6 +15,7 @@ jira_issue_REQ-OFFLINE-005: SSHIP-890
 jira_fingerprint_REQ-OFFLINE-005: 5cacd85e9c361593
 jira_issue_REQ-OFFLINE-006: SSHIP-895
 jira_fingerprint_REQ-OFFLINE-006: d0ea11cc887cf9e9
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: OFFLINE-DOC -->

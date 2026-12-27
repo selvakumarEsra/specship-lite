@@ -20,6 +20,7 @@ jira_issue_REQ-DOORS-007: SSHIP-1737
 jira_fingerprint_REQ-DOORS-007: d92cbedea625c394
 jira_issue_REQ-DOORS-008: SSHIP-1745
 jira_fingerprint_REQ-DOORS-008: ea4aa4d8e4f0a833
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: WORKFLOW-DOORS-DOC -->

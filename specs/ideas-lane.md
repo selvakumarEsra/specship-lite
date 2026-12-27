@@ -14,6 +14,7 @@ jira_issue_REQ-IDEAS-004: SSHIP-454
 jira_fingerprint_REQ-IDEAS-004: 576768662dfdcaf6
 jira_issue_REQ-IDEAS-005: SSHIP-459
 jira_fingerprint_REQ-IDEAS-005: 2b076d3bdf20556a
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: IDEAS-LANE-DOC -->

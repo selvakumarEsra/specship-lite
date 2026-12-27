@@ -130,9 +130,7 @@ The entry sets `SPECSHIP_HOST=gemini`, which lets SpecShip read the session's mo
 - `CLAUDE.md` added to Gemini's `context.fileName`, so Gemini reads it in place. It is never copied;
 - with `--trust`, a policy at `~/.gemini/policies/specship.toml` that auto-approves the read-only SpecShip tools.
 
-Only the status line is Claude Code only. The full comparison is in the [Gemini CLI guide](/guides/gemini-cli/#what-gemini-cli-gets--and-doesnt). Remove the Gemini wiring alone with `specship uninstall --target gemini --keep-data`.
-
-**Switching agents.** Once SpecShip is installed for one agent, it sets itself up for the other the first time it runs under it, and prints one line naming what it wrote and the undo command. Turn this off with `SPECSHIP_AUTO_MIGRATE=0` or `"autoMigrate": false` in `specship.config.json`. See [Switching agents](/guides/gemini-cli/#switching-agents-automatic-setup).
+SpecShip-lite installs for Gemini CLI only; what a Gemini install gets is in the [Gemini CLI guide](/guides/gemini-cli/). Remove the Gemini wiring alone with `specship uninstall --target gemini --keep-data`.
 
 ## Supported platforms
 

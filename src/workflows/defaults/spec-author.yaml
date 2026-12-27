@@ -141,9 +141,63 @@ nodes:
 
       Output: the updated spec markdown.
 
-  - id: quality_review
+  - id: properties_derive
     kind: prompt
     depends_on: [incorporate]
+    output_type: spec_draft
+    allowed_tools:
+      - specship_explore
+      - specship_node
+      - Read
+      - Write
+      - Bash
+    prompt: |
+      Derive the properties for every requirement in this draft
+      (PROP-DOC). Read the spec-author skill's `references/properties.md`
+      first — it holds the property format, the ten-kind catalog, the
+      discovery prompt and the ledger format.
+
+      Draft:
+      $incorporate.output
+
+      For each requirement:
+      1. Write the draft to `specs/<slug>.md` so the tools can read it.
+      2. Run `specship properties prompt <REQ-ID>` and follow the
+         discovery prompt it prints, pass by pass, at high effort.
+      3. Put the PROPERTIES into the requirement's `## Properties` block
+         (one `<!-- id: <REQ-ID>.P<N> -->` bullet each). Glue code or a
+         copy change may instead carry `properties: none — <reason>`.
+      4. Run `specship properties ledger <REQ-ID> --write` and fill every
+         row of `specs/ledgers/<REQ-ID>.yaml` from the LEDGER part.
+
+      Output: the full updated spec markdown, then the QUESTIONS (0 to 3)
+      and CONFLICTS parts of the discovery output.
+
+  - id: properties_critic
+    kind: prompt
+    depends_on: [properties_derive]
+    output_type: review_findings
+    allowed_tools:
+      - specship_explore
+      - specship_node
+      - Read
+      - Bash
+    prompt: |
+      You are the property critic. You did not write these properties and
+      you must not rely on the reasoning that produced them — only on the
+      spec file and the ledger on disk.
+
+      For each requirement in `specs/<slug>.md`, run
+      `specship properties prompt <REQ-ID> --critic` and follow it: list
+      each DOES NOT APPLY / NOT APPLICABLE you dispute, name three defects
+      per target no listed property would catch, and draft a property for
+      each.
+
+      Output: DISPUTES, DEFECTS and LEDGER CHANGES per requirement.
+
+  - id: quality_review
+    kind: prompt
+    depends_on: [properties_critic]
     output_type: review_findings
     allowed_tools:
       - specship_explore
@@ -155,7 +209,13 @@ nodes:
       this draft and produce a structured findings list.
 
       Updated draft:
-      $incorporate.output
+      $properties_derive.output
+
+      Property critic findings (apply the ones you agree with):
+      $properties_critic.output
+
+      Run `specship lint specs/<slug>.md` — every `prop_*` error is
+      STRUCTURAL.
 
       Group findings into STRUCTURAL (blocks the file write), QUALITY (block
       on critical, warn on minor), HYGIENE (warn only). For each, give:
@@ -175,8 +235,8 @@ nodes:
       Review:
       $quality_review.output
 
-      Final draft:
-      $incorporate.output
+      Final draft (business properties first in each `## Properties`):
+      $properties_derive.output
     capture_response: true
     on_reject:
       # The reviewer's rejection reason is appended automatically.
@@ -202,7 +262,10 @@ nodes:
       Write the approved spec to disk.
 
       Final draft:
-      $incorporate.output
+      $properties_derive.output
+
+      Keep the ledgers under `specs/ledgers/` that the properties step
+      wrote; `specship lint specs/<slug>.md` must report no `prop_*` error.
 
       Use the `Write` tool to create `specs/<slug>.md` at the project root,
       where `<slug>` is derived from the feature name (kebab-case, no date

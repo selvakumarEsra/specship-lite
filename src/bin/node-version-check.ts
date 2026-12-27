@@ -28,9 +28,9 @@ export function buildNode25BlockBanner(nodeVersion: string): string {
     'compiles tree-sitter grammars. SpecShip WILL crash on this Node',
     'version mid-indexing. See https://github.com/selvakumarEsra/specship/issues/81',
     '',
-    'Fix: install Node.js 22 LTS:',
-    '  nvm install 22 && nvm use 22                          # nvm',
-    '  brew install node@22 && brew link --overwrite --force node@22  # Homebrew',
+    'Fix: install Node.js 24 LTS:',
+    '  nvm install 24 && nvm use 24                          # nvm',
+    '  brew install node@24 && brew link --overwrite --force node@24  # Homebrew',
     '',
     'To override (NOT recommended - you will likely OOM):',
     '  SPECSHIP_ALLOW_UNSAFE_NODE=1 specship ...',
@@ -39,16 +39,17 @@ export function buildNode25BlockBanner(nodeVersion: string): string {
 }
 
 /**
- * Lowest supported Node.js version (major.minor). Matches the `engines` floor
- * (`>=22.5.0 <25.0.0`) in package.json, npm-shim/package.json, and every
- * package `scripts/pack-npm.sh` publishes. 22.5 is the first release with the
- * built-in `node:sqlite` the SQLite adapter falls back to. `engines` alone only
+ * Lowest supported Node.js version (major.minor). SpecShip-lite runs on Node 24
+ * only (REQ-LITE-002): `engines` is `>=24.0.0 <25.0.0` in package.json,
+ * npm-shim/package.json, and every package `scripts/pack-npm.sh` publishes.
+ * Node 24 is the first major whose built-in `node:sqlite` — the only SQLite
+ * backend — ships FTS5. `engines` alone only
  * *warns* on install (unless the user set `engine-strict`), so the CLI bootstrap
  * also hard-blocks here to actually enforce the floor (REQ-AUDFIX-007).
  */
-export const MIN_NODE_MAJOR = 22;
-export const MIN_NODE_MINOR = 5;
-/** Human-readable floor, e.g. "22.5". */
+export const MIN_NODE_MAJOR = 24;
+export const MIN_NODE_MINOR = 0;
+/** Human-readable floor, e.g. "24.0". */
 export const MIN_NODE_VERSION = `${MIN_NODE_MAJOR}.${MIN_NODE_MINOR}`;
 
 /**
@@ -95,9 +96,9 @@ export function buildNodeTooOldBanner(nodeVersion: string): string {
     'language features and native APIs SpecShip depends on, and are not',
     'tested or supported.',
     '',
-    'Fix: install Node.js 22 LTS:',
-    '  nvm install 22 && nvm use 22                          # nvm',
-    '  brew install node@22 && brew link --overwrite --force node@22  # Homebrew',
+    'Fix: install Node.js 24 LTS:',
+    '  nvm install 24 && nvm use 24                          # nvm',
+    '  brew install node@24 && brew link --overwrite --force node@24  # Homebrew',
     '',
     'To override (NOT recommended - unsupported):',
     '  SPECSHIP_ALLOW_UNSAFE_NODE=1 specship ...',

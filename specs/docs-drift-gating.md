@@ -11,6 +11,7 @@ jira_issue_REQ-DOCSD-003: SSHIP-338
 jira_fingerprint_REQ-DOCSD-003: 937cc35c865c01dc
 jira_issue_REQ-DOCSD-004: SSHIP-340
 jira_fingerprint_REQ-DOCSD-004: 064e30ccd69612f3
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: DOCS-DRIFT-DOC -->

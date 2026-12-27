@@ -6,6 +6,7 @@ priority: medium
 version: 1
 jira_issue: SSHIP-1020
 jira_fingerprint: 8fbea65c59acc665
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: IMPACT-SPEC-DOC -->

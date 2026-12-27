@@ -14,6 +14,7 @@ jira_issue_REQ-JIRAREG-004: SSHIP-619
 jira_fingerprint_REQ-JIRAREG-004: 976d9220f78a9e50
 jira_issue_REQ-JIRAREG-005: SSHIP-623
 jira_fingerprint_REQ-JIRAREG-005: 77f61d915fbf1f4f
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: JIRA-REGRESSION-DOC -->

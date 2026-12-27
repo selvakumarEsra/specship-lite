@@ -29,11 +29,10 @@ export const SPECSHIP_SDD_SECTION_START = '<!-- SPECSHIP_SDD_START -->';
 export const SPECSHIP_SDD_SECTION_END = '<!-- SPECSHIP_SDD_END -->';
 
 /**
- * The spec-driven-development steering rules written into the project CLAUDE.md.
- * A repo's CLAUDE.md takes precedence over a skill's own description, so these
- * deterministically flip feature/bug work to spec-author-first, and steer
- * claude.ai/design links to the design sub-route. Kept to ordering rules only —
- * they MUST NOT duplicate the MCP server instructions.
+ * The spec-driven-development steering rules written into the project GEMINI.md.
+ * A repo's GEMINI.md takes precedence over a skill's own description, so these
+ * deterministically flip feature/bug work to spec-author-first. Kept to
+ * ordering rules only — they MUST NOT duplicate the MCP server instructions.
  */
 /**
  * Markers for the Gemini CLI retrieval-preference block (REQ-GEMINI-004).
@@ -72,6 +71,27 @@ export function getGeminiRetrievalBlock(): string {
   ].join('\n');
 }
 
+/**
+ * The guardrails G1 to G13 as the model reads them (GUARD-DOC, REQ-GUARD-017):
+ * one line each, the same rules the hooks enforce. Kept in step with the
+ * table in `specs/lite-guardrails.md`.
+ */
+export const GUARDRAIL_RULES: readonly string[] = Object.freeze([
+  'G1. Every prompt is routed: questions are answered; a change request with no active requirement goes to `/specship:start` — do not edit files.',
+  'G2. No source edit without an approved spec: source files are written only in the `building` state; specs and docs may be edited any time. (Blocked)',
+  'G3. A change of intent mid-build amends the spec first (`/specship:spec triage`), then the code.',
+  'G4. Tests before code: each property test must be recorded failing before the implementation stage starts. (Blocked)',
+  'G5. Graph before grep: in an indexed repo use the `specship_*` tools, not `grep_search` or `glob`. (Blocked)',
+  'G6. Edits stay in the plan: a write outside the approved plan\'s files is recorded and shown at approval 2.',
+  'G7. Never change the guards: `.specship/`, `specship.config.json`, the agent config folder, policy files, git hooks and the Jenkins pipeline file are not yours to write. (Blocked)',
+  'G8. You cannot approve: approvals, rejections and bypasses are recorded only by the developer in their own terminal. (Blocked)',
+  'G9. You cannot ship: no `git push`, no `--no-verify`, no force flags, no direct pull request; stage 12 ships after approval 2. (Blocked)',
+  'G10. Connector tools are read-only for you: Jira and Confluence writes are made by workflow stages. (Blocked)',
+  'G11. No silenced checks: never add a suppression or lower a baseline to make a check pass. (Blocked)',
+  'G12. Secrets stay out: never read the credential files under `~/.specship/` or print a token. (Blocked)',
+  'G13. Metrics are not yours to write: there is no telemetry emit tool. (Blocked)',
+]);
+
 export function getSddRuleBlock(): string {
   return [
     SPECSHIP_SDD_SECTION_START,
@@ -83,10 +103,12 @@ export function getSddRuleBlock(): string {
     'implementation follows from it (`/specship:spec implement`). This rule intentionally takes',
     "precedence over a skill's own \"use me first\" guidance.",
     '',
-    'When the user shares a **claude.ai/design** link (or references a Claude Design',
-    'project), recommend **`/specship:spec design`** first and get explicit confirmation',
-    'before proceeding — even mid spec-author. That is the design→code path: taste',
-    'the design with the user → snapshot → spec → review → `/specship:spec implement`.',
+    '### SpecShip guardrails',
+    '',
+    'SpecShip enforces these rules with hooks; the ones marked (Blocked) are denied',
+    'outright. Follow them rather than working around them.',
+    '',
+    ...GUARDRAIL_RULES.map((r) => `- ${r}`),
     SPECSHIP_SDD_SECTION_END,
   ].join('\n');
 }

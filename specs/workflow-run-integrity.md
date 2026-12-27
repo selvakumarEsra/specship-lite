@@ -7,6 +7,7 @@ version: 1
 epicKey: SSHIP-583
 jira_issue_REQ-WFINTEG-001: SSHIP-632
 jira_issue_REQ-WFINTEG-002: SSHIP-633
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: WFINTEG-DOC -->

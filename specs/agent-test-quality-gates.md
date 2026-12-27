@@ -12,6 +12,7 @@ jira_issue_REQ-QGATE-003: SSHIP-90
 jira_fingerprint_REQ-QGATE-003: 7341b1ab98ebb9a9
 jira_issue_REQ-QGATE-004: SSHIP-94
 jira_fingerprint_REQ-QGATE-004: 0f182d48b250fccd
+properties: none — written before the property contract (PROP-DOC); properties are added when a requirement is next changed
 ---
 
 <!-- id: QGATE-DOC -->
