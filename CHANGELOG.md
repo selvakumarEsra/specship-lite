@@ -9,8 +9,15 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-28
+
 ### SpecShip-lite
 
+- New yolo service tools: thirteen `specship_yolo_*` MCP tools let Gemini start, stop, call and inspect the application locally without a prompt each time. `service_detect` finds services in any common language from marker files (Spring Boot and Quarkus, Go, Rust, Django, FastAPI, Flask, ASP.NET Core, Node backends, Angular, Next.js, Vite and Create React App), and `services.define` in `specship.config.json` declares or overrides them. `service_start`, `service_stop`, `service_restart`, `service_status` and `service_logs` run one service or the whole stack in `dependsOn` order. SpecShip never stops a program it did not start, refuses a port another program holds, and stops its services when the MCP server exits. `http_request` (with GraphQL) reaches only localhost unless `services.http.allowedHosts` adds hosts. `proxy_check`, `docker_status`, `docker_logs`, `docker_compose`, `bundle_size` and `visual_diff` complete the set (SVC-DOC).
+- New yolo build tools: twelve `specship_yolo_*` MCP tools run node, npx, npm and Maven without a prompt each time, with no shell, inside the project only, and with publishing and inline code refused (BUILD-DOC).
+- New yolo git tools: status, diff, log, show and blame, plus branch rules, a raw allowlist and prompt-free trust policies for Gemini CLI (GIT-DOC).
+- The install asks whether SpecShip is for all projects, this folder or another folder.
+- `@types/node` is locked at 24.13.3 so `npm install` works on registries that do not yet carry newer versions.
 - Property lint no longer caps a requirement at five properties: the `prop_excess` warning is gone, and the spec-author skill keeps every relevant property its catalog walk finds (REQ-PROP-004.A3, REQ-PROP-010.A6).
 
 This build is SpecShip-lite, the enterprise edition cut from SpecShip 0.31.0 for Gemini CLI on Gemini 3.8 Flash.

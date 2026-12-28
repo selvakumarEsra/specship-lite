@@ -30,3 +30,4 @@ signals:
   spec:number:REQ-SVC-016:at most 20,000: "COVERED BY P1"
   spec:word:REQ-SVC-016:every: "COVERED BY P1"
   spec:word:REQ-SVC-016:at most: "COVERED BY P1"
+  "spec:word:REQ-SVC-016:always": "COVERED BY P1 — overBudget is checked against the compressed size for every ranked file"

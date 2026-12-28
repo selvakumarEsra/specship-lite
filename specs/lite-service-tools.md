@@ -595,9 +595,9 @@ The tool reads the frontend's build output folder (`dist`, else `build`, or an
 `outDir` inside the folder), takes every `.js`, `.mjs`, `.cjs` and `.css` file,
 and returns at most the ten largest by gzip-compressed size, largest first,
 each with its path, size and compressed size, and the totals of all files. A
-file whose compressed size is above the budget (`budgetKb`, 500 by default
-[needs review: the colleague's tool may mean the uncompressed size]) is marked
-over budget. It does not follow symlinks and reads at most 20,000 files. A
+file whose compressed size is above the budget (`budgetKb`, 500 by default;
+the budget always applies to the compressed size, not the uncompressed one) is
+marked over budget. It does not follow symlinks and reads at most 20,000 files. A
 missing output folder is an error that suggests building first.
 
 implementations:
