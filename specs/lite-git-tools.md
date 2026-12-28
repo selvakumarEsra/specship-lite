@@ -108,7 +108,14 @@ to the top level of one of its git worktrees (the build workflow stages work in
 worktrees). Any other path is refused before git runs.
 
 implementations:
-  - src/git/scope.ts:resolveRepoPath
+  - src/git/policy.ts:resolveRepoPath
+  - src/git/policy.ts:scopeRepo
+
+verifies:
+  - __tests__/git-scope-raw.test.ts:reqGit002A1
+  - __tests__/git-scope-raw.test.ts:reqGit002A2
+  - __tests__/git-scope-raw.test.ts:reqGit002A3
+  - __tests__/git-scope-raw.test.ts:reqGit002P1
 
 ## Acceptance
 <!-- id: REQ-GIT-002.A1 -->
@@ -122,7 +129,7 @@ implementations:
 <!-- id: REQ-GIT-002.P1 -->
 - A path is accepted only when it resolves to the project root or to one of the worktree roots.
   kind: authorization
-  target: new:src/git/scope.ts:resolveRepoPath
+  target: src/git/policy.ts:resolveRepoPath
   inputs: root an absolute path of 1..3 segments; worktrees a list of 0..3 absolute paths of 1..4 segments; candidate built as root, a worktree, a child of either 1..2 segments deep, a sibling or parent of root, or a path with `..` segments, segments of length 1..8 from [a-z0-9_-]
   oracle: result accepted == (normalize(candidate) == root or normalize(candidate) is in worktrees)
   covers: A3
@@ -133,14 +140,28 @@ implementations:
 
 `args` is a list of git arguments. The first argument must be one of `log`,
 `show`, `diff`, `blame`, `status`, `rev-parse`, `ls-files`, `merge-base`,
-`describe`, `shortlog`, `cat-file` or `branch`, and `branch` only with `--list`,
-`-a`, `-r`, `-v` or `--show-current`. Global options before the subcommand
-(`-c`, `-C`, `--git-dir`, `--work-tree`, `--exec-path`), and the options
-`--output`, `--upload-pack`, `--receive-pack`, `--exec` and `--ext-diff`
-anywhere, are refused.
+`describe`, `shortlog`, `cat-file` or `branch`. `branch` takes only the
+options `--list`, `-a`, `-r`, `-v` and `--show-current`, and a name only
+together with `--list`, because `git branch <name>` creates a branch. Any
+option before the subcommand (`-c`, `-C`, `--git-dir`, `--work-tree`,
+`--exec-path` and the rest) is refused. These options are refused anywhere:
+`--output`, `--upload-pack`, `--receive-pack`, `--exec` and `--ext-diff`, which
+write files or run programs, and `--no-index` and `--contents`, which read
+files outside the repository. `diff`, `show` and `log` always run with
+`--no-ext-diff` and `--no-textconv`, so repository config cannot make them run
+an external program.
 
 implementations:
-  - src/git/raw.ts:decideRawArgs
+  - src/git/policy.ts:decideRawArgs
+
+verifies:
+  - __tests__/git-scope-raw.test.ts:reqGit003A1
+  - __tests__/git-scope-raw.test.ts:reqGit003A2
+  - __tests__/git-scope-raw.test.ts:reqGit003A3
+  - __tests__/git-scope-raw.test.ts:reqGit003A4
+  - __tests__/git-scope-raw.test.ts:reqGit003A5
+  - __tests__/git-scope-raw.test.ts:reqGit003A6
+  - __tests__/git-scope-raw.test.ts:reqGit003P1
 
 ## Acceptance
 <!-- id: REQ-GIT-003.A1 -->
@@ -149,15 +170,21 @@ implementations:
 - `["push"]`, `["commit", "-m", "x"]`, `["reset", "--hard"]`, `["config", "user.name", "x"]`, `["branch", "-D", "x"]`, `["-c", "core.pager=sh", "log"]` and `["diff", "--output=/tmp/x"]` are refused with a message naming the rejected argument, and git is not run.
 <!-- id: REQ-GIT-003.A3 -->
 - An empty `args` list is refused.
+<!-- id: REQ-GIT-003.A4 -->
+- `["branch", "new-name"]` and `["branch", "-a", "new-name"]` are refused, and `["branch", "--list", "feat*"]` runs; no branch is created.
+<!-- id: REQ-GIT-003.A5 -->
+- `["diff", "--no-index", "/etc/hosts", "/dev/null"]` and `["blame", "--contents", "/etc/hosts", "a.txt"]` are refused.
+<!-- id: REQ-GIT-003.A6 -->
+- With `diff.external` set in the repository config to a program that writes a marker file, `["diff"]` and `["show"]` run without creating the marker.
 
 ## Properties
 <!-- id: REQ-GIT-003.P1 -->
 - No argument list whose subcommand is outside the allowlist, or that carries a refused option anywhere, is ever allowed.
   kind: authorization
-  target: new:src/git/raw.ts:decideRawArgs
-  inputs: a first element drawn from the allowlist, from 15 write subcommands (push, commit, reset, checkout, switch, merge, rebase, config, remote, tag, clean, stash, rm, mv, apply) or from the refused global options; followed by 0..5 elements each drawn from benign options (`--oneline`, `--stat`, `-n`, `5`, `HEAD`, `main..HEAD`), the refused options (with and without `=value`) or `branch` mutators (`-d`, `-D`, `-m`, `-M`, `--delete`)
-  oracle: decision.allow == (first in allowlist and no element is a refused option or starts with one followed by `=` and (first != "branch" or every option is in the branch read list))
-  covers: A1, A2
+  target: src/git/policy.ts:decideRawArgs
+  inputs: a first element drawn from the allowlist, from 15 write subcommands (push, commit, reset, checkout, switch, merge, rebase, config, remote, tag, clean, stash, rm, mv, apply) or from the global options (`-c`, `-C`, `--git-dir`, `--work-tree`, `--exec-path`, `-p`); followed by 0..5 elements each drawn from benign options (`--oneline`, `--stat`, `-n`, `5`, `HEAD`, `main..HEAD`), the refused options (with and without `=value`), the `branch` read options (`--list`, `-a`, `-r`, `-v`, `--show-current`) or `branch` mutators (`-d`, `-D`, `-m`, `-M`, `--delete`, `-f`)
+  oracle: decision.allow == (first in allowlist and no element equals a refused option or starts with one followed by `=` and (first != "branch" or (every element starting with `-` is a branch read option and (no element is a name or `--list` is present))))
+  covers: A1, A2, A4, A5
   tags: security
 
 <!-- id: REQ-GIT-004 -->
@@ -170,7 +197,7 @@ explicitly fails the whole call and stages nothing. Refused paths are guard file
 about, and paths outside the repository.
 
 implementations:
-  - src/git/stage.ts:planStaging
+  - src/git/policy.ts:planStaging
   - src/mcp/git-tools.ts:handleGitAdd
 
 ## Acceptance
@@ -185,7 +212,7 @@ implementations:
 <!-- id: REQ-GIT-004.P1 -->
 - A staging plan never includes a guard file, a `.specship/` path or a path outside the repository.
   kind: authorization
-  target: new:src/git/stage.ts:planStaging
+  target: new:src/git/policy.ts:planStaging
   inputs: changed a list of 0..10 repo-relative paths built from 1..3 segments of length 1..8 from [a-z0-9._-], mixed with guard file names, `.specship/` paths and `..` paths; request either `["."]` or a list of 1..5 entries drawn from the same pool
   oracle: plan.stage contains no path p with isGuardFile(p) or p under `.specship/` or p escaping the repository; and when request is explicit and names any refused path, plan.stage is empty
   covers: A1, A2, A3
@@ -222,7 +249,7 @@ implementations:
 <!-- id: REQ-GIT-005.P1 -->
 - A commit is allowed only when the pre-commit gate allows it and the branch is not protected.
   kind: authorization
-  target: new:src/git/gate.ts:decideCommit
+  target: new:src/git/policy.ts:decideCommit
   inputs: state one of the six work states; a bypass recorded or not; staged a list of 1..6 paths drawn from `src/` files, `specs/` and `docs/` markdown and README.md; branch drawn from main, master, develop, release/1.0, feature/x, fix/y; protected rules the defaults
   oracle: decision.allow == (decidePreCommit(state, staged).allow and not isProtectedBranch(branch, rules))
   covers: A1, A2, A3
@@ -241,7 +268,7 @@ not mention it, SpecShip appends a `Spec: <REQ-ID>` trailer. The tool result
 shows the final message.
 
 implementations:
-  - src/git/message.ts:completeCommitMessage
+  - src/git/policy.ts:completeCommitMessage
 
 ## Acceptance
 <!-- id: REQ-GIT-006.A1 -->
@@ -257,14 +284,14 @@ implementations:
 <!-- id: REQ-GIT-006.P1 -->
 - Completing a completed message changes nothing.
   kind: idempotence
-  target: new:src/git/message.ts:completeCommitMessage
+  target: new:src/git/policy.ts:completeCommitMessage
   inputs: subject `type(scope)?!?: summary` with type from the eleven, scope absent or 1..10 chars of [a-z0-9-], summary 1..60 printable chars; body absent or 0..3 lines of 0..60 printable chars; ticket absent or matching [A-Z]{2,6}-[0-9]{1,5}; requirement absent or matching REQ-[A-Z]{2,8}-[0-9]{3}
   oracle: completeCommitMessage(completeCommitMessage(m, ctx), ctx) == completeCommitMessage(m, ctx)
   covers: A1, A2
 <!-- id: REQ-GIT-006.P2 -->
 - Completion keeps the author's subject and body text and only adds the prefix and trailer.
   kind: invariant
-  target: new:src/git/message.ts:completeCommitMessage
+  target: new:src/git/policy.ts:completeCommitMessage
   inputs: as P1
   oracle: the completed message contains the original subject text after any `<KEY>: ` prefix, contains every original body line in order, starts with `<ticket>: ` when a ticket is given, and mentions the requirement when one is given
   covers: A1, A4
@@ -319,7 +346,7 @@ implementations:
 <!-- id: REQ-GIT-008.P1 -->
 - A push is allowed only with approval 2, on the work state's branch, when that branch is not protected.
   kind: authorization
-  target: new:src/git/gate.ts:decidePush
+  target: new:src/git/policy.ts:decidePush
   inputs: state one of the six work states; approvals any subset of {1, 2}; work-state branch absent or drawn from feature/a, feature/b, main; current branch drawn from feature/a, feature/b, main, release/2.0; protected rules the defaults
   oracle: decision.allow == (2 in approvals and current == stateBranch and not isProtectedBranch(current, rules)), and when refused for a missing approval 2 the reason names stage 12
   covers: A1, A3
@@ -334,8 +361,15 @@ Without the section, the protected branches are `main`, `master`, `develop` and
 change these rules.
 
 implementations:
-  - src/git/config.ts:loadGitRules
-  - src/git/config.ts:isProtectedBranch
+  - src/git/policy.ts:loadGitRules
+  - src/git/policy.ts:isProtectedBranch
+  - src/mcp/git-tools.ts:handleGitRead
+
+verifies:
+  - __tests__/git-rules-trust-run.test.ts:reqGit009A1
+  - __tests__/git-rules-trust-run.test.ts:reqGit009A2
+  - __tests__/git-rules-trust-run.test.ts:reqGit009A3
+  - __tests__/git-rules-trust-run.test.ts:reqGit009P1
 
 ## Acceptance
 <!-- id: REQ-GIT-009.A1 -->
@@ -349,7 +383,7 @@ implementations:
 <!-- id: REQ-GIT-009.P1 -->
 - A branch is protected exactly when it equals a listed name or matches a listed `prefix/*` pattern.
   kind: model
-  target: new:src/git/config.ts:isProtectedBranch
+  target: src/git/policy.ts:isProtectedBranch
   inputs: rules a list of 0..4 entries, each a name of 1..8 chars from [a-z0-9-] or such a name followed by `/*`; branch a name of 1..8 chars from [a-z0-9-], optionally followed by `/` and 1..8 such chars, or equal to one of the rule names
   oracle: result == rules.some(r => r.endsWith('/*') ? branch.startsWith(r.slice(0, -1)) : branch == r)
   covers: A1, A2
@@ -370,6 +404,12 @@ implementations:
   - src/mcp/readonly-tools.ts:ReadOnlySpecShipTools
   - src/installer/targets/gemini.ts:renderGeminiPolicyToml
   - src/installer/targets/gemini.ts:renderGeminiAdminPolicyToml
+
+verifies:
+  - __tests__/git-rules-trust-run.test.ts:reqGit010A1
+  - __tests__/git-rules-trust-run.test.ts:reqGit010A2
+  - __tests__/git-rules-trust-run.test.ts:reqGit010A3
+  - __tests__/installer-targets.test.ts:geminiPlainInstallWritesNoPolicyFile
 
 ## Acceptance
 <!-- id: REQ-GIT-010.A1 -->
@@ -394,6 +434,15 @@ properties: none — process plumbing around one git call; the examples drive th
 
 implementations:
   - src/git/run.ts:runGit
+  - src/git/run.ts:gitEnv
+  - src/mcp/git-tools.ts:gitFailure
+
+verifies:
+  - __tests__/git-rules-trust-run.test.ts:reqGit011A1
+  - __tests__/git-rules-trust-run.test.ts:reqGit011A2
+  - __tests__/git-rules-trust-run.test.ts:reqGit011A3
+  - __tests__/git-rules-trust-run.test.ts:reqGit011Errors
+  - __tests__/git-run-spawn.test.ts:reqGit011A4
 
 ## Acceptance
 <!-- id: REQ-GIT-011.A1 -->

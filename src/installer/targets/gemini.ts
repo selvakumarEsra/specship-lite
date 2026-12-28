@@ -47,7 +47,7 @@ import {
   WriteResult,
 } from './types';
 import { agyEntryFromGemini, registerAgyMcp, unregisterAgyMcp, type McpServerEntry } from './agy-mcp';
-import { ReadOnlySpecShipTools } from '../../mcp/readonly-tools';
+import { ReadOnlySpecShipTools, YoloGitWriteTools } from '../../mcp/readonly-tools';
 import {
   atomicWriteFileSync,
   getMcpServerConfig,
@@ -655,10 +655,11 @@ const POLICY_PRIORITY = 100;
  * the on-disk content and any future `printConfig` surface cannot drift.
  */
 export function renderGeminiPolicyToml(): string {
-  const toolList = READONLY_TOOLS.map((t) => `"${t}"`).join(', ');
+  const toolList = [...READONLY_TOOLS, ...YoloGitWriteTools].map((t) => `"${t}"`).join(', ');
   return [
     GEMINI_POLICY_HEADER_MARKER,
-    '# User-tier policy auto-allowing SpecShip\'s read-only MCP tools.',
+    '# User-tier policy auto-allowing SpecShip\'s read-only MCP tools and its',
+    '# yolo git tools, which enforce their own gates (REQ-GIT-010).',
     '# An administrator policy overrides this file. Shell-command',
     '# confirmations (run_shell_command) are not affected.',
     '',
@@ -732,10 +733,11 @@ export function renderGeminiAdminPolicyToml(): string {
     '# Workflow stages write through the specship CLI, not these tools, so the',
     '# deny rules bind the interactive agent only in effect.',
     '',
-    '# Read-only SpecShip tools need no confirmation.',
+    '# Read-only SpecShip tools, and the yolo git tools (which enforce their own',
+    '# gates, REQ-GIT-010), need no confirmation.',
     '[[rule]]',
     'mcpName = "specship"',
-    `toolName = ${list([...READONLY_TOOLS, ...ADMIN_READONLY_INTEGRATION_TOOLS])}`,
+    `toolName = ${list([...READONLY_TOOLS, ...ADMIN_READONLY_INTEGRATION_TOOLS, ...YoloGitWriteTools])}`,
     'decision = "allow"',
     `priority = ${ADMIN_ALLOW_PRIORITY}`,
     '',

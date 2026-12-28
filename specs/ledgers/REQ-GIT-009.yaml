@@ -4,7 +4,7 @@ criteria:
   A2: "COVERED BY P1"
   A3: "EXAMPLE — two invalid sections fall back with a warning"
 targets:
-  src/git/config.ts:loadGitRules:
+  src/git/policy.ts:loadGitRules:
     round-trip: "DOES NOT APPLY — reads one config section and falls back to defaults"
     idempotence: "DOES NOT APPLY — reads one config section and falls back to defaults"
     conservation: "DOES NOT APPLY — reads one config section and falls back to defaults"
@@ -15,7 +15,7 @@ targets:
     total: "EXAMPLE — A3 covers a non-object and a non-string list entry"
     authorization: "DOES NOT APPLY — reads one config section and falls back to defaults"
     stateful: "DOES NOT APPLY — reads one config section and falls back to defaults"
-  src/git/config.ts:isProtectedBranch:
+  src/git/policy.ts:isProtectedBranch:
     round-trip: "DOES NOT APPLY — a pure name match; P1 is its model"
     idempotence: "DOES NOT APPLY — a pure name match; P1 is its model"
     conservation: "DOES NOT APPLY — a pure name match; P1 is its model"
@@ -26,5 +26,16 @@ targets:
     total: "COVERED BY P1"
     authorization: "DOES NOT APPLY — a pure name match; P1 is its model"
     stateful: "DOES NOT APPLY — a pure name match; P1 is its model"
+  src/mcp/git-tools.ts:handleGitRead:
+    round-trip: "DOES NOT APPLY — for REQ-GIT-009 it only adds protectedBranch and configWarning to the status report, from isProtectedBranch and loadGitRules"
+    idempotence: "DOES NOT APPLY — for REQ-GIT-009 it only adds protectedBranch and configWarning to the status report, from isProtectedBranch and loadGitRules"
+    conservation: "DOES NOT APPLY — for REQ-GIT-009 it only adds protectedBranch and configWarning to the status report, from isProtectedBranch and loadGitRules"
+    invariant: "DOES NOT APPLY — for REQ-GIT-009 it only adds protectedBranch and configWarning to the status report, from isProtectedBranch and loadGitRules"
+    metamorphic: "DOES NOT APPLY — for REQ-GIT-009 it only adds protectedBranch and configWarning to the status report, from isProtectedBranch and loadGitRules"
+    model: "DOES NOT APPLY — for REQ-GIT-009 it only adds protectedBranch and configWarning to the status report, from isProtectedBranch and loadGitRules"
+    monotonic: "DOES NOT APPLY — for REQ-GIT-009 it only adds protectedBranch and configWarning to the status report, from isProtectedBranch and loadGitRules"
+    total: "EXAMPLE — A1–A3 read protectedBranch and configWarning from a real status call"
+    authorization: "DOES NOT APPLY — for REQ-GIT-009 it only adds protectedBranch and configWarning to the status report, from isProtectedBranch and loadGitRules"
+    stateful: "DOES NOT APPLY — for REQ-GIT-009 it only adds protectedBranch and configWarning to the status report, from isProtectedBranch and loadGitRules"
 signals:
   spec:number:REQ-GIT-009.A1:1.2: "EXAMPLE — release/1.2 in A1"
