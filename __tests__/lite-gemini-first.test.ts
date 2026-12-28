@@ -19,7 +19,7 @@ const read = (rel: string): string => fs.readFileSync(path.join(ROOT, rel), 'utf
 function findNamed(name: string, dir = ROOT): string[] {
   const out: string[] = [];
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (['node_modules', 'dist', '.git', '.specship', 'pocket-libre', 'fixtures', '__fixtures__', 'site'].includes(e.name)) continue;
+    if (['node_modules', 'dist', '.git', '.specship', 'fixtures', '__fixtures__', 'site'].includes(e.name)) continue;
     const p = path.join(dir, e.name);
     if (e.isDirectory()) out.push(...findNamed(name, p));
     else if (e.name === name) out.push(path.relative(ROOT, p));
