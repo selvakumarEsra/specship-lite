@@ -1,0 +1,23 @@
+requirement: REQ-BUILD-016
+criteria:
+  A1: "COVERED BY P1"
+  A2: "COVERED BY P1"
+  A3: "COVERED BY P1"
+  A4: "EXAMPLE — the test script is judged by the same decision; the example checks no program runs"
+  A5: "COVERED BY P1 — generated maps include call loops; the example also checks it returns"
+targets:
+  src/build/policy.ts:decideScriptCommands:
+    round-trip: "DOES NOT APPLY — a pure decision over the script map; P1 is its authorization property"
+    idempotence: "DOES NOT APPLY — a pure decision over the script map; P1 is its authorization property"
+    conservation: "DOES NOT APPLY — a pure decision over the script map; P1 is its authorization property"
+    invariant: "DOES NOT APPLY — a pure decision over the script map; P1 is its authorization property"
+    metamorphic: "DOES NOT APPLY — a pure decision over the script map; P1 is its authorization property"
+    model: "DOES NOT APPLY — a pure decision over the script map; P1 is its authorization property"
+    monotonic: "DOES NOT APPLY — a pure decision over the script map; P1 is its authorization property"
+    total: "COVERED BY P1"
+    authorization: "APPLIES P1"
+    stateful: "DOES NOT APPLY — a pure decision over the script map; P1 is its authorization property"
+signals:
+  spec:word:REQ-BUILD-016:must not: "COVERED BY P1"
+  spec:word:REQ-BUILD-016:every: "COVERED BY P1 — every reachable script is checked"
+  spec:word:REQ-BUILD-016:only: "EXAMPLE — the limitation (command text only) is stated, not tested"

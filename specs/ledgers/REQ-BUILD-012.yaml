@@ -1,0 +1,34 @@
+requirement: REQ-BUILD-012
+criteria:
+  A1: "EXAMPLE — an example test drives this criterion"
+  A2: "EXAMPLE — an example test drives this criterion"
+  A3: "COVERED BY P1"
+  A4: "EXAMPLE — an example test drives this criterion"
+  A5: "EXAMPLE — an example test drives this criterion"
+targets:
+  src/build/policy.ts:clampDepth:
+    round-trip: "DOES NOT APPLY — a pure decision on its inputs; P1 is its model property"
+    idempotence: "DOES NOT APPLY — a pure decision on its inputs; P1 is its model property"
+    conservation: "DOES NOT APPLY — a pure decision on its inputs; P1 is its model property"
+    invariant: "DOES NOT APPLY — a pure decision on its inputs; P1 is its model property"
+    metamorphic: "DOES NOT APPLY — a pure decision on its inputs; P1 is its model property"
+    model: "APPLIES P1"
+    monotonic: "DOES NOT APPLY — a pure decision on its inputs; P1 is its model property"
+    total: "COVERED BY P1"
+    authorization: "DOES NOT APPLY — a pure decision on its inputs; P1 is its model property"
+    stateful: "DOES NOT APPLY — a pure decision on its inputs; P1 is its model property"
+  src/mcp/build-tools.ts:handleBuildTool:
+    round-trip: "DOES NOT APPLY — runs a program or reads a file; the acceptance examples drive it"
+    idempotence: "DOES NOT APPLY — runs a program or reads a file; the acceptance examples drive it"
+    conservation: "DOES NOT APPLY — runs a program or reads a file; the acceptance examples drive it"
+    invariant: "DOES NOT APPLY — runs a program or reads a file; the acceptance examples drive it"
+    metamorphic: "DOES NOT APPLY — runs a program or reads a file; the acceptance examples drive it"
+    model: "DOES NOT APPLY — runs a program or reads a file; the acceptance examples drive it"
+    monotonic: "DOES NOT APPLY — runs a program or reads a file; the acceptance examples drive it"
+    total: "EXAMPLE — the acceptance examples drive it end to end"
+    authorization: "DOES NOT APPLY — runs a program or reads a file; the acceptance examples drive it"
+    stateful: "DOES NOT APPLY — runs a program or reads a file; the acceptance examples drive it"
+signals:
+  spec:word:REQ-BUILD-012:only: "COVERED BY P1"
+  spec:word:REQ-BUILD-012:never: "COVERED BY P1"
+  spec:word:REQ-BUILD-012.A3:only: "EXAMPLE — checked in A3"
