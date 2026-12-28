@@ -93,7 +93,27 @@ export interface RunInstallerOptions {
    * Skip every confirm and use defaults: location=local. For scripting / CI.
    */
   yes?: boolean;
+  /**
+   * `--path` was given (REQ-SCOPE-004.A7): the CLI has already moved into that
+   * folder, so it answers "where" — a local install there, no location prompt.
+   */
+  pathGiven?: boolean;
 }
+
+/**
+ * Resolve a typed install folder to one absolute path (REQ-SCOPE-004.P1):
+ * surrounding spaces are trimmed, `~` and `~/x` go under `home`, a relative
+ * path goes under `cwd`, and an absolute path is only normalised.
+ */
+export function resolveInstallFolder(input: string, cwd: string, home: string): string {
+  const typed = input.trim();
+  if (typed === '~') return path.resolve(home);
+  if (typed.startsWith('~/') || typed.startsWith('~\\')) return path.resolve(home, typed.slice(2));
+  return path.resolve(cwd, typed);
+}
+
+/** The location question's answer: a wiring location, or a folder to install into. */
+type LocationChoice = Location | 'custom';
 
 /** Every `--target` spelling that means "the Gemini CLI install". */
 const GEMINI_TARGET_ALIASES = new Set(['gemini', 'auto', 'all']);
@@ -118,6 +138,35 @@ export function resolveInstallTargets(target?: string): AgentTarget[] {
     return found;
   });
   return [...new Map(resolved.map((t) => [t.id, t])).values()];
+}
+
+/**
+ * Ask for an existing folder to install into (REQ-SCOPE-004.A4–A6). A path
+ * that is missing or not a directory is named and asked again — no folder is
+ * ever created. An empty answer or Ctrl-C returns undefined (cancel). A folder
+ * outside a git work tree warns and is accepted.
+ */
+async function askInstallFolder(
+  clack: Awaited<ReturnType<typeof loadPrompts>>,
+  cwd: string,
+): Promise<string | undefined> {
+  for (;;) {
+    const answer = await clack.text({ message: 'Folder to install into (empty to cancel):' });
+    if (clack.isCancel(answer) || answer.trim() === '') return undefined;
+    const folder = resolveInstallFolder(answer, cwd, os.homedir());
+    if (!fs.existsSync(folder)) {
+      clack.log.warn(`${folder} does not exist. Enter an existing folder.`);
+      continue;
+    }
+    if (!fs.statSync(folder).isDirectory()) {
+      clack.log.warn(`${folder} is not a directory. Enter a folder.`);
+      continue;
+    }
+    if (!isGitRepo(folder)) {
+      clack.log.warn(`${folder} is not inside a git repository; worktree-based workflows need git. Continuing.`);
+    }
+    return folder;
+  }
 }
 
 /** Primary config path per target, for the location prompt's hint line. */
@@ -193,26 +242,43 @@ export async function runInstallerWithOptions(
   // sessions opened against projects that have actually opted in.
   // Global is still supported via `--location global`; pick it when you
   // want the tools advertised in every project regardless.
+  //
+  // REQ-SCOPE-004: with nothing on the command line answering "where", one
+  // question offers all projects, this folder (default) or another folder.
+  // `--path` alone means a local install into that folder (the CLI has
+  // already moved there), so it asks nothing.
   let location: Location;
   if (opts.location) {
     location = opts.location;
-  } else if (useDefaults) {
+  } else if (useDefaults || opts.pathGiven) {
     location = 'local';
   } else {
     const agents = selectedTargets.map((t) => t.displayName).join(' / ');
-    const sel = await clack.select({
-      message: `Apply ${agents} config to just this project, or all of them?`,
+    const here = process.cwd();
+    const sel = await clack.select<LocationChoice>({
+      message: `Where should SpecShip wire ${agents}?`,
       options: [
-          { value: 'local'  as const, label: 'Just this project (recommended)', hint: describeFirstPaths(selectedTargets, 'local') },
-          { value: 'global' as const, label: 'All projects', hint: describeFirstPaths(selectedTargets, 'global') },
+          { value: 'global', label: 'All projects (global)', hint: describeFirstPaths(selectedTargets, 'global') },
+          { value: 'local', label: `This folder (${tildify(here)})`, hint: 'recommended' },
+          { value: 'custom', label: 'Another folder (enter a path)' },
         ],
-      initialValue: 'local' as const,
+      initialValue: 'local',
     });
     if (clack.isCancel(sel)) {
       clack.cancel('Installation cancelled.');
       process.exit(0);
     }
-    location = sel;
+    if (sel === 'custom') {
+      const folder = await askInstallFolder(clack, here);
+      if (folder === undefined) {
+        clack.cancel('Installation cancelled.');
+        process.exit(0);
+      }
+      process.chdir(folder);
+      location = 'local';
+    } else {
+      location = sel;
+    }
   }
 
   // Step 4: write the agent config. The governance tier is default-ON

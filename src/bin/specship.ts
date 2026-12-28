@@ -3095,7 +3095,7 @@ program
 program
   .command('install')
   .description(`Install the specship MCP server, hooks, commands and skill into ${DEFAULT_HOST_TRAITS.displayName}`)
-  .option('-l, --location <where>', 'Install location: "global" or "local". Default: prompt (local)')
+  .option('-l, --location <where>', 'Install location: "global" or "local". Default: prompt (all projects, this folder, or another folder)')
   .option('-y, --yes', 'Non-interactive: defaults to --location=local (the only question an interactive install asks)')
   .option('--sdd', '(default) Install the spec-driven-development governance tier (spec/check/learn/day commands, the spec-author skill + the spec-author nudge hook)')
   .option('--no-sdd', 'Skip the governance tier — retrieval-only install (the pre-0.18 default)')
@@ -3190,6 +3190,8 @@ program
         // REQ-GEMINI-009: strictly opt-in, no prompt.
         trust: opts.trust === true ? true : undefined,
         yes: opts.yes,
+        // REQ-SCOPE-004.A7: --path answers "where" — no location prompt.
+        pathGiven: opts.path !== undefined,
       });
 
       // Index the current project (REQ-HANDSHAKE-004) before the smoke check,

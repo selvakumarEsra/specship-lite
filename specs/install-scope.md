@@ -114,6 +114,22 @@ implementations:
   - src/installer/index.ts:resolveInstallFolder
   - src/bin/specship.ts:main
 
+verifies:
+  - __tests__/install-location-prompt.test.ts:reqScope004A1
+  - __tests__/install-location-prompt.test.ts:reqScope004A2
+  - __tests__/install-location-prompt.test.ts:reqScope004A3
+  - __tests__/install-location-prompt.test.ts:reqScope004A4
+  - __tests__/install-location-prompt.test.ts:reqScope004A4Tilde
+  - __tests__/install-location-prompt.test.ts:reqScope004A5
+  - __tests__/install-location-prompt.test.ts:reqScope004A5Cancel
+  - __tests__/install-location-prompt.test.ts:reqScope004A6
+  - __tests__/install-location-prompt.test.ts:reqScope004A7
+  - __tests__/install-location-prompt.test.ts:reqScope004A8
+  - __tests__/install-location-prompt.test.ts:reqScope004A9
+  - __tests__/install-location-prompt.test.ts:reqScope004P1
+  - __tests__/install-location-prompt.test.ts:reqScope004P2
+  - __tests__/install-location-prompt.test.ts:reqScope004P3
+
 ## Acceptance
 <!-- id: REQ-SCOPE-004.A1 -->
 - With a TTY, no `--location`, no `--path` and no `--yes`, the installer
@@ -156,8 +172,22 @@ implementations:
 ## Properties
 <!-- id: REQ-SCOPE-004.P1 -->
 - A typed folder path resolves to one absolute path: `~` and `~/x` go under the home directory, a relative path goes under the invoking directory, and an absolute path stays as typed apart from normalisation.
-  kind: functional
+  kind: model
   target: src/installer/index.ts:resolveInstallFolder
   inputs: input built as one of `~`, `~/` + segments, `/` + segments, or segments alone, where segments is 1..4 names of length 1..10 from [a-z0-9._-] (excluding `.` and `..`) joined by `/`, with 0..2 leading or trailing spaces; cwd and home are absolute paths of 1..3 such segments
   oracle: result == path.resolve(base, rest) where base is home for `~` forms, cwd for relative forms and `/` for absolute forms, and rest is the trimmed input with any `~` or `~/` prefix removed
+  covers: A4
+<!-- id: REQ-SCOPE-004.P2 -->
+- Resolving a folder that was already resolved, from any invoking directory, returns it unchanged.
+  kind: idempotence
+  target: src/installer/index.ts:resolveInstallFolder
+  inputs: input built as in P1; cwd, home and a second invoking directory cwd2 are absolute paths of 1..3 segments of length 1..10 from [a-z0-9._-] (excluding `.` and `..`)
+  oracle: resolveInstallFolder(r, cwd2, home) == r where r = resolveInstallFolder(input, cwd, home)
+  covers: A4
+<!-- id: REQ-SCOPE-004.P3 -->
+- Any typed text resolves to an absolute path without throwing.
+  kind: total
+  target: src/installer/index.ts:resolveInstallFolder
+  inputs: input is any string of length 0..40 over printable ASCII; cwd and home as in P2
+  oracle: path.isAbsolute(result) == true and no exception is raised
   covers: A4

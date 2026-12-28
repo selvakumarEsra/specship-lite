@@ -51,6 +51,12 @@ npm ci && npm run build      # from a checkout (or install the bundle from your 
 node dist/bin/specship.js install --path /path/to/repo
 ```
 
+Run without `--path` or `--location`, `specship install` asks where to wire
+Gemini CLI: **all projects** (`~/.gemini`), **this folder** (the default), or
+**another folder** (it asks for the path, re-asks if the folder does not exist,
+and never creates one). `--path <repo>` installs into that repo without asking;
+`--location global|local` and `--yes` skip the question too.
+
 `specship install` wires Gemini CLI for that repo and indexes it. SpecShip
 never writes `trustedFolders.json` and never marks its MCP entry as trusted, so
 trust the folder in Gemini CLI yourself. An administrator policy always wins.

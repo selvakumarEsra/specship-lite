@@ -1215,7 +1215,7 @@ describe('REQ-SLIM-003 — interactive install asks at most one question', () =>
     );
 
     it('the location question is still asked', () => {
-      expect(installerSrc).toContain('Apply ${agents} config to just this project, or all of them?');
+      expect(installerSrc).toContain("Where should SpecShip wire ${agents}?");
     });
 
     it('REQ-SLIM-003.A1: no status-line question remains', () => {
