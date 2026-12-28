@@ -1,0 +1,20 @@
+requirement: REQ-GIT-006
+criteria:
+  A1: "COVERED BY P1"
+  A2: "COVERED BY P1"
+  A3: "EXAMPLE — a non-conventional subject and a blank message"
+  A4: "COVERED BY P2"
+targets:
+  src/git/message.ts:completeCommitMessage:
+    round-trip: "DOES NOT APPLY — a text completion with no inverse, quantity or access rule; P1 and P2 state it"
+    idempotence: "APPLIES P1"
+    conservation: "DOES NOT APPLY — a text completion with no inverse, quantity or access rule; P1 and P2 state it"
+    invariant: "APPLIES P2"
+    metamorphic: "DOES NOT APPLY — a text completion with no inverse, quantity or access rule; P1 and P2 state it"
+    model: "DOES NOT APPLY — a text completion with no inverse, quantity or access rule; P1 and P2 state it"
+    monotonic: "DOES NOT APPLY — a text completion with no inverse, quantity or access rule; P1 and P2 state it"
+    total: "COVERED BY P1 — every generated message and context completes or is refused"
+    authorization: "DOES NOT APPLY — a text completion with no inverse, quantity or access rule; P1 and P2 state it"
+    stateful: "DOES NOT APPLY — a text completion with no inverse, quantity or access rule; P1 and P2 state it"
+signals:
+  spec:word:REQ-GIT-006.A3:only: "EXAMPLE — whitespace-only messages are refused"

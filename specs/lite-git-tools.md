@@ -1,0 +1,395 @@
+---
+id: GIT-DOC
+title: Git tools in the SpecShip MCP server
+owner: specship
+priority: high
+depends_on: [GUARD-DOC]
+---
+
+<!-- id: GIT-DOC -->
+# Git tools in the SpecShip MCP server
+
+Client installs of Gemini CLI run without YOLO mode, by policy, so every
+`run_shell_command` that calls `git` asks the developer to confirm. SpecShip-lite
+serves the everyday git operations as its own MCP tools instead. The developer
+trusts the `specship` server once, through the `--trust` policy or the managed
+administrator policy, and the git tools run without a prompt each time.
+
+Removing the prompt moves the safety check into SpecShip. Every tool enforces the
+same rules the guards already apply to the shell: source is committed only while
+a requirement is being built, protected branches are never committed to or pushed,
+and a push happens only at stage 12, after approval 2 (REQ-GUARD-003,
+REQ-GUARD-012).
+
+The tools are written for SpecShip-lite. They run the `git` executable directly,
+with no shell, and add no runtime dependency (REQ-LITE-001).
+
+Tools:
+
+| Tool | Kind |
+|---|---|
+| `specship_yolo_git_status`, `specship_yolo_git_diff`, `specship_yolo_git_log`, `specship_yolo_git_show`, `specship_yolo_git_blame` | read |
+| `specship_yolo_git_raw` | read, allowlisted subcommands |
+| `specship_yolo_git_add`, `specship_yolo_git_commit`, `specship_yolo_git_smart_commit` | write, guarded |
+| `specship_yolo_git_push` | write, stage 12 only |
+
+Non-goals:
+
+- No tools that create, switch, merge, rebase or reset branches, or that rewrite
+  history. Branch setup belongs to `/specship:start` and the build workflow.
+- No pull-request creation. Stage 12 of `/specship:build` opens the pull request.
+- No use of git with a shell, and no new runtime package.
+- Gemini CLI is the only target (REQ-LITE-006).
+
+<!-- id: REQ-GIT-001 -->
+## The read tools MUST report repository state without changing it
+
+`specship_yolo_git_status` reports the current branch, its upstream and how far
+ahead or behind it is, and the staged, modified, deleted, renamed and untracked
+files. `specship_yolo_git_diff` shows unstaged changes by default, staged changes with
+`staged`, or a comparison given as `revisionRange`, as `from` and `to`, or as
+`from` alone; it can be narrowed to one `filePath` and summarised as `stat`,
+`nameStatus` or `nameOnly`. `specship_yolo_git_log` returns the last `maxCount`
+commits (default 10, at most 200), optionally `oneline`, with `stat`, or over a
+range. `specship_yolo_git_show` shows one commit, and `specship_yolo_git_blame` annotates
+one file, optionally a line range. None of them changes the index, the working
+tree, refs or config.
+
+implementations:
+  - src/mcp/git-tools.ts:handleGitRead
+  - src/git/read.ts:buildDiffArgs
+  - src/git/read.ts:buildLogArgs
+
+## Acceptance
+<!-- id: REQ-GIT-001.A1 -->
+- On a repository with one staged, one modified and one untracked file, `specship_yolo_git_status` returns the branch name and each file in its own list.
+<!-- id: REQ-GIT-001.A2 -->
+- `specship_yolo_git_diff` with `staged: true` shows only the staged change; with `revisionRange: "main..feature"` it shows the commits' changes; with `nameStatus: true` each line is a status letter and a path.
+<!-- id: REQ-GIT-001.A3 -->
+- `specship_yolo_git_log` with no `maxCount` returns at most 10 commits, and a `maxCount` above 200 returns at most 200.
+<!-- id: REQ-GIT-001.A4 -->
+- After any sequence of read-tool calls, `git status --porcelain`, the refs and `.git/config` are byte-identical to before.
+<!-- id: REQ-GIT-001.A5 -->
+- A `revisionRange`, `from`, `to` or `filePath` that begins with `-` is refused as an invalid argument and git is not run.
+
+## Properties
+<!-- id: REQ-GIT-001.P1 -->
+- Any user-supplied revision or path reaches git only as a separate argument after its option, never as an option itself.
+  kind: invariant
+  target: new:src/git/read.ts:buildDiffArgs
+  inputs: staged, stat, nameStatus, nameOnly each true or false; revisionRange, from, to, filePath each absent or a string of length 1..30 over [A-Za-z0-9._/~^-] including strings that start with `-`
+  oracle: either the builder throws an invalid-argument error for an input starting with `-`, or every supplied value appears in the result at an index after the `--` separator (paths) or as a whole element that does not start with `-` (revisions)
+  covers: A5
+<!-- id: REQ-GIT-001.P2 -->
+- A log request never asks git for more than 200 commits, and asks for 10 when no count is given.
+  kind: invariant
+  target: new:src/git/read.ts:buildLogArgs
+  inputs: maxCount absent, or an integer from -5..1000, or a non-integer number from 0..1000; oneline and stat each true or false; revisionRange absent or one of `main..HEAD`, `HEAD~3..HEAD`
+  oracle: the value after `-n` is min(200, max(1, floor(maxCount))) when maxCount is a number ≥ 1, else 10
+  covers: A3
+
+<!-- id: REQ-GIT-002 -->
+## Every git tool MUST act only on the project or one of its worktrees
+
+`repoPath` is optional and defaults to the project root the server serves. A
+given `repoPath` must resolve, after following symlinks, to the project root or
+to the top level of one of its git worktrees (the build workflow stages work in
+worktrees). Any other path is refused before git runs.
+
+implementations:
+  - src/git/scope.ts:resolveRepoPath
+
+## Acceptance
+<!-- id: REQ-GIT-002.A1 -->
+- With no `repoPath`, the tools act on the project root.
+<!-- id: REQ-GIT-002.A2 -->
+- A `repoPath` naming a worktree created by the build workflow is accepted.
+<!-- id: REQ-GIT-002.A3 -->
+- A `repoPath` outside the project and its worktrees, or a symlink inside the project that points outside it, is refused with a message naming the resolved path, and git is not run.
+
+## Properties
+<!-- id: REQ-GIT-002.P1 -->
+- A path is accepted only when it resolves to the project root or to one of the worktree roots.
+  kind: authorization
+  target: new:src/git/scope.ts:resolveRepoPath
+  inputs: root an absolute path of 1..3 segments; worktrees a list of 0..3 absolute paths of 1..4 segments; candidate built as root, a worktree, a child of either 1..2 segments deep, a sibling or parent of root, or a path with `..` segments, segments of length 1..8 from [a-z0-9_-]
+  oracle: result accepted == (normalize(candidate) == root or normalize(candidate) is in worktrees)
+  covers: A3
+  tags: security
+
+<!-- id: REQ-GIT-003 -->
+## `specship_yolo_git_raw` MUST run only allowlisted read-only git commands
+
+`args` is a list of git arguments. The first argument must be one of `log`,
+`show`, `diff`, `blame`, `status`, `rev-parse`, `ls-files`, `merge-base`,
+`describe`, `shortlog`, `cat-file` or `branch`, and `branch` only with `--list`,
+`-a`, `-r`, `-v` or `--show-current`. Global options before the subcommand
+(`-c`, `-C`, `--git-dir`, `--work-tree`, `--exec-path`), and the options
+`--output`, `--upload-pack`, `--receive-pack`, `--exec` and `--ext-diff`
+anywhere, are refused.
+
+implementations:
+  - src/git/raw.ts:decideRawArgs
+
+## Acceptance
+<!-- id: REQ-GIT-003.A1 -->
+- `["log", "origin/main..HEAD", "--oneline"]`, `["diff", "--stat"]` and `["branch", "-a"]` run.
+<!-- id: REQ-GIT-003.A2 -->
+- `["push"]`, `["commit", "-m", "x"]`, `["reset", "--hard"]`, `["config", "user.name", "x"]`, `["branch", "-D", "x"]`, `["-c", "core.pager=sh", "log"]` and `["diff", "--output=/tmp/x"]` are refused with a message naming the rejected argument, and git is not run.
+<!-- id: REQ-GIT-003.A3 -->
+- An empty `args` list is refused.
+
+## Properties
+<!-- id: REQ-GIT-003.P1 -->
+- No argument list whose subcommand is outside the allowlist, or that carries a refused option anywhere, is ever allowed.
+  kind: authorization
+  target: new:src/git/raw.ts:decideRawArgs
+  inputs: a first element drawn from the allowlist, from 15 write subcommands (push, commit, reset, checkout, switch, merge, rebase, config, remote, tag, clean, stash, rm, mv, apply) or from the refused global options; followed by 0..5 elements each drawn from benign options (`--oneline`, `--stat`, `-n`, `5`, `HEAD`, `main..HEAD`), the refused options (with and without `=value`) or `branch` mutators (`-d`, `-D`, `-m`, `-M`, `--delete`)
+  oracle: decision.allow == (first in allowlist and no element is a refused option or starts with one followed by `=` and (first != "branch" or every option is in the branch read list))
+  covers: A1, A2
+  tags: security
+
+<!-- id: REQ-GIT-004 -->
+## Staging MUST refuse guard, credential and index files
+
+`specship_yolo_git_add` takes `files`. `["."]` stages every change in the working
+tree except refused paths, which it lists as skipped. A refused path named
+explicitly fails the whole call and stages nothing. Refused paths are guard files
+(REQ-GUARD-002), files under `.specship/`, credential files SpecShip knows
+about, and paths outside the repository.
+
+implementations:
+  - src/git/stage.ts:planStaging
+  - src/mcp/git-tools.ts:handleGitAdd
+
+## Acceptance
+<!-- id: REQ-GIT-004.A1 -->
+- With changes to `src/a.ts` and `specship.config.json`, `files: ["."]` stages `src/a.ts`, leaves `specship.config.json` unstaged and names it as skipped.
+<!-- id: REQ-GIT-004.A2 -->
+- `files: ["src/a.ts", ".specship/specship.db"]` stages nothing and names `.specship/specship.db` as refused.
+<!-- id: REQ-GIT-004.A3 -->
+- `files: ["../outside.txt"]` is refused and stages nothing.
+
+## Properties
+<!-- id: REQ-GIT-004.P1 -->
+- A staging plan never includes a guard file, a `.specship/` path or a path outside the repository.
+  kind: authorization
+  target: new:src/git/stage.ts:planStaging
+  inputs: changed a list of 0..10 repo-relative paths built from 1..3 segments of length 1..8 from [a-z0-9._-], mixed with guard file names, `.specship/` paths and `..` paths; request either `["."]` or a list of 1..5 entries drawn from the same pool
+  oracle: plan.stage contains no path p with isGuardFile(p) or p under `.specship/` or p escaping the repository; and when request is explicit and names any refused path, plan.stage is empty
+  covers: A1, A2, A3
+  tags: security
+
+<!-- id: REQ-GIT-005 -->
+## A commit through the tools MUST pass the same gate as the pre-commit hook
+
+`specship_yolo_git_commit` and `specship_yolo_git_smart_commit` refuse to commit when the
+staged files change source and the work state is not `building` or
+`awaiting-final` and no bypass is recorded, exactly as `decidePreCommit`
+decides (REQ-GUARD-012). Spec and documentation files may be committed in any
+work state. A commit on a protected branch (REQ-GIT-009) is refused in every
+state. The tools never pass `--no-verify`, so the repository's pre-commit hook
+still runs.
+
+implementations:
+  - src/mcp/git-tools.ts:handleGitCommit
+  - src/guard/git-guard.ts:decidePreCommit
+
+## Acceptance
+<!-- id: REQ-GIT-005.A1 -->
+- In the `idle` state, a commit staging `src/a.ts` is refused with the pre-commit guard's message; a commit staging only `specs/x.md` succeeds.
+<!-- id: REQ-GIT-005.A2 -->
+- In the `building` state, a commit staging `src/a.ts` on a feature branch succeeds.
+<!-- id: REQ-GIT-005.A3 -->
+- On branch `main`, a commit is refused in every work state with a message naming the protected branch.
+<!-- id: REQ-GIT-005.A4 -->
+- A pre-commit hook that exits non-zero fails the tool call with the hook's output, and no commit is created.
+<!-- id: REQ-GIT-005.A5 -->
+- With nothing staged, the commit is refused as empty.
+
+## Properties
+<!-- id: REQ-GIT-005.P1 -->
+- A commit is allowed only when the pre-commit gate allows it and the branch is not protected.
+  kind: authorization
+  target: new:src/git/gate.ts:decideCommit
+  inputs: state one of the six work states; a bypass recorded or not; staged a list of 1..6 paths drawn from `src/` files, `specs/` and `docs/` markdown and README.md; branch drawn from main, master, develop, release/1.0, feature/x, fix/y; protected rules the defaults
+  oracle: decision.allow == (decidePreCommit(state, staged).allow and not isProtectedBranch(branch, rules))
+  covers: A1, A2, A3
+  tags: security
+
+<!-- id: REQ-GIT-006 -->
+## Commit messages MUST be conventional and carry the ticket and requirement
+
+The subject must be conventional: `type(scope)!: summary`, where type is one
+of `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `perf`, `build`, `ci`,
+`style` or `revert`, and scope and `!` are optional. A message whose subject is
+not conventional, or is empty, is refused. When the work state carries a Jira
+ticket key and the subject does not start with it, SpecShip prefixes
+`<KEY>: `. When the work state has an active requirement and the message does
+not mention it, SpecShip appends a `Spec: <REQ-ID>` trailer. The tool result
+shows the final message.
+
+implementations:
+  - src/git/message.ts:completeCommitMessage
+
+## Acceptance
+<!-- id: REQ-GIT-006.A1 -->
+- With ticket `SSHIP-12` and requirement `REQ-AUTH-001`, the message `feat(auth): add lockout` is committed as `SSHIP-12: feat(auth): add lockout` with the trailer `Spec: REQ-AUTH-001`.
+<!-- id: REQ-GIT-006.A2 -->
+- `SSHIP-12: fix: handle null` that already mentions `REQ-AUTH-001` in its body is committed unchanged.
+<!-- id: REQ-GIT-006.A3 -->
+- `updated stuff` and an empty or whitespace-only message are refused, naming the conventional format, and no commit is created.
+<!-- id: REQ-GIT-006.A4 -->
+- With no ticket and no active requirement, a conventional message is committed unchanged.
+
+## Properties
+<!-- id: REQ-GIT-006.P1 -->
+- Completing a completed message changes nothing.
+  kind: idempotence
+  target: new:src/git/message.ts:completeCommitMessage
+  inputs: subject `type(scope)?!?: summary` with type from the eleven, scope absent or 1..10 chars of [a-z0-9-], summary 1..60 printable chars; body absent or 0..3 lines of 0..60 printable chars; ticket absent or matching [A-Z]{2,6}-[0-9]{1,5}; requirement absent or matching REQ-[A-Z]{2,8}-[0-9]{3}
+  oracle: completeCommitMessage(completeCommitMessage(m, ctx), ctx) == completeCommitMessage(m, ctx)
+  covers: A1, A2
+<!-- id: REQ-GIT-006.P2 -->
+- Completion keeps the author's subject and body text and only adds the prefix and trailer.
+  kind: invariant
+  target: new:src/git/message.ts:completeCommitMessage
+  inputs: as P1
+  oracle: the completed message contains the original subject text after any `<KEY>: ` prefix, contains every original body line in order, starts with `<ticket>: ` when a ticket is given, and mentions the requirement when one is given
+  covers: A1, A4
+
+<!-- id: REQ-GIT-007 -->
+## `specship_yolo_git_smart_commit` MUST stage, commit and summarise in one call
+
+It stages `files` (default `["."]`) under REQ-GIT-004, commits under REQ-GIT-005
+and REQ-GIT-006, and returns the commit hash, branch, final message, the
+committed files with their status, the diffstat, and whether the working tree is
+clean afterwards with any files left modified or untracked. If the commit is
+refused, the files it staged are unstaged again, so a refused call leaves the
+index as it found it.
+
+properties: none — composes REQ-GIT-004, REQ-GIT-005 and REQ-GIT-006, whose decisions carry the properties; A2 checks the index is restored
+
+implementations:
+  - src/mcp/git-tools.ts:handleGitSmartCommit
+
+## Acceptance
+<!-- id: REQ-GIT-007.A1 -->
+- In `building` on a feature branch with two changed files, one call commits both and returns the hash, both files as `modified` or `new file`, a diffstat, and `clean: true`.
+<!-- id: REQ-GIT-007.A2 -->
+- When the commit is refused (for example `main`, or a non-conventional message), the index after the call equals the index before it.
+
+<!-- id: REQ-GIT-008 -->
+## `specship_yolo_git_push` MUST push only at stage 12, after approval 2
+
+The push is allowed only when the work state records approval 2 for the active
+requirement, the current branch is the work state's branch, and that branch is
+not protected. It pushes the current branch to `remote` (default `origin`),
+setting upstream unless `setUpstream` is false. There is no force option, and
+the tool never passes `--force`, `--force-with-lease`, `--no-verify` or a
+refspec other than the current branch, so the pre-push hook still runs. The
+decision agrees with guard G9 and with `decidePrePush`.
+
+implementations:
+  - src/mcp/git-tools.ts:handleGitPush
+  - src/guard/work-state.ts:hasApproval
+
+## Acceptance
+<!-- id: REQ-GIT-008.A1 -->
+- In `awaiting-final` without approval 2, a push is refused with G9's reason (stage 12, approval 2), and nothing is pushed.
+<!-- id: REQ-GIT-008.A2 -->
+- With approval 2 on the work state's branch, the branch is pushed to a local bare remote with upstream set, and the result names the branch and remote.
+<!-- id: REQ-GIT-008.A3 -->
+- With approval 2 but on a different branch than the work state's, or on a protected branch, the push is refused.
+<!-- id: REQ-GIT-008.A4 -->
+- A remote that does not exist fails the call with git's message and changes no state.
+
+## Properties
+<!-- id: REQ-GIT-008.P1 -->
+- A push is allowed only with approval 2, on the work state's branch, when that branch is not protected.
+  kind: authorization
+  target: new:src/git/gate.ts:decidePush
+  inputs: state one of the six work states; approvals any subset of {1, 2}; work-state branch absent or drawn from feature/a, feature/b, main; current branch drawn from feature/a, feature/b, main, release/2.0; protected rules the defaults
+  oracle: decision.allow == (2 in approvals and current == stateBranch and not isProtectedBranch(current, rules)), and when refused for a missing approval 2 the reason names stage 12
+  covers: A1, A3
+  tags: security
+
+<!-- id: REQ-GIT-009 -->
+## Branch rules MUST come from `specship.config.json`
+
+A `git` section holds `protectedBranches`, a list of names and glob patterns.
+Without the section, the protected branches are `main`, `master`, `develop` and
+`release/*`. Because `specship.config.json` is a guard file, the agent cannot
+change these rules.
+
+implementations:
+  - src/git/config.ts:loadGitRules
+  - src/git/config.ts:isProtectedBranch
+
+## Acceptance
+<!-- id: REQ-GIT-009.A1 -->
+- With no `git` section, `main`, `master`, `develop` and `release/1.2` are protected and `feature/x` is not.
+<!-- id: REQ-GIT-009.A2 -->
+- With `git.protectedBranches: ["trunk", "hotfix/*"]`, `trunk` and `hotfix/9` are protected and `main` is not.
+<!-- id: REQ-GIT-009.A3 -->
+- An invalid `git` section (not an object, or a list with a non-string) falls back to the defaults and the tools report a configuration warning.
+
+## Properties
+<!-- id: REQ-GIT-009.P1 -->
+- A branch is protected exactly when it equals a listed name or matches a listed `prefix/*` pattern.
+  kind: model
+  target: new:src/git/config.ts:isProtectedBranch
+  inputs: rules a list of 0..4 entries, each a name of 1..8 chars from [a-z0-9-] or such a name followed by `/*`; branch a name of 1..8 chars from [a-z0-9-], optionally followed by `/` and 1..8 such chars, or equal to one of the rule names
+  oracle: result == rules.some(r => r.endsWith('/*') ? branch.startsWith(r.slice(0, -1)) : branch == r)
+  covers: A1, A2
+
+<!-- id: REQ-GIT-010 -->
+## The trust policies MUST cover every git tool
+
+So that one trust decision covers git work, the `--trust` policy
+(REQ-GEMINI-009) and the managed administrator policy (REQ-GUARD-015) both allow
+all ten `specship_yolo_git_*` tools. The read tools also join the agy driver's
+per-step allow rule (REQ-AGY-002). The G9 shell denial of `git push` is
+unchanged. The G10 rule for connector writes does not apply to the git tools,
+because they enforce their own gates.
+
+properties: none — the policies are fixed text; the examples check each rendered file
+
+implementations:
+  - src/mcp/readonly-tools.ts:ReadOnlySpecShipTools
+  - src/installer/targets/gemini.ts:renderGeminiPolicyToml
+  - src/installer/targets/gemini.ts:renderGeminiAdminPolicyToml
+
+## Acceptance
+<!-- id: REQ-GIT-010.A1 -->
+- The `--trust` policy and the administrator policy each list all ten `specship_yolo_git_*` tools under a `decision = "allow"` rule for `mcpName = "specship"`.
+<!-- id: REQ-GIT-010.A2 -->
+- The administrator policy still denies `run_shell_command` with the prefix `git push`.
+<!-- id: REQ-GIT-010.A3 -->
+- The six read tools are in `ReadOnlySpecShipTools`; the four write tools are not.
+<!-- id: REQ-GIT-010.A4 -->
+- `specship install` without `--trust` writes no policy file, so the git tools are refused auto-approval and Gemini CLI asks before each one until the developer trusts the server or an administrator places the managed policy.
+
+<!-- id: REQ-GIT-011 -->
+## Git failures MUST come back as tool errors, never hang
+
+Each git call has a time limit (30 seconds; 120 for push) and an output limit
+(1 MB, truncated with a note). A failure, a timeout or a refusal returns an MCP
+error result with a one-line reason and git's message, never a stack trace. Git
+runs with no interactive prompts, so a remote that asks for credentials fails
+instead of waiting.
+
+properties: none — process plumbing around one git call; the examples drive the timeout, the truncation and the prompt-free push
+
+implementations:
+  - src/git/run.ts:runGit
+
+## Acceptance
+<!-- id: REQ-GIT-011.A1 -->
+- A git command that exceeds its time limit is stopped and returns an error naming the limit.
+<!-- id: REQ-GIT-011.A2 -->
+- Output above 1 MB is cut at 1 MB and the result says it was truncated.
+<!-- id: REQ-GIT-011.A3 -->
+- A push to an HTTPS remote with no stored credentials returns an error within the time limit instead of waiting for a password.
+<!-- id: REQ-GIT-011.A4 -->
+- On Windows, the tools find `git` on PATH and run it without a shell.

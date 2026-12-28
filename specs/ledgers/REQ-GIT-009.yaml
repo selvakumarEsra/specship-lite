@@ -1,0 +1,30 @@
+requirement: REQ-GIT-009
+criteria:
+  A1: "COVERED BY P1 — with the default rules as one generated case; also an example"
+  A2: "COVERED BY P1"
+  A3: "EXAMPLE — two invalid sections fall back with a warning"
+targets:
+  src/git/config.ts:loadGitRules:
+    round-trip: "DOES NOT APPLY — reads one config section and falls back to defaults"
+    idempotence: "DOES NOT APPLY — reads one config section and falls back to defaults"
+    conservation: "DOES NOT APPLY — reads one config section and falls back to defaults"
+    invariant: "DOES NOT APPLY — reads one config section and falls back to defaults"
+    metamorphic: "DOES NOT APPLY — reads one config section and falls back to defaults"
+    model: "DOES NOT APPLY — reads one config section and falls back to defaults"
+    monotonic: "DOES NOT APPLY — reads one config section and falls back to defaults"
+    total: "EXAMPLE — A3 covers a non-object and a non-string list entry"
+    authorization: "DOES NOT APPLY — reads one config section and falls back to defaults"
+    stateful: "DOES NOT APPLY — reads one config section and falls back to defaults"
+  src/git/config.ts:isProtectedBranch:
+    round-trip: "DOES NOT APPLY — a pure name match; P1 is its model"
+    idempotence: "DOES NOT APPLY — a pure name match; P1 is its model"
+    conservation: "DOES NOT APPLY — a pure name match; P1 is its model"
+    invariant: "DOES NOT APPLY — a pure name match; P1 is its model"
+    metamorphic: "DOES NOT APPLY — a pure name match; P1 is its model"
+    model: "APPLIES P1"
+    monotonic: "DOES NOT APPLY — a pure name match; P1 is its model"
+    total: "COVERED BY P1"
+    authorization: "DOES NOT APPLY — a pure name match; P1 is its model"
+    stateful: "DOES NOT APPLY — a pure name match; P1 is its model"
+signals:
+  spec:number:REQ-GIT-009.A1:1.2: "EXAMPLE — release/1.2 in A1"
