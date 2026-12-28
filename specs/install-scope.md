@@ -89,3 +89,75 @@ implementations:
 <!-- id: REQ-SCOPE-003.A1 -->
 - The installation page's first command acquires the binary; wiring is a
   distinct step described as configuration-only.
+
+<!-- id: REQ-SCOPE-004 -->
+## The interactive install MUST offer global, current folder and custom folder
+
+When nothing on the command line answers "where", an interactive
+`specship install` asks one question with three answers, in this order:
+
+1. **All projects (global)**: the user-level Gemini CLI config, with no
+   project wiring and no index.
+2. **This folder** (the default), showing the current directory: wires and
+   indexes the current directory, as `--location local` does today.
+3. **Another folder**: asks for a folder path, then wires and indexes that
+   folder exactly as `--path <folder>` would.
+
+`--path` and `--location` still answer the question. `--path` on its own
+means a local install into that folder, with no prompt. `--location global`
+or `--location local` skips the prompt as before, and `--yes` or a non-TTY
+stdin keeps the "this folder" default. No new flag is added. The installer
+never creates a folder.
+
+implementations:
+  - src/installer/index.ts:runInstallerWithOptions
+  - src/installer/index.ts:resolveInstallFolder
+  - src/bin/specship.ts:main
+
+## Acceptance
+<!-- id: REQ-SCOPE-004.A1 -->
+- With a TTY, no `--location`, no `--path` and no `--yes`, the installer
+  asks one location question whose options are, in order, all projects
+  (global), this folder (naming the current directory, preselected) and
+  another folder.
+<!-- id: REQ-SCOPE-004.A2 -->
+- Choosing all projects writes only the user-level Gemini CLI config:
+  nothing is written under the current directory and no `.specship/` index
+  is created.
+<!-- id: REQ-SCOPE-004.A3 -->
+- Choosing this folder produces the same files as
+  `specship install --location local` run in that folder.
+<!-- id: REQ-SCOPE-004.A4 -->
+- Choosing another folder and entering an existing directory writes
+  `<folder>/.gemini/settings.json`, `<folder>/GEMINI.md` and
+  `<folder>/.specship/`, and nothing in the directory the command was run
+  from. A leading `~` expands to the home directory, and a relative path
+  resolves against the directory the command was run from.
+<!-- id: REQ-SCOPE-004.A5 -->
+- Entering a path that does not exist, or is not a directory, prints a
+  warning naming the resolved path and asks again. No folder is created.
+  An empty answer or Ctrl-C cancels the install with exit code 0 and writes
+  nothing.
+<!-- id: REQ-SCOPE-004.A6 -->
+- Entering an existing directory that is not inside a git work tree prints
+  a warning that worktree-based workflows need git, and the install
+  continues.
+<!-- id: REQ-SCOPE-004.A7 -->
+- `specship install --path <repo>` without `--location` asks no location
+  question and installs locally into `<repo>`.
+<!-- id: REQ-SCOPE-004.A8 -->
+- `--yes`, or a stdin that is not a TTY, asks no location question and
+  installs into the current folder.
+<!-- id: REQ-SCOPE-004.A9 -->
+- The follow-up questions (gate on drift and behaviour, integration setup)
+  and the record in `~/.specship/installed-agents.json` use the chosen
+  folder, not the directory the command was run from.
+
+## Properties
+<!-- id: REQ-SCOPE-004.P1 -->
+- A typed folder path resolves to one absolute path: `~` and `~/x` go under the home directory, a relative path goes under the invoking directory, and an absolute path stays as typed apart from normalisation.
+  kind: functional
+  target: src/installer/index.ts:resolveInstallFolder
+  inputs: input built as one of `~`, `~/` + segments, `/` + segments, or segments alone, where segments is 1..4 names of length 1..10 from [a-z0-9._-] (excluding `.` and `..`) joined by `/`, with 0..2 leading or trailing spaces; cwd and home are absolute paths of 1..3 such segments
+  oracle: result == path.resolve(base, rest) where base is home for `~` forms, cwd for relative forms and `/` for absolute forms, and rest is the trimmed input with any `~` or `~/` prefix removed
+  covers: A4
