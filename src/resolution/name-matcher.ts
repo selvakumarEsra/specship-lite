@@ -541,21 +541,28 @@ function splitCamelCase(str: string): string[] {
  * Returns a score based on the number of shared directory segments.
  * Higher score = closer in directory tree.
  */
-function computePathProximity(filePath1: string, filePath2: string): number {
-  const dir1 = filePath1.split('/').slice(0, -1);
-  const dir2 = filePath2.split('/').slice(0, -1);
-
+export function computePathProximity(filePath1: string, filePath2: string): number {
+  // The number of leading directory segments the two paths share (the file
+  // name is not a directory). Compared in place, without splitting: this runs
+  // once per candidate for every reference, and a common method name has
+  // hundreds of candidates, so the arrays split() made dominated resolution.
+  const end1 = filePath1.lastIndexOf('/');
+  const end2 = filePath2.lastIndexOf('/');
   let shared = 0;
-  for (let i = 0; i < Math.min(dir1.length, dir2.length); i++) {
-    if (dir1[i] === dir2[i]) {
-      shared++;
-    } else {
-      break;
-    }
+  let i = 0;
+  while (i <= end1 && i <= end2) {
+    const next1 = filePath1.indexOf('/', i);
+    const next2 = filePath2.indexOf('/', i);
+    if (next1 !== next2) break;
+    let k = i;
+    while (k < next1 && filePath1.charCodeAt(k) === filePath2.charCodeAt(k)) k++;
+    if (k < next1) break;
+    shared++;
+    // Each shared directory segment contributes 15 points, capped at 80
+    if (shared * 15 >= 80) return 80;
+    i = next1 + 1;
   }
-
-  // Each shared directory segment contributes 15 points, capped at 80
-  return Math.min(shared * 15, 80);
+  return shared * 15;
 }
 
 /**

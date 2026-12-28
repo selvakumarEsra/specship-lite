@@ -163,6 +163,13 @@ export interface LocalHandshakeDeps {
  * a lazily-created in-process engine serves the calls — so the handshake speedup
  * never costs the old fall-back-to-direct robustness.
  */
+/** Daemon losses within {@link DAEMON_LOSS_WINDOW_MS} after which a session stops reconnecting (REQ-MCPCONN-001). */
+export const MAX_DAEMON_LOSSES = 3;
+export const DAEMON_LOSS_WINDOW_MS = 10 * 60_000;
+/** The error a call gets when the daemon stopped before answering it (REQ-MCPCONN-001.A2). */
+export const DAEMON_LOST_MESSAGE =
+  'The SpecShip daemon stopped before answering this call. SpecShip has reconnected; call the tool again.';
+
 export async function runLocalHandshakeProxy(deps: LocalHandshakeDeps): Promise<void> {
   let daemonStatus: 'connecting' | 'ready' | 'failed' = 'connecting';
   let daemonSocket: net.Socket | null = null;
@@ -171,6 +178,11 @@ export async function runLocalHandshakeProxy(deps: LocalHandshakeDeps): Promise<
   let engine: MCPEngine | null = null;
   let engineReady: Promise<void> | null = null;
   let shuttingDown = false;
+  // REQ-MCPCONN-001: what a replacement daemon needs, and what the lost one owed.
+  let initLine: string | null = null;          // the client's initialize, replayed to a new daemon
+  let initializedLine: string | null = null;   // its notifications/initialized
+  const inFlight = new Map<string, unknown>(); // requests sent to the daemon and not yet answered
+  const losses: number[] = [];
 
   const writeClient = (obj: JsonRpc | string): void => {
     try { process.stdout.write((typeof obj === 'string' ? obj : JSON.stringify(obj)) + '\n'); } catch { /* host gone */ }
@@ -204,9 +216,19 @@ export async function runLocalHandshakeProxy(deps: LocalHandshakeDeps): Promise<
     }
     // initialize already answered locally; notifications (initialized) need no reply.
   };
+  /** Write a client line to the daemon, remembering requests it now owes an answer to. */
+  const sendToDaemon = (sock: net.Socket, line: string): void => {
+    try {
+      const m = JSON.parse(line) as JsonRpc;
+      if (typeof m.method === 'string' && m.method !== 'initialize' && m.id !== undefined && m.id !== null) {
+        inFlight.set(JSON.stringify(m.id), m.id);
+      }
+    } catch { /* not JSON — relay as is */ }
+    try { sock.write(line.endsWith('\n') ? line : line + '\n'); } catch { /* close path */ }
+  };
   const routeToDaemon = (line: string): void => {
     if (daemonStatus === 'ready' && daemonSocket) {
-      try { daemonSocket.write(line.endsWith('\n') ? line : line + '\n'); } catch { /* close path */ }
+      sendToDaemon(daemonSocket, line);
     } else if (daemonStatus === 'failed') {
       void handleLocally(line);
     } else {
@@ -225,8 +247,10 @@ export async function runLocalHandshakeProxy(deps: LocalHandshakeDeps): Promise<
       stdinBuf = stdinBuf.slice(idx + 1);
       if (!line) continue;
       let msg: JsonRpc; try { msg = JSON.parse(line) as JsonRpc; } catch { routeToDaemon(line); continue; }
+      if (msg.method === 'notifications/initialized') initializedLine = line;
       if (msg.method === 'initialize') {
         clientInitId = msg.id;
+        initLine = line;
         writeClient({ jsonrpc: '2.0', id: msg.id, result: { protocolVersion: PROTOCOL_VERSION, capabilities: { tools: {} }, serverInfo: SERVER_INFO, instructions: resolveServerInstructions(deps.root, agentFromMcpClient((msg.params as { clientInfo?: { name?: unknown } } | undefined)?.clientInfo)) } });
         routeToDaemon(line); // prime the daemon so it resolves the project (its reply is suppressed below)
       } else if (msg.method === 'tools/list') {
@@ -252,10 +276,14 @@ export async function runLocalHandshakeProxy(deps: LocalHandshakeDeps): Promise<
   startPpidWatchdogNoSocket(shutdown);
 
   // ---- daemon connection (background) ----
-  let socket: net.Socket | null = null;
-  try { socket = await deps.getDaemonSocket(); } catch { socket = null; }
+  const serveInProcess = async (why: string): Promise<void> => {
+    daemonStatus = 'failed';
+    process.stderr.write(`[SpecShip MCP] ${why}; serving this session in-process (degraded).\n`);
+    const buffered = pending.splice(0);
+    for (const line of buffered) await handleLocally(line);
+  };
 
-  if (socket && !shuttingDown) {
+  const attach = (socket: net.Socket, replay: boolean): void => {
     daemonSocket = socket;
     daemonStatus = 'ready';
     let sockBuf = '';
@@ -267,22 +295,60 @@ export async function runLocalHandshakeProxy(deps: LocalHandshakeDeps): Promise<
         const line = sockBuf.slice(0, idx);
         sockBuf = sockBuf.slice(idx + 1);
         if (!line.trim()) continue;
-        if (clientInitId !== undefined) {
-          try { const m = JSON.parse(line) as JsonRpc; if (m.id === clientInitId && ('result' in m || 'error' in m)) continue; } catch { /* relay */ }
-        }
+        try {
+          const m = JSON.parse(line) as JsonRpc;
+          if (m.method === undefined && ('result' in m || 'error' in m)) {
+            if (clientInitId !== undefined && m.id === clientInitId) continue; // the client already has its initialize reply
+            inFlight.delete(JSON.stringify(m.id));
+          }
+        } catch { /* relay */ }
         writeClient(line);
       }
     });
-    socket.on('close', shutdown);
-    socket.on('error', shutdown);
-    for (const line of pending) { try { socket.write(line + '\n'); } catch { /* ignore */ } }
-    pending.length = 0;
-  } else if (!shuttingDown) {
-    daemonStatus = 'failed';
-    process.stderr.write('[SpecShip MCP] Shared daemon unavailable; serving this session in-process (degraded).\n');
+    // A lost daemon no longer ends the session (REQ-MCPCONN-001); only the
+    // client closing stdin does.
+    socket.on('close', () => onDaemonLost(socket));
+    socket.on('error', () => onDaemonLost(socket));
+    if (replay) {
+      // A new daemon has never seen this session: give it the same handshake.
+      if (initLine) sendToDaemon(socket, initLine);
+      if (initializedLine) sendToDaemon(socket, initializedLine);
+    }
     const buffered = pending.splice(0);
-    for (const line of buffered) await handleLocally(line);
+    for (const line of buffered) sendToDaemon(socket, line);
+  };
+
+  const connect = async (replay: boolean): Promise<void> => {
+    let socket: net.Socket | null = null;
+    try { socket = await deps.getDaemonSocket(); } catch { socket = null; }
+    if (shuttingDown) { socket?.destroy(); return; }
+    if (socket) attach(socket, replay);
+    else await serveInProcess('Shared daemon unavailable');
+  };
+
+  function onDaemonLost(socket: net.Socket): void {
+    if (shuttingDown || socket !== daemonSocket) return;
+    daemonSocket = null;
+    try { socket.destroy(); } catch { /* ignore */ }
+    // The lost daemon will never answer these; never re-send them, since a
+    // yolo tool may already have started a service or made a commit.
+    for (const id of inFlight.values()) {
+      writeClient({ jsonrpc: '2.0', id, error: { code: -32603, message: DAEMON_LOST_MESSAGE } });
+    }
+    inFlight.clear();
+    const now = Date.now();
+    losses.push(now);
+    while (losses.length > 0 && now - losses[0]! > DAEMON_LOSS_WINDOW_MS) losses.shift();
+    if (losses.length >= MAX_DAEMON_LOSSES) {
+      void serveInProcess(`Lost the shared daemon ${losses.length} times in ${DAEMON_LOSS_WINDOW_MS / 60_000} minutes`);
+      return;
+    }
+    process.stderr.write('[SpecShip MCP] Lost the shared daemon; reconnecting.\n');
+    daemonStatus = 'connecting';
+    void connect(true);
   }
+
+  await connect(false);
 
   await new Promise<void>(() => { /* stdin keeps the loop alive; exit via shutdown() */ });
 }

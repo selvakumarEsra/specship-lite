@@ -5,6 +5,7 @@
  */
 /** The yolo git tools that only read (GIT-DOC, REQ-GIT-010.A3). */
 export const YoloGitReadTools: readonly string[] = Object.freeze([
+  'specship_yolo_git_repos',
   'specship_yolo_git_status',
   'specship_yolo_git_diff',
   'specship_yolo_git_log',

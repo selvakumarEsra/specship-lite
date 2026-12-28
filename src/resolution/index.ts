@@ -195,6 +195,14 @@ export class ReferenceResolver {
   private nameCache: LRUCache<string, Node[]>; // name → nodes cache
   private lowerNameCache: LRUCache<string, Node[]>; // lower(name) → nodes cache
   private qualifiedNameCache: LRUCache<string, Node[]>; // qualified_name → nodes cache
+  /**
+   * kind → nodes, for one resolution batch. Framework resolvers ask for every
+   * node of a kind once per reference (Spring's config-key lookup reads all
+   * `constant` nodes for each dotted Java reference), which made resolution
+   * grow with references × nodes. Reset per batch and after the run, so it
+   * never outlives the resolution that filled it.
+   */
+  private kindCache = new Map<Node['kind'], Node[]>();
   private knownNames: Set<string> | null = null; // all known symbol names for fast pre-filtering
   private knownFiles: Set<string> | null = null;
   private cachesWarmed = false;
@@ -292,6 +300,7 @@ export class ReferenceResolver {
     this.nameCache.clear();
     this.lowerNameCache.clear();
     this.qualifiedNameCache.clear();
+    this.kindCache.clear();
     this.knownNames = null;
     this.knownFiles = null;
     this.cachesWarmed = false;
@@ -326,7 +335,12 @@ export class ReferenceResolver {
       },
 
       getNodesByKind: (kind: Node['kind']) => {
-        return this.queries.getNodesByKind(kind);
+        let nodes = this.kindCache.get(kind);
+        if (!nodes) {
+          nodes = this.queries.getNodesByKind(kind);
+          this.kindCache.set(kind, nodes);
+        }
+        return nodes;
       },
 
       fileExists: (filePath: string) => {
@@ -469,6 +483,7 @@ export class ReferenceResolver {
   ): ResolutionResult {
     // Pre-load all nodes into memory for fast lookups
     this.warmCaches();
+    this.kindCache.clear();
 
     const resolved: ResolvedRef[] = [];
     const unresolved: UnresolvedRef[] = [];
@@ -813,6 +828,7 @@ export class ReferenceResolver {
     } catch {
       // synthesis is additive and optional; ignore failures
     }
+    this.kindCache.clear();
 
     return {
       resolved: [],

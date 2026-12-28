@@ -24,14 +24,23 @@ REQ-GUARD-012).
 The tools are written for SpecShip-lite. They run the `git` executable directly,
 with no shell, and add no runtime dependency (REQ-LITE-001).
 
+The project folder is not always a repository. A team often keeps one folder
+that holds several services, each its own repository (`AOE/app-service`,
+`AOE/gateway-service`, …), and opens Gemini CLI on that folder. Found on
+2026-12-28 at a client: every git tool failed with "Not a git repository"
+because the folder itself was not one, and the model fell back to `git -C` in
+the shell, which asks for approval each time. The tools therefore act on any
+repository inside the project folder (REQ-GIT-002) and can list them
+(REQ-GIT-012).
+
 Tools:
 
 | Tool | Kind |
 |---|---|
-| `specship_yolo_git_status`, `specship_yolo_git_diff`, `specship_yolo_git_log`, `specship_yolo_git_show`, `specship_yolo_git_blame` | read |
+| `specship_yolo_git_repos`, `specship_yolo_git_status`, `specship_yolo_git_diff`, `specship_yolo_git_log`, `specship_yolo_git_show`, `specship_yolo_git_blame` | read |
 | `specship_yolo_git_raw` | read, allowlisted subcommands |
 | `specship_yolo_git_add`, `specship_yolo_git_commit`, `specship_yolo_git_smart_commit` | write, guarded |
-| `specship_yolo_git_push` | write, stage 12 only |
+| `specship_yolo_git_push` | write, stage 12 only (specified; not served yet) |
 
 Non-goals:
 
@@ -100,39 +109,57 @@ verifies:
   covers: A3
 
 <!-- id: REQ-GIT-002 -->
-## Every git tool MUST act only on the project or one of its worktrees
+## Every git tool MUST act only on a repository inside the project, or one of its worktrees
 
-`repoPath` is optional and defaults to the project root the server serves. A
-given `repoPath` must resolve, after following symlinks, to the project root or
-to the top level of one of its git worktrees (the build workflow stages work in
-worktrees). Any other path is refused before git runs.
+A repository belongs to the project when its git folder (the one its
+worktrees share) is inside the project folder, or when it is the repository
+that holds the project folder. So the project folder may itself be a
+repository, may sit inside one, or may be a plain folder that holds several
+repositories, at any depth. A worktree of a repository that belongs to the
+project belongs to it too, wherever the worktree is (the build workflow stages
+work in worktrees outside the project).
+
+`repoPath` is optional. Relative paths are taken from the project folder, and
+symlinks are followed first. A `repoPath` naming any folder of a repository
+that belongs to the project acts on that repository's top level. Any other
+path is refused before git runs. Without `repoPath` the tools act on the
+repository holding the project folder. When the project folder is not inside
+a repository, the call is refused with a message listing the repositories
+found inside it (REQ-GIT-012), so the caller can name one.
 
 implementations:
-  - src/git/policy.ts:resolveRepoPath
+  - src/git/policy.ts:decideRepoScope
   - src/git/policy.ts:scopeRepo
 
 verifies:
   - __tests__/git-scope-raw.test.ts:reqGit002A1
   - __tests__/git-scope-raw.test.ts:reqGit002A2
   - __tests__/git-scope-raw.test.ts:reqGit002A3
+  - __tests__/git-write-multi.test.ts:reqGit002A4
+  - __tests__/git-write-multi.test.ts:reqGit002A5
+  - __tests__/git-write-multi.test.ts:layoutMatrix
   - __tests__/git-scope-raw.test.ts:reqGit002P1
 
 ## Acceptance
 <!-- id: REQ-GIT-002.A1 -->
-- With no `repoPath`, the tools act on the project root.
+- With no `repoPath`, the tools act on the repository holding the project folder.
 <!-- id: REQ-GIT-002.A2 -->
 - A `repoPath` naming a worktree created by the build workflow is accepted.
 <!-- id: REQ-GIT-002.A3 -->
 - A `repoPath` outside the project and its worktrees, or a symlink inside the project that points outside it, is refused with a message naming the resolved path, and git is not run.
+<!-- id: REQ-GIT-002.A4 -->
+- In a project folder that is not a repository and holds two repositories, `app-service` and `libs/gateway`, `repoPath: "app-service"` acts on `app-service`, `repoPath: "libs/gateway/src"` acts on `libs/gateway`, and a worktree of `app-service` outside the project folder is accepted.
+<!-- id: REQ-GIT-002.A5 -->
+- In that project folder, a call without `repoPath` is refused, and the message names both repositories and says to pass one as `repoPath`.
 
 ## Properties
 <!-- id: REQ-GIT-002.P1 -->
-- A path is accepted only when it resolves to the project root or to one of the worktree roots.
+- A repository is accepted only when its git folder is inside the project folder or is the git folder of the repository holding the project.
   kind: authorization
-  target: src/git/policy.ts:resolveRepoPath
-  inputs: root an absolute path of 1..3 segments; worktrees a list of 0..3 absolute paths of 1..4 segments; candidate built as root, a worktree, a child of either 1..2 segments deep, a sibling or parent of root, or a path with `..` segments, segments of length 1..8 from [a-z0-9_-]
-  oracle: result accepted == (normalize(candidate) == root or normalize(candidate) is in worktrees)
-  covers: A3
+  target: src/git/policy.ts:decideRepoScope
+  inputs: project an absolute path of 1..3 segments; projectGitDir absent, or an absolute path that is the project, an ancestor of it, or an unrelated path, followed by `.git`; repoGitDir absent, or built as projectGitDir, a path inside the project 1..3 segments deep, the project's parent or a sibling of the project, or a path with `..` segments that leaves the project, followed by `.git`; segments of length 1..8 from [a-z0-9_-]
+  oracle: accepted == (repoGitDir is present and (normalize(repoGitDir) is the project or inside it, or projectGitDir is present and normalize(repoGitDir) == normalize(projectGitDir)))
+  covers: A3, A4
   tags: security
 
 <!-- id: REQ-GIT-003 -->
@@ -200,6 +227,14 @@ implementations:
   - src/git/policy.ts:planStaging
   - src/mcp/git-tools.ts:handleGitAdd
 
+verifies:
+  - __tests__/git-write-multi.test.ts:reqGit004A1
+  - __tests__/git-write-multi.test.ts:reqGit004A2
+  - __tests__/git-write-multi.test.ts:reqGit004A3
+  - __tests__/git-write-multi.test.ts:reqGit004A4
+  - __tests__/git-write-multi.test.ts:nestedRepoIsNeverStaged
+  - __tests__/git-write-multi.test.ts:reqGit004P1
+
 ## Acceptance
 <!-- id: REQ-GIT-004.A1 -->
 - With changes to `src/a.ts` and `specship.config.json`, `files: ["."]` stages `src/a.ts`, leaves `specship.config.json` unstaged and names it as skipped.
@@ -207,12 +242,14 @@ implementations:
 - `files: ["src/a.ts", ".specship/specship.db"]` stages nothing and names `.specship/specship.db` as refused.
 <!-- id: REQ-GIT-004.A3 -->
 - `files: ["../outside.txt"]` is refused and stages nothing.
+<!-- id: REQ-GIT-004.A4 -->
+- `files: ["src"]` stages the changed files under `src/`, and a changed guard file under it is named as skipped.
 
 ## Properties
 <!-- id: REQ-GIT-004.P1 -->
 - A staging plan never includes a guard file, a `.specship/` path or a path outside the repository.
   kind: authorization
-  target: new:src/git/policy.ts:planStaging
+  target: src/git/policy.ts:planStaging
   inputs: changed a list of 0..10 repo-relative paths built from 1..3 segments of length 1..8 from [a-z0-9._-], mixed with guard file names, `.specship/` paths and `..` paths; request either `["."]` or a list of 1..5 entries drawn from the same pool
   oracle: plan.stage contains no path p with isGuardFile(p) or p under `.specship/` or p escaping the repository; and when request is explicit and names any refused path, plan.stage is empty
   covers: A1, A2, A3
@@ -229,9 +266,22 @@ work state. A commit on a protected branch (REQ-GIT-009) is refused in every
 state. The tools never pass `--no-verify`, so the repository's pre-commit hook
 still runs.
 
+The work state and branch rules are the project's, also when the repository
+is one of several inside the project folder.
+
 implementations:
   - src/mcp/git-tools.ts:handleGitCommit
+  - src/git/policy.ts:decideCommit
   - src/guard/git-guard.ts:decidePreCommit
+
+verifies:
+  - __tests__/git-write-multi.test.ts:reqGit005A1
+  - __tests__/git-write-multi.test.ts:reqGit005A2
+  - __tests__/git-write-multi.test.ts:reqGit005A3
+  - __tests__/git-write-multi.test.ts:reqGit005A4
+  - __tests__/git-write-multi.test.ts:reqGit005A5
+  - __tests__/git-write-multi.test.ts:reqGit005Bypass
+  - __tests__/git-write-multi.test.ts:reqGit005P1
 
 ## Acceptance
 <!-- id: REQ-GIT-005.A1 -->
@@ -249,7 +299,7 @@ implementations:
 <!-- id: REQ-GIT-005.P1 -->
 - A commit is allowed only when the pre-commit gate allows it and the branch is not protected.
   kind: authorization
-  target: new:src/git/policy.ts:decideCommit
+  target: src/git/policy.ts:decideCommit
   inputs: state one of the six work states; a bypass recorded or not; staged a list of 1..6 paths drawn from `src/` files, `specs/` and `docs/` markdown and README.md; branch drawn from main, master, develop, release/1.0, feature/x, fix/y; protected rules the defaults
   oracle: decision.allow == (decidePreCommit(state, staged).allow and not isProtectedBranch(branch, rules))
   covers: A1, A2, A3
@@ -270,6 +320,14 @@ shows the final message.
 implementations:
   - src/git/policy.ts:completeCommitMessage
 
+verifies:
+  - __tests__/git-write-multi.test.ts:reqGit006A1
+  - __tests__/git-write-multi.test.ts:reqGit006A2
+  - __tests__/git-write-multi.test.ts:reqGit006A3
+  - __tests__/git-write-multi.test.ts:reqGit006A4
+  - __tests__/git-write-multi.test.ts:reqGit006P1
+  - __tests__/git-write-multi.test.ts:reqGit006P2
+
 ## Acceptance
 <!-- id: REQ-GIT-006.A1 -->
 - With ticket `SSHIP-12` and requirement `REQ-AUTH-001`, the message `feat(auth): add lockout` is committed as `SSHIP-12: feat(auth): add lockout` with the trailer `Spec: REQ-AUTH-001`.
@@ -284,14 +342,14 @@ implementations:
 <!-- id: REQ-GIT-006.P1 -->
 - Completing a completed message changes nothing.
   kind: idempotence
-  target: new:src/git/policy.ts:completeCommitMessage
+  target: src/git/policy.ts:completeCommitMessage
   inputs: subject `type(scope)?!?: summary` with type from the eleven, scope absent or 1..10 chars of [a-z0-9-], summary 1..60 printable chars; body absent or 0..3 lines of 0..60 printable chars; ticket absent or matching [A-Z]{2,6}-[0-9]{1,5}; requirement absent or matching REQ-[A-Z]{2,8}-[0-9]{3}
   oracle: completeCommitMessage(completeCommitMessage(m, ctx), ctx) == completeCommitMessage(m, ctx)
   covers: A1, A2
 <!-- id: REQ-GIT-006.P2 -->
 - Completion keeps the author's subject and body text and only adds the prefix and trailer.
   kind: invariant
-  target: new:src/git/policy.ts:completeCommitMessage
+  target: src/git/policy.ts:completeCommitMessage
   inputs: as P1
   oracle: the completed message contains the original subject text after any `<KEY>: ` prefix, contains every original body line in order, starts with `<ticket>: ` when a ticket is given, and mentions the requirement when one is given
   covers: A1, A4
@@ -306,16 +364,30 @@ clean afterwards with any files left modified or untracked. If the commit is
 refused, the files it staged are unstaged again, so a refused call leaves the
 index as it found it.
 
+It can commit several repositories of the project in one call: `repoPaths`
+names them, or `allRepos: true` takes every repository of the project
+(REQ-GIT-012) that has changes. Each repository is staged, checked and
+committed on its own with the same message, so a refusal in one leaves the
+others' commits in place and its own index as it was. The result has one
+entry per repository, and the call is an error when any repository failed.
+
 properties: none — composes REQ-GIT-004, REQ-GIT-005 and REQ-GIT-006, whose decisions carry the properties; A2 checks the index is restored
 
 implementations:
   - src/mcp/git-tools.ts:handleGitSmartCommit
+
+verifies:
+  - __tests__/git-write-multi.test.ts:reqGit007A1
+  - __tests__/git-write-multi.test.ts:reqGit007A2
+  - __tests__/git-write-multi.test.ts:reqGit007A3
 
 ## Acceptance
 <!-- id: REQ-GIT-007.A1 -->
 - In `building` on a feature branch with two changed files, one call commits both and returns the hash, both files as `modified` or `new file`, a diffstat, and `clean: true`.
 <!-- id: REQ-GIT-007.A2 -->
 - When the commit is refused (for example `main`, or a non-conventional message), the index after the call equals the index before it.
+<!-- id: REQ-GIT-007.A3 -->
+- In a project folder holding three repositories, two with changes on feature branches and one on `main` with changes, `allRepos: true` commits the two, refuses the third naming its protected branch with its index unchanged, and returns three entries.
 
 <!-- id: REQ-GIT-008 -->
 ## `specship_yolo_git_push` MUST push only at stage 12, after approval 2
@@ -393,7 +465,7 @@ verifies:
 
 So that one trust decision covers git work, the `--trust` policy
 (REQ-GEMINI-009) and the managed administrator policy (REQ-GUARD-015) both allow
-all ten `specship_yolo_git_*` tools. The read tools also join the agy driver's
+all eleven `specship_yolo_git_*` tools: the seven read tools and the four write tools. The read tools also join the agy driver's
 per-step allow rule (REQ-AGY-002). The G9 shell denial of `git push` is
 unchanged. The G10 rule for connector writes does not apply to the git tools,
 because they enforce their own gates.
@@ -413,11 +485,11 @@ verifies:
 
 ## Acceptance
 <!-- id: REQ-GIT-010.A1 -->
-- The `--trust` policy and the administrator policy each list all ten `specship_yolo_git_*` tools under a `decision = "allow"` rule for `mcpName = "specship"`.
+- The `--trust` policy and the administrator policy each list all eleven `specship_yolo_git_*` tools under a `decision = "allow"` rule for `mcpName = "specship"`.
 <!-- id: REQ-GIT-010.A2 -->
 - The administrator policy still denies `run_shell_command` with the prefix `git push`.
 <!-- id: REQ-GIT-010.A3 -->
-- The six read tools are in `ReadOnlySpecShipTools`; the four write tools are not.
+- The seven read tools are in `ReadOnlySpecShipTools`; the four write tools are not.
 <!-- id: REQ-GIT-010.A4 -->
 - `specship install` without `--trust` writes no policy file, so the git tools are refused auto-approval and Gemini CLI asks before each one until the developer trusts the server or an administrator places the managed policy.
 
@@ -453,3 +525,34 @@ verifies:
 - A push to an HTTPS remote with no stored credentials returns an error within the time limit instead of waiting for a password.
 <!-- id: REQ-GIT-011.A4 -->
 - On Windows, the tools find `git` on PATH and run it without a shell.
+
+<!-- id: REQ-GIT-012 -->
+## `specship_yolo_git_repos` MUST list the project's repositories
+
+It lists the repository holding the project folder, if there is one, and every
+repository inside the project folder up to four folders deep. It does not
+look inside `node_modules`, build output or hidden folders other than the
+repositories' own. For each repository it returns its path relative to the
+project folder, the absolute path to pass as `repoPath`, the branch, the
+upstream with the ahead and behind counts, and the number of staged, changed
+and untracked files. It stops after 100 repositories and says so. Like the
+other read tools it changes nothing.
+
+properties: none — one directory walk and one git status per repository; the examples build real nested repositories
+
+implementations:
+  - src/git/policy.ts:findRepos
+  - src/mcp/git-tools.ts:handleGitRepos
+
+verifies:
+  - __tests__/git-write-multi.test.ts:reqGit012A1
+  - __tests__/git-write-multi.test.ts:reqGit012A2
+  - __tests__/git-write-multi.test.ts:reqGit012A3
+
+## Acceptance
+<!-- id: REQ-GIT-012.A1 -->
+- In a project folder that is not a repository and holds `app-service` and `libs/gateway`, the tool lists both with their branches, and `app-service` shows one changed file.
+<!-- id: REQ-GIT-012.A2 -->
+- When the project folder is itself a repository, it is listed first, with the path `.`.
+<!-- id: REQ-GIT-012.A3 -->
+- A repository inside `node_modules` is not listed.

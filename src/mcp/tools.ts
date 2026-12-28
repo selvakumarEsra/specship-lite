@@ -600,7 +600,7 @@ import {
   healthToolDefinitions,
   handleSpecshipHealth,
 } from './health-tool';
-import { gitReadToolDefinitions, handleGitRead } from './git-tools';
+import { gitReadToolDefinitions, gitWriteToolDefinitions, handleGitRead, handleGitWrite } from './git-tools';
 import { buildToolDefinitions, handleBuildTool } from './build-tools';
 import { serviceToolDefinitions, handleServiceTool } from './service-tools';
 import {
@@ -812,6 +812,7 @@ export const tools: ToolDefinition[] = [
   // Yolo git tools (GIT-DOC): git as SpecShip MCP tools, so a client without
   // YOLO trusts the specship server once instead of every git shell command.
   ...gitReadToolDefinitions,
+  ...gitWriteToolDefinitions,
   // Yolo build tools (BUILD-DOC): node, npx, npm and Maven as SpecShip tools.
   ...buildToolDefinitions,
   // Yolo service tools (SVC-DOC): run, call and inspect local services.
@@ -1523,6 +1524,11 @@ export class ToolHandler {
         // worktree/staleness wrappers.
         // Yolo git tools (REQ-GIT-001..003): independent of the index; they act on
         // the project's git top level or one of its worktrees (repoPath).
+        case 'specship_yolo_git_add':
+        case 'specship_yolo_git_commit':
+        case 'specship_yolo_git_smart_commit':
+          return await handleGitWrite(toolName, args, this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd());
+        case 'specship_yolo_git_repos':
         case 'specship_yolo_git_status':
         case 'specship_yolo_git_diff':
         case 'specship_yolo_git_log':

@@ -105,8 +105,11 @@ export async function probeMcpBoot(opts?: { binPath?: string; timeoutMs?: number
   if (!fs.existsSync(bin)) return false;
   return await new Promise<boolean>((resolve) => {
     let settled = false;
+    // Direct mode only (REQ-MCPCONN-002): in proxy mode this throwaway server
+    // would start the project's shared daemon, which real sessions then attach to.
     const child = spawn(process.execPath, ['--liftoff-only', bin, 'serve', '--mcp'], {
       stdio: ['pipe', 'pipe', 'ignore'],
+      env: { ...process.env, SPECSHIP_NO_DAEMON: '1' },
     });
     const finish = (v: boolean) => {
       if (settled) return;

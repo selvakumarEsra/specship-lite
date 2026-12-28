@@ -9,6 +9,15 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.32.1] - 2026-12-28
+
+### SpecShip-lite
+
+- The yolo git tools work in a project folder that holds several repositories, such as a workspace folder with `app-service`, `gateway-service` and `infra-service` each in its own repository. `repoPath` names any folder of a repository inside the project, or one of its worktrees. Without `repoPath`, a folder that is not itself a repository is refused with the list of repositories found. The new `specship_yolo_git_repos` lists every repository with its branch, upstream and change counts (REQ-GIT-002, REQ-GIT-012).
+- New guarded git write tools: `specship_yolo_git_add`, `specship_yolo_git_commit` and `specship_yolo_git_smart_commit`. They never stage guard files, SpecShip state or a nested repository. They refuse protected branches and source commits that SpecShip's pre-commit guard would refuse, and the repository's own pre-commit hook still runs. They prefix the ticket key and add a `Spec:` trailer. `smart_commit` takes `repoPaths` or `allRepos: true` to commit several repositories in one call, each on its own; a refused repository keeps its index as it was (REQ-GIT-004..007). Push is still not served.
+- The MCP session no longer drops with "Not connected" when the shared daemon goes away. It reconnects, or serves the session itself. A call in flight gets an error asking to call again and is never re-run, and after three losses in ten minutes it stops reconnecting. `specship doctor` no longer starts or uses the shared daemon (MCPCONN-DOC).
+- `specship init` resolves references much faster on large Spring projects. The Spring resolver read every constant once per dotted Java reference, which made "Resolving refs" stall for minutes on a 1,220-file repository.
+
 ## [0.32.0] - 2026-12-28
 
 ### SpecShip-lite

@@ -11,7 +11,7 @@ import * as path from 'path';
 import { execFileSync } from 'child_process';
 import fc from 'fast-check';
 import { ToolHandler } from '../src/mcp/tools';
-import { resolveRepoPath, decideRawArgs, RAW_SUBCOMMANDS, RAW_REFUSED_OPTIONS, BRANCH_READ_OPTIONS } from '../src/git/policy';
+import { decideRepoScope, decideRawArgs, RAW_SUBCOMMANDS, RAW_REFUSED_OPTIONS, BRANCH_READ_OPTIONS } from '../src/git/policy';
 
 let base: string;
 let repo: string;
@@ -84,24 +84,30 @@ const SEG = fc.stringMatching(/^[a-z0-9_-]{1,8}$/);
 const ABS = (min: number, max: number) => fc.array(SEG, { minLength: min, maxLength: max }).map((a) => '/' + a.join('/'));
 
 async function reqGit002P1(): Promise<void> {
+  const inside = (p: string, dir: string): boolean => p === dir || p.startsWith(`${dir}/`);
   fc.assert(
-    fc.property(ABS(1, 3), fc.array(ABS(1, 4), { maxLength: 3 }), fc.nat(), fc.array(SEG, { minLength: 1, maxLength: 2 }), fc.nat(),
-      (root, worktrees, pick, child, form) => {
-        const anchors = [root, ...worktrees];
-        const anchor = anchors[pick % anchors.length]!;
-        const candidates = [
-          anchor,
-          path.join(anchor, ...child),
-          path.dirname(root),
-          path.join(path.dirname(root), child[0]!),
-          `${anchor}/${child[0]}/..`,
-          `${anchor}/../${path.basename(anchor)}`,
-        ];
-        const candidate = candidates[form % candidates.length]!;
-        const r = resolveRepoPath(candidate, root, worktrees);
-        const norm = path.resolve(candidate);
-        expect(r.ok).toBe(norm === root || worktrees.includes(norm));
+    fc.property(
+      ABS(1, 3), fc.nat(), fc.nat(), fc.array(SEG, { minLength: 1, maxLength: 3 }), SEG, fc.boolean(), fc.boolean(),
+      (project, projForm, repoForm, child, other, hasProj, hasRepo) => {
+        const parent = path.dirname(project);
+        const projBase = [project, parent, path.join('/', other, 'elsewhere')][projForm % 3]!;
+        const projectGitDir = hasProj ? path.join(projBase, '.git') : null;
+        const repoBase = [
+          projectGitDir ? projBase : project,
+          path.join(project, ...child),
+          parent,
+          path.join(parent, other),
+          `${project}/${child[0]}/../../${other}`,
+        ][repoForm % 5]!;
+        const repoGitDir = hasRepo ? path.join(repoBase, '.git') : null;
+        const accepted = decideRepoScope(project, projectGitDir, repoGitDir);
+        const expected = repoGitDir !== null && (
+          inside(path.resolve(repoGitDir), project)
+          || (projectGitDir !== null && path.resolve(repoGitDir) === path.resolve(projectGitDir))
+        );
+        expect(accepted).toBe(expected);
       }),
+    { numRuns: 2000 },
   );
 }
 
@@ -202,7 +208,7 @@ describe('yolo git scope (REQ-GIT-002)', () => {
   it('REQ-GIT-002.A1: no repoPath acts on the project root', reqGit002A1);
   it('REQ-GIT-002.A2: a worktree of the project is accepted', reqGit002A2);
   it('REQ-GIT-002.A3: outside paths, symlinks out and subfolders are refused', reqGit002A3);
-  it('REQ-GIT-002.P1: only the root or a worktree root is accepted', reqGit002P1);
+  it('REQ-GIT-002.P1: a repository is accepted only when its git folder belongs to the project', reqGit002P1);
 });
 
 describe('yolo git raw (REQ-GIT-003)', () => {

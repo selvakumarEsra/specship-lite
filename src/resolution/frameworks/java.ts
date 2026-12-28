@@ -8,6 +8,34 @@ import { Node } from '../../types';
 import { FrameworkResolver, UnresolvedRef, ResolvedRef, ResolutionContext } from '../types';
 import { stripCommentsForRegex } from '../strip-comments';
 
+/** Spring config keys (yaml/properties constants) by canonical key. */
+interface ConfigKeys {
+  list: { canon: string; node: Node }[];
+  byCanon: Map<string, Node[]>;
+}
+
+// Keyed by the node list the context returns, which the resolver caches per
+// batch: the keys are canonicalised once per batch, not once per reference.
+const configKeyMemo = new WeakMap<readonly Node[], ConfigKeys>();
+
+function configKeys(context: ResolutionContext): ConfigKeys {
+  const nodes = context.getNodesByKind('constant');
+  let keys = configKeyMemo.get(nodes);
+  if (!keys) {
+    keys = { list: [], byCanon: new Map() };
+    for (const node of nodes) {
+      if (node.kind !== 'constant' || (node.language !== 'yaml' && node.language !== 'properties')) continue;
+      const canon = canonicalConfigKey(node.qualifiedName);
+      keys.list.push({ canon, node });
+      const same = keys.byCanon.get(canon);
+      if (same) same.push(node);
+      else keys.byCanon.set(canon, [node]);
+    }
+    configKeyMemo.set(nodes, keys);
+  }
+  return keys;
+}
+
 export const springResolver: FrameworkResolver = {
   name: 'spring',
   languages: ['java', 'kotlin', 'yaml', 'properties'],
@@ -67,17 +95,12 @@ export const springResolver: FrameworkResolver = {
       const canonPrefix = canonicalConfigKey(prefix);
       // Prefer an exact prefix match (one node = the prefix subtree). Without
       // node-level subtree representation we map to the closest matching key.
-      const candidates = context.getNodesByKind('constant').filter(
-        (n) => (n.language === 'yaml' || n.language === 'properties')
-          && canonicalConfigKey(n.qualifiedName).startsWith(canonPrefix),
-      );
+      const candidates = configKeys(context).list.filter((k) => k.canon.startsWith(canonPrefix));
       if (candidates.length === 0) return null;
       // Pick the SHORTEST canonical name — it's the closest binding point
       // (`app.cache` over `app.cache.name.user-token` for prefix=`app.cache`).
-      const best = candidates.reduce((a, b) =>
-        canonicalConfigKey(a.qualifiedName).length <= canonicalConfigKey(b.qualifiedName).length ? a : b,
-      );
-      return { original: ref, targetNodeId: best.id, confidence: 0.85, resolvedBy: 'framework' };
+      const best = candidates.reduce((a, b) => (a.canon.length <= b.canon.length ? a : b));
+      return { original: ref, targetNodeId: best.node.id, confidence: 0.85, resolvedBy: 'framework' };
     }
     if (ref.referenceName.includes('.') && ref.language !== 'java' && ref.language !== 'kotlin') {
       // Spring config dotted key — only when the source language is Java/Kotlin
@@ -94,11 +117,7 @@ export const springResolver: FrameworkResolver = {
       ref.referenceName.split('.').length >= 2
     ) {
       const canonRef = canonicalConfigKey(ref.referenceName);
-      const candidates = context.getNodesByKind('constant').filter(
-        (n) => n.kind === 'constant'
-          && (n.language === 'yaml' || n.language === 'properties')
-          && canonicalConfigKey(n.qualifiedName) === canonRef,
-      );
+      const candidates = configKeys(context).byCanon.get(canonRef) ?? [];
       if (candidates.length === 1) {
         return { original: ref, targetNodeId: candidates[0]!.id, confidence: 0.9, resolvedBy: 'framework' };
       }
