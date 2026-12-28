@@ -132,25 +132,6 @@ implementations:
 <!-- id: REQ-AUTHG-006.A3 -->
 - An invalid ref exits non-zero with a clear message (no silent full-repo fallback).
 
-<!-- id: REQ-AUTHG-007 -->
-## The spec-author skill SHOULD ship with the installer
-
-The gap catalog, quality rubric, and review checklist currently exist only on
-one machine; every other user gets the inline fallback.
-
-implementations:
-  - src/installer/targets/claude.ts:writeSkillsEntries
-  - src/installer/targets/claude.ts:removeSkillsEntries
-  - src/installer/targets/claude.ts:SHIPPED_SKILLS
-
-## Acceptance
-<!-- id: REQ-AUTHG-007.A1 -->
-- `specship install` (claude target) installs the spec-author skill (SKILL.md + references) under the project's `.claude/skills/spec-author/`, marker-managed like other assets.
-<!-- id: REQ-AUTHG-007.A2 -->
-- The shipped gap catalog includes a SpecShip-invariants section keyed by surface (MCP change → budget monotonicity + server-instructions.ts; installer change → targets/markers/CHANGELOG; retrieval change → call-count/latency budget; extraction change → NodeKind/EdgeKind + copy-assets).
-<!-- id: REQ-AUTHG-007.A3 -->
-- Uninstall removes the skill; an installer test covers install + uninstall round-trip.
-
 <!-- id: REQ-AUTHG-008 -->
 ## The quality gate MUST judge only errors the change introduced
 
@@ -174,7 +155,6 @@ so it never appears in the diff. Pre-existing errors MUST still be reported
 
 implementations:
   - src/workflows/defaults/spec-implement.yaml
-  - src/workflows/defaults/spec-implement-mixed.yaml
 
 verifies:
   - __tests__/workflow-discovery.test.ts:qualityBaselineRunsBeforeImplement

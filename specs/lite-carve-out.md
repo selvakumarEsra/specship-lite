@@ -216,7 +216,9 @@ verifies:
 ## CI MUST be able to build from the Nexus registry alone
 
 One CI job runs `npm ci` with the registry set to Nexus and nothing else
-reachable. A build that needs a package Nexus lacks fails there first.
+reachable. A build that needs a package Nexus lacks fails there first. Where
+no Nexus is configured, the same job still builds, against the agent's own
+registry.
 
 implementations:
   - scripts/ci/nexus-ci.sh
@@ -229,7 +231,7 @@ verifies:
 
 ## Acceptance
 <!-- id: REQ-LITE-009.A1 -->
-- `scripts/ci/nexus-ci.sh` refuses to run unless `NEXUS_NPM_REGISTRY` is set, and writes a project-local `.npmrc` pointing only at it.
+- With `NEXUS_NPM_REGISTRY` set, `scripts/ci/nexus-ci.sh` writes a project-local `.npmrc` pointing only at it. Nexus is optional (user directive 2026-12-28): with it unset, the script warns, writes no `.npmrc`, removes an `.npmrc` it wrote on an earlier run (marked by its first line; a hand-written one is kept), and builds against the agent's own registry.
 <!-- id: REQ-LITE-009.A2 -->
 - The `Jenkinsfile` has a stage that runs that script, then the type check and the test suite on Node 24.
 <!-- id: REQ-LITE-009.A3 -->

@@ -1,6 +1,6 @@
 ---
 title: MCP & agent wiring
-description: How SpecShip wires itself into Claude Code and Gemini CLI — the MCP server registration, permissions, hooks, slash commands, the Gemini CLI target, automatic setup on an agent switch, and the manual wire-up if you prefer to do it yourself.
+description: How SpecShip wires itself into Claude Code and Gemini CLI — the MCP server registration, permissions, hooks, slash commands, the Gemini CLI target, and the manual wire-up if you prefer to do it yourself.
 ---
 
 SpecShip supports Claude Code and Gemini CLI. The `specship install` command does the wiring for you (with no `--target` it wires the agent it runs under); the sections below walk through the Claude Code install, and [Gemini CLI](#gemini-cli) covers the Gemini one; this page exists for two cases:

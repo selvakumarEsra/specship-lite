@@ -33,25 +33,6 @@ promise-only-what-you-can-prove; align specs that currently claim
 unimplemented surfaces as real. Ratified keeps (dashboard, designer, JIRA,
 Gemini target, statusline, taskship, desktop) are out of scope.
 
-<!-- id: REQ-SURF-001 -->
-## The dead `GET /api/events` SSE route MUST be removed
-
-Its promised client (`NotificationsService`) was never built; it has zero
-consumers and polls up to 10 projects every 3 seconds, forcing the registry's
-`maxOpen` inflation.
-
-implementations:
-  - server/src/project-registry.ts:ProjectRegistry.maxOpen
-  - server/src/server.ts:createServer
-
-## Acceptance
-<!-- id: REQ-SURF-001.A1 -->
-- The events route and its polling loop are removed; the server boots and all remaining routes function.
-<!-- id: REQ-SURF-001.A2 -->
-- The registry `maxOpen` inflation that existed only for the events poller is reverted or re-justified in a comment.
-<!-- id: REQ-SURF-001.A3 -->
-- `specs/dashboard-pwa-notifications.md` is marked SUPERSEDED so it no longer reads as a live contract.
-
 <!-- id: REQ-SURF-002 -->
 ## The reflection sweep's dead wiring MUST be resolved honestly
 
@@ -70,49 +51,6 @@ verifies:
 - `reflectSweep` either gains a real caller (deferred to the DASHLM Improvements page) or is left callable-but-uncalled with its sweep REQ (REQ-REFLECT-006) marked deferred/superseded — no spec claims a daily sweep runs.
 <!-- id: REQ-SURF-002.A2 -->
 - `commands/specship/learn.md` no longer instructs users to visit a page that does not exist (wording points at the CLI/MCP path until DASHLM lands).
-
-<!-- id: REQ-SURF-003 -->
-## Phantom offline mode MUST be retired from specs and comments
-
-implementations:
-  - server/src/static-handler.ts:makeStaticHandler
-  - server/src/server.ts:createServer
-
-## Acceptance
-<!-- id: REQ-SURF-003.A1 -->
-- REQ-OFFLINE-001..004 are marked SUPERSEDED in `specs/offline-mode.md` (005 static-handler behavior stays live).
-<!-- id: REQ-SURF-003.A2 -->
-- Comments in `server/src/static-handler.ts` and `server/src/server.ts` asserting an "offline service worker's cache" are corrected — no comment protects infrastructure that does not exist.
-
-<!-- id: REQ-SURF-004 -->
-## Dead settings knobs MUST be removed
-
-implementations:
-  - ui/src/pages/settings.tsx:SettingsPage
-  - ui/src/prefs.ts:getDensity
-
-## Acceptance
-<!-- id: REQ-SURF-004.A1 -->
-- The boot-animation and editor-picker controls and their prefs helpers are removed (Density stays — it is real).
-<!-- id: REQ-SURF-004.A2 -->
-- No remaining hint text references a nonexistent open-in-editor feature.
-
-<!-- id: REQ-SURF-005 -->
-## The unused specship-impact engine MUST be removed
-
-The endpoint's client method is never called, the rendered field is never
-rendered, and its hardcoded tool-definition constant is ~2.5× stale — only
-not-being-displayed prevents a benchmark-claim violation.
-
-implementations:
-  - server/src/routes/claude.ts:registerClaudeRoutes
-  - server/src/server.ts:createServer
-
-## Acceptance
-<!-- id: REQ-SURF-005.A1 -->
-- The `/api/claude/specship-impact` route, boot-time backfill, and the impact-query ingest module are removed; the unused client method and typed-but-unrendered session-summary field go with them.
-<!-- id: REQ-SURF-005.A2 -->
-- Server boots and the dashboard's remaining pages function; no dangling imports.
 
 <!-- id: REQ-SURF-006 -->
 ## Debug introspection SHOULD be one tool: fold `specship_version` into `specship_status`

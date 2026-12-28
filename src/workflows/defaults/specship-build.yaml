@@ -55,6 +55,15 @@ nodes:
       Do NOT write or change implementation code: the next stage runs these
       tests and requires them to FAIL against the unimplemented target.
 
+      If a target the tests call does not exist yet, add ONLY a stub with its
+      final signature whose body throws "not implemented" (TypeScript
+      `throw new Error('not implemented')`, Java
+      `throw new UnsupportedOperationException("not implemented")`, Go
+      `panic("not implemented")`, Python `raise NotImplementedError`). In a
+      typed language a test that names a missing symbol does not compile, and
+      the next stage needs it to compile and then fail. A stub is not an
+      implementation: no logic, no branches, no return value.
+
   # G4 — tests must be seen failing before implement may start.
   - id: fail_first
     kind: bash
@@ -66,6 +75,10 @@ nodes:
       elif command -v specship >/dev/null 2>&1; then SS=specship
       else echo "FAIL_FIRST=unavailable — specship CLI not found"; exit 1; fi
       $SS work stage fail-first --path "$CONTEXT" >/dev/null 2>&1 || true
+      # Index this worktree once (REQ-GATE-005.A5) so implement, the gates and
+      # review see the code as built here, not the main checkout's. Stage 12
+      # removes it before committing.
+      [ -f .specship/specship.db ] || $SS init . >/dev/null 2>&1 || true
       OUT=$($SS stack test --path . 2>&1) || true
       MARKER=$(printf '%s' "$OUT" | grep -oE 'VERIFY_RESULT=[a-z-]+' | tail -n 1 | cut -d= -f2)
       [ -n "$MARKER" ] || MARKER=missing
@@ -75,6 +88,18 @@ nodes:
           echo "FAIL_FIRST=seen-failing — the new tests fail against the unimplemented target" ;;
         ran-and-passed)
           echo "FAIL_FIRST=passed-before-code — a test passed before the code existed; it does not test the change"
+          exit 1 ;;
+        build-failed)
+          echo "FAIL_FIRST=does-not-compile — the tests do not compile against the target; stage 5 adds a signature stub that throws \"not implemented\" for any missing target"
+          printf '%s\n' "$OUT" | tail -n 30
+          exit 1 ;;
+        skipped)
+          if printf '%s' "$OUT" | grep -q 'the test run found no tests'; then
+            echo "FAIL_FIRST=no-tests — the test runner found no tests; stage 5 wrote none it can run"
+          else
+            echo "FAIL_FIRST=unknown — the test lane did not run (no recognised test stack); failing tests were not seen"
+          fi
+          printf '%s\n' "$OUT" | tail -n 20
           exit 1 ;;
         *)
           echo "FAIL_FIRST=unknown — the test lane did not run ($MARKER); failing tests were not seen"
@@ -117,6 +142,10 @@ nodes:
       elif command -v specship >/dev/null 2>&1; then SS=specship
       else echo "STATIC_GATE=unavailable — specship CLI not found"; exit 1; fi
       $SS work stage static-gate --path "$CONTEXT" >/dev/null 2>&1 || true
+      # Bring the worktree's index up to date (REQ-GATE-005.A5): the property
+      # harvest finds the new code's signals only from an index of the code as built.
+      if [ -f .specship/specship.db ]; then $SS sync >/dev/null 2>&1 || true
+      else $SS init . >/dev/null 2>&1 || true; fi
       $SS ready $INPUT.SPEC_ID --path . && \
       $SS lint --path . --no-suggest && \
       $SS suppressions .
@@ -203,4 +232,7 @@ nodes:
       if [ -n "$SPECSHIP_CLI_SCRIPT" ]; then ss_cli() { "$SPECSHIP_CLI_NODE" "$SPECSHIP_CLI_SCRIPT" "$@"; }; SS=ss_cli
       elif command -v specship >/dev/null 2>&1; then SS=specship
       else echo "PR=unavailable — specship CLI not found"; exit 1; fi
+      # Drop the build's worktree index before committing: only untracked and
+      # ignored files under .specship/ go, so tracked team files stay.
+      git clean -fdxq -- .specship 2>/dev/null || true
       $SS ship --path "$CONTEXT" --worktree .

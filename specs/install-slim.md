@@ -76,7 +76,6 @@ implementations:
   - src/installer/install-defaults.ts:describeInstallDefaults
   - src/installer/index.ts:runInstallerWithOptions
   - src/installer/init-offer.ts:decideInstallInit
-  - src/installer/targets/claude.ts:writeStatusLineEntry
 
 verifies:
   - __tests__/installer-targets.test.ts:reqSlim003StatusLineDefaultsOn

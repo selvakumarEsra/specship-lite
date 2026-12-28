@@ -65,7 +65,6 @@ per-spec from evidence, not per-suite from exit code.
 
 implementations:
   - src/mcp/spec-tools.ts:handleSpecshipLinkVerify
-  - server/src/routes/spec.ts:registerSpecRoutes
 
 ## Acceptance
 <!-- id: REQ-VEVID-002.A1 -->

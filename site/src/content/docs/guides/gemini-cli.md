@@ -1,6 +1,6 @@
 ---
 title: Gemini CLI
-description: Wiring SpecShip into Google's Gemini CLI — install it for you or print the snippet, global or per project, what Gemini sessions get, and automatic setup when you switch agents.
+description: Wiring SpecShip into Google's Gemini CLI — install it for you or print the snippet, global or per project, what Gemini sessions get, and running build steps on Gemini CLI or agy.
 ---
 
 SpecShip supports two coding agents: **Claude Code** and **Gemini CLI**. A
@@ -149,6 +149,61 @@ A step Gemini can't run faithfully — a tool with no Gemini equivalent, or a
 tool deny-list — fails with the reason rather than running without it. An
 administrator policy that requires confirmation for shell commands makes
 those steps fail in headless mode; it is never bypassed.
+
+### The build workflow
+
+`specship build` runs the `specship-build` workflow in its own git worktree:
+
+1. **Tests first.** The model writes the failing tests. If they cannot compile
+   without the code, it may add only a signature stub that throws "not
+   implemented" — never logic.
+2. **Fail first.** The worktree is indexed once, then the tests must fail.
+   Tests that do not compile count (`FAIL_FIRST=does-not-compile`); a run that
+   found no tests (`no-tests`) or no recognised test stack (`unknown`) stops
+   the build.
+3. **Implement**, then the **static gate** (the index is synced, then
+   `specship ready` and lint) and the **test gate**, each with one fix attempt.
+4. **Review**, the report, and your final approval.
+5. **Ship.** The worktree's index is removed, the work is committed, and a
+   pull request is raised on Bitbucket. Without Bitbucket the build ships
+   locally: committed on its branch, with the push command printed.
+
+### Gemini CLI or agy
+
+Steps run on whichever of Gemini CLI (`gemini`) and `agy` is installed, so
+SpecShip-lite works the same on either. When both are on `PATH`, Gemini CLI
+wins, because it is what the enterprise environment runs. To choose
+explicitly, set `SPECSHIP_GEMINI_DRIVER=gemini` or `agy`; `SPECSHIP_GEMINI_BIN`
+and `SPECSHIP_AGY_BIN` point at a binary outside `PATH`.
+
+Under agy, these things differ:
+
+- agy serves its own models (`agy models`), not `gemini-3.8-flash`. A step
+  uses agy's default model unless you set `SPECSHIP_AGY_MODEL`.
+- Headless agy denies any tool call without an allow rule and ends the step.
+  SpecShip passes each step a session-only `--settings` allow list: every
+  read-only SpecShip tool, plus the SpecShip writers the step's allowlist
+  names (all SpecShip tools when the step names none), plus reading `.git`.
+  The prompt also tells the model which SpecShip tools it may call. agy's
+  own config file is never changed.
+- agy has no flag that hides tools, so the limit on agy's built-in tools
+  (shell, file edits) is not enforced; the step logs a warning naming them.
+  Use Gemini CLI where that allowlist must hold.
+- A step that agy reports as successful but that produced no reply fails,
+  naming any denied tool calls, rather than passing silently.
+- agy takes the prompt as one command-line argument, so a prompt over
+  120,000 bytes (30,000 characters on Windows) is refused with an error
+  that points at Gemini CLI.
+- Steps run in agy's `auto` mode. Token counts, duration and tool calls are
+  recorded the same way, so `specship baseline` reads agy runs too.
+
+`specship install` also registers the SpecShip MCP server with agy when agy is
+installed, by running `agy mcp add` with the same command and integrations as
+the Gemini CLI entry (without its Gemini-only host marker), so steps on agy can
+use the same SpecShip tools. Set `SPECSHIP_AGY_MCP=off` to skip that.
+`specship uninstall --target gemini` removes it again with `agy mcp remove`.
+
+agy is meant for local testing; enterprise environments run Gemini CLI.
 
 ## Uninstall
 

@@ -68,7 +68,6 @@ CLAUDE.md — each with its title/slug, a snippet, and its source (hand-authored
 note vs SpecShip-applied rule). It is read-only and mutates nothing.
 
 implementations:
-  - server/src/routes/memory.ts:registerMemoryRoutes
   - src/index.ts:SpecShip.reflectList
 
 ## Acceptance

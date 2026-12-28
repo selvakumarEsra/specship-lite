@@ -314,6 +314,9 @@ Every `SPECSHIP_*` variable the shipped code reads:
 
 <!-- GENERATED:env-vars START — derived from source by scripts/generate-reference-docs.mjs; do not edit by hand -->
 - `SPECSHIP_ADAPTIVE_EXPLORE`
+- `SPECSHIP_AGY_BIN`
+- `SPECSHIP_AGY_MCP`
+- `SPECSHIP_AGY_MODEL`
 - `SPECSHIP_ALLOW_UNSAFE_NODE`
 - `SPECSHIP_ARTIFACTS_DIR`
 - `SPECSHIP_ASCII`
@@ -332,6 +335,7 @@ Every `SPECSHIP_*` variable the shipped code reads:
 - `SPECSHIP_EXPLORE_LINENUMS`
 - `SPECSHIP_FORCE_WATCH`
 - `SPECSHIP_GEMINI_BIN`
+- `SPECSHIP_GEMINI_DRIVER`
 - `SPECSHIP_GEMINI_RETRIEVAL_END`
 - `SPECSHIP_GEMINI_RETRIEVAL_START`
 - `SPECSHIP_GEMINI_STRICT`

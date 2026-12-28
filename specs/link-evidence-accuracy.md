@@ -117,7 +117,6 @@ drift (REQ-LINKACC-004). This requirement absorbs REQ-CODEDRIFT-001, merged on
 
 implementations:
   - src/resolution/spec-link-resolver.ts:SpecLinkResolver.resolveOneLink
-  - ui/src/review-groups.ts:driftReason
   - src/resolution/signature-drift.ts:classifySignatureDrift
   - src/resolution/signature-drift.ts:parseSignature
   - src/resolution/signature-drift.ts:formatDriftLabel
@@ -127,7 +126,6 @@ implementations:
   - src/db/spec-queries.ts:SpecQueries.insertSpecLink
   - src/db/spec-queries.ts:SpecQueries.upsertSpecLink
   - src/db/spec-queries.ts:rowToSpecLink
-  - ui/src/pages/review.tsx:ReviewRowItem
 
 verifies:
   - __tests__/signature-drift.test.ts:reqLinkacc002A1
@@ -139,7 +137,6 @@ verifies:
   - __tests__/signature-drift.test.ts:reqLinkacc002A4
   - __tests__/signature-drift.test.ts:reqLinkacc002A5
   - __tests__/signature-drift.test.ts:reqLinkacc002A3WhitespaceOnly
-  - ui/src/__tests__/review.test.tsx:reviewRowShowsDriftKind
 
 ## Acceptance
 <!-- id: REQ-LINKACC-002.A1 -->
@@ -228,10 +225,6 @@ implementations:
   - src/verify/report-ingest.ts:clearRenameOnlyDrift
   - src/verify/report-ingest.ts:ingestTestReport
   - src/graph/spec-coverage.ts:rollup
-  - server/src/routes/spec.ts:registerSpecRoutes
-  - ui/src/review-groups.ts:bodyChangedNotes
-  - ui/src/review-groups.ts:classifyRequirement
-  - ui/src/pages/review.tsx:ReviewRowItem
 
 verifies:
   - __tests__/body-fingerprint.test.ts:reqLinkacc004A3DashboardPath
@@ -245,7 +238,6 @@ verifies:
   - __tests__/body-fingerprint.test.ts:reqLinkacc004UnknownLanguageMarked
   - __tests__/body-fingerprint.test.ts:reqLinkacc004A3
   - __tests__/body-fingerprint.test.ts:reqLinkacc004A4
-  - ui/src/__tests__/review.test.tsx:reqLinkacc004A1Review
 
 ## Acceptance
 <!-- id: REQ-LINKACC-004.A1 -->
@@ -340,7 +332,6 @@ implementations:
   - src/index.ts:SpecShip.recordLinkVerification
   - src/mcp/spec-tools.ts:formatLink
   - src/mcp/spec-tools.ts:verificationOf
-  - server/src/routes/spec.ts:registerSpecRoutes
 
 verifies:
   - __tests__/link-verify-run-backed.test.ts:reqLinkacc006A3OlderFailureCounts
@@ -382,9 +373,6 @@ implementations:
   - src/mcp/spec-tools.ts:buildInventory
   - src/mcp/spec-tools.ts:inventoryRows
   - src/mcp/spec-tools.ts:handleSpecshipSpec
-  - ui/src/review-groups.ts:classifyRequirement
-  - ui/src/review-groups.ts:untestedCriteriaCount
-  - ui/src/pages/review.tsx:ReviewRowItem
 
 verifies:
   - __tests__/spec-coverage-untested.test.ts:reqLinkacc007A1
@@ -566,7 +554,6 @@ implementations:
   - src/mcp/spec-tools.ts:handleSpecshipLinkAssert
   - src/spec-quality/link-persist.ts:persistLinkToSpecFile
   - src/index.ts:SpecShip.assertSpecLink
-  - server/src/routes/spec.ts:registerSpecRoutes
 
 verifies:
   - __tests__/link-assert-writeback-required.test.ts:reqLinkacc011A3RebuiltFromFiles
@@ -642,7 +629,6 @@ implementations:
   - src/index.ts:SpecShip.rebaselineLinkOnVerify
   - src/index.ts:SpecShip.verifyFromReport
   - src/db/spec-queries.ts:SpecQueries.updateSpecLinkSpecBaseline
-  - server/src/routes/spec.ts:registerSpecRoutes
 
 verifies:
   - __tests__/link-verify-spec-baseline.test.ts:reqLinkacc013A1

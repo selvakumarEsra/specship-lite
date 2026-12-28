@@ -15,6 +15,3 @@ export function detectStack(root: string): StackDetection {
   return { runner: matched[0] ?? null, alsoMatched: matched.slice(1) };
 }
 
-export function stackById(id: string): StackRunner | null {
-  return STACK_RUNNERS.find((r) => r.id === id) ?? null;
-}

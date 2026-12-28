@@ -50,23 +50,3 @@ implementations:
 <!-- id: REQ-DRIFT-PUSH-001.A3 -->
 - A sync that causes no transition emits nothing, and the hook remains
   non-blocking — it never interrupts or gates the edit.
-
-<!-- id: REQ-DRIFT-PUSH-002 -->
-## Session start MUST summarize the drift queue when it is non-empty
-
-The SessionStart sync additionally reports the drifted-link count with a
-pointer to the gate door's review queue — one line, once per session, zero
-output when clean.
-
-implementations:
-  - src/installer/targets/claude.ts:writeHooksEntry
-  - src/installer/targets/claude.ts:cleanupStaleSessionStartSyncHook
-
-## Acceptance
-<!-- id: REQ-DRIFT-PUSH-002.A1 -->
-- When one or more links are in the `drifted` state at session start, the
-  SessionStart hook emits a single line with the count and the
-  `/specship:check drifted` pointer.
-<!-- id: REQ-DRIFT-PUSH-002.A2 -->
-- With zero drifted links the hook emits no drift output at all.
-

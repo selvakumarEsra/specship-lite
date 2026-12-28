@@ -26,18 +26,22 @@ function reqLite009A1(): void {
   try {
     const env = { ...process.env };
     delete env.NEXUS_NPM_REGISTRY;
-    const r = spawnSync('bash', [script], { env, encoding: 'utf8' });
-    expect(r.status).toBe(2);
-    expect(r.stderr).toMatch(/NEXUS_NPM_REGISTRY is not set/);
-    expect(fs.existsSync(path.join(dir, '.npmrc'))).toBe(false);
-
-    // With the registry set, the .npmrc it writes names only Nexus. `npm` is
-    // stubbed on PATH to fail fast so nothing is installed.
+    // `npm` is stubbed on PATH to fail fast so nothing is installed; reaching
+    // it (exit 7) proves the script went on to build.
     const bin = path.join(dir, 'bin');
     fs.mkdirSync(bin);
     fs.writeFileSync(path.join(bin, 'npm'), '#!/bin/sh\nexit 7\n', { mode: 0o755 });
+    const stubbed = { ...env, PATH: `${bin}:${process.env.PATH}` };
+
+    // Nexus is optional: unset, the script warns, writes no .npmrc and builds.
+    const r = spawnSync('bash', [script], { env: stubbed, encoding: 'utf8' });
+    expect(r.stderr).toMatch(/NEXUS_NPM_REGISTRY is not set — building against this agent's own npm registry/);
+    expect(r.status).toBe(7);
+    expect(fs.existsSync(path.join(dir, '.npmrc'))).toBe(false);
+
+    // With the registry set, the .npmrc it writes names only Nexus.
     const r2 = spawnSync('bash', [script], {
-      env: { ...env, PATH: `${bin}:${process.env.PATH}`, NEXUS_NPM_REGISTRY: 'https://nexus.example/repository/npm-group/' },
+      env: { ...stubbed, NEXUS_NPM_REGISTRY: 'https://nexus.example/repository/npm-group/' },
       encoding: 'utf8',
     });
     expect(r2.status).toBe(7);
@@ -45,6 +49,15 @@ function reqLite009A1(): void {
     const registries = npmrc.split('\n').filter((l) => /registry\s*=/.test(l));
     expect(registries).toEqual(['registry=https://nexus.example/repository/npm-group/']);
     expect(npmrc).not.toMatch(/registry\.npmjs\.org/);
+
+    // A later run without Nexus removes the .npmrc the script wrote...
+    const r3 = spawnSync('bash', [script], { env: stubbed, encoding: 'utf8' });
+    expect(r3.status).toBe(7);
+    expect(fs.existsSync(path.join(dir, '.npmrc'))).toBe(false);
+    // ...but never a hand-written one.
+    fs.writeFileSync(path.join(dir, '.npmrc'), 'registry=https://corp.example/npm/\n');
+    spawnSync('bash', [script], { env: stubbed, encoding: 'utf8' });
+    expect(fs.readFileSync(path.join(dir, '.npmrc'), 'utf8')).toBe('registry=https://corp.example/npm/\n');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -61,6 +74,6 @@ function reqLite009A2(): void {
 }
 
 describe('REQ-LITE-009 — CI builds from the Nexus registry alone', () => {
-  it('REQ-LITE-009.A1: the script refuses without NEXUS_NPM_REGISTRY and writes a Nexus-only .npmrc', reqLite009A1);
+  it('REQ-LITE-009.A1: with Nexus the .npmrc names only Nexus; without it the script still builds', reqLite009A1);
   it('REQ-LITE-009.A2: the Jenkinsfile runs the script, which type-checks then tests on Node 24', reqLite009A2);
 });

@@ -38,7 +38,6 @@ already uses them is preserved on upgrade. [needs review: flag spelling vs
 
 implementations:
   - src/mcp/tools.ts:filterIntegrationTools
-  - src/installer/targets/claude.ts:writeMcpEntry
   - src/installer/targets/shared.ts:getSpecShipPermissions
 
 ## Acceptance
@@ -49,25 +48,6 @@ implementations:
 - Installing with the JIRA opt-in exposes the JIRA tools; likewise Designer.
 <!-- id: REQ-INTEG-001.A3 -->
 - Upgrading an install that had the integrations enabled keeps them enabled.
-
-<!-- id: REQ-INTEG-002 -->
-## Designer MUST be labeled experimental wherever it is offered
-
-Install prompt, docs, and command help state that Designer depends on
-claude.ai internals and may break without notice. When its browser interface
-is unreachable or changed, designer commands fail with that explanation —
-never a bare crash.
-
-implementations:
-  - src/designer/designer-controller.ts:DesignerController
-
-## Acceptance
-<!-- id: REQ-INTEG-002.A1 -->
-- The Designer opt-in surface displays the experimental caveat at install
-  time and in `--help`.
-<!-- id: REQ-INTEG-002.A2 -->
-- With no debug-Chrome session available, a designer command exits with a
-  actionable message naming `designer setup`, not a stack trace.
 
 <!-- id: REQ-INTEG-003 -->
 ## Locality claims MUST be scoped to the core tier

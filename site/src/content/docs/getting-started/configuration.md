@@ -114,4 +114,4 @@ Model detection only ever reads Gemini settings, never writes them, and an unrea
 
 - **`<repo>/.specship/`** — the project's SQLite database (`specship.db`) and per-project state (`settings.json`, learned conventions). Nothing leaves your machine.
 - **`<repo>/specship.config.json`** — the optional, checked-in project file above.
-- **`~/.specship/`** — user-level state: machine-wide `settings.json`, workflow worktrees, `jira.json` credentials if you configured JIRA, and `installed-agents.json` — the record of which coding agents (and at which scope) SpecShip is installed for, which automatic setup on an agent switch and the offline installer's reinstall step read.
+- **`~/.specship/`** — user-level state: machine-wide `settings.json`, workflow worktrees, `jira.json` credentials if you configured JIRA, and `installed-agents.json` — the record of which coding agents (and at which scope) SpecShip is installed for, which the offline installer's reinstall step reads.

@@ -145,12 +145,15 @@ verifies:
   - __tests__/stack-runners.test.ts:reqStack005A1
   - __tests__/stack-runners.test.ts:reqStack005A2
   - __tests__/stack-runners.test.ts:reqStack005A3
+  - __tests__/stack-runners.test.ts:reqStack005A4
 
 ## Acceptance
 <!-- id: REQ-STACK-005.A1 -->
 - A passing run prints `VERIFY_RESULT=ran-and-passed` and `VERIFY_REPORT=<path>`, a failing run prints `ran-and-failed` and exits non-zero, and a project with no runner prints `skipped`.
 <!-- id: REQ-STACK-005.A2 -->
 - When the test tool is not installed, the result is `env-failed`, never a pass or a test failure.
+<!-- id: REQ-STACK-005.A4 -->
+- A run whose report holds zero test cases and zero test files (vitest's "No test files found"; a test file that fails to import still counts as a failing suite), a Surefire directory with no `testcase`, a `go test -json` stream with no test) is `skipped` with the reason `the test run found no tests` and exits non-zero, never `ran-and-failed`; a report with zero tests but a failure marker (a `go test -json` package `fail` with no test, a JUnit `<error>`, a runtime-error suite) is still decided by the exit code; so the build's fail-first gate cannot read "no tests yet" as "the new tests fail" (seen in the 2026-12-28 local pilot).
 <!-- id: REQ-STACK-005.A3 -->
 - The `spec-implement` verify step calls `specship stack test` and no longer carries its own per-stack branches.
 

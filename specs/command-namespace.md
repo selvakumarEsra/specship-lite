@@ -55,8 +55,6 @@ governance tier still ships only under `--sdd`; the tier split is preserved and
 only the on-disk location changes.
 
 implementations:
-  - src/installer/targets/claude.ts:writeCommandsEntries
-  - src/installer/targets/claude.ts:commandsDir
   - commands/specship/explore.md
   - commands/specship/spec.md
   - commands/specship/check.md
@@ -68,47 +66,6 @@ implementations:
 - A default (retrieval-only) install writes only the reads door at `<commands-dir>/specship/explore.md` and writes none of the governance command files.
 <!-- id: REQ-CMD-NS-001.A3 -->
 - The `smoke-npx` workflow asserts the installed command file at its namespaced path (`.../commands/specship/explore.md`), not at the flat `ss-explore.md` path.
-
-<!-- id: REQ-CMD-NS-002 -->
-## Uninstall MUST remove the namespaced command files it installed
-
-Uninstalling SpecShip MUST remove every command file the installer wrote under
-`<commands-dir>/specship/`, reversing the install. Sibling user-written command
-files — anywhere in the commands directory, including inside `specship/` — MUST
-be left untouched.
-
-implementations:
-  - src/installer/targets/claude.ts:removeCommandsEntries
-
-## Acceptance
-<!-- id: REQ-CMD-NS-002.A1 -->
-- After an install followed by an uninstall, none of the SpecShip-shipped command files remain under `<commands-dir>/specship/`.
-<!-- id: REQ-CMD-NS-002.A2 -->
-- Uninstall leaves a user-authored `.md` file placed in the commands directory (or in `specship/`) present and byte-unchanged.
-<!-- id: REQ-CMD-NS-002.A3 -->
-- Running install twice with no intervening change reports every command file `unchanged` on the second run (byte-equal idempotency).
-
-<!-- id: REQ-CMD-NS-003 -->
-## Upgrade MUST remove the legacy flat `ss-*.md` commands
-
-On install (the upgrade self-heal path), the installer MUST remove any flat
-`ss-*.md` command files a prior SpecShip version wrote to the commands directory
-— `ss-spec.md`, `ss-explore.md`, `ss-check.md`, `ss-design-implement.md`,
-`ss-design-loop.md` (and the already-retired `ss-*` forms) — so an upgrading user
-never has both the flat `/ss-*` commands and the namespaced `/specship:*` commands
-in autocomplete at once. Removal MUST be limited to those exact SpecShip
-filenames.
-
-implementations:
-  - src/installer/targets/claude.ts:cleanupLegacyCommandsEntries
-
-## Acceptance
-<!-- id: REQ-CMD-NS-003.A1 -->
-- Given the flat files `ss-spec.md`, `ss-explore.md`, `ss-check.md`, `ss-design-implement.md`, and `ss-design-loop.md` present in the commands directory, an install removes all five.
-<!-- id: REQ-CMD-NS-003.A2 -->
-- After that upgrade install, the only SpecShip command files present are the namespaced ones under `specship/` — no flat `ss-*.md` remains.
-<!-- id: REQ-CMD-NS-003.A3 -->
-- A sibling user-written file whose name is not a SpecShip-shipped command (e.g. `my-notes.md`) is not removed by the upgrade cleanup.
 
 <!-- id: REQ-CMD-NS-004 -->
 ## Install MUST surface a one-time notice when it migrates a user off the flat commands

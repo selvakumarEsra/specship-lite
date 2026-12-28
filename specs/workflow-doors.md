@@ -48,7 +48,6 @@ The command palette is reduced to a small set of doors — broadly one for reads
 and one for the gate/review — instead of a long flat list, with sub-behaviours
 selected inside a door.
 
-implementations:
 - src/installer/targets/claude.ts:writeCommandsEntries
 
 ## Acceptance
@@ -86,7 +85,6 @@ A user who already has the old commands installed is not broken by the
 consolidation — the old invocations either continue to work or are cleanly
 superseded with a pointer to the new door.
 
-implementations:
 - src/installer/targets/claude.ts:cleanupLegacyCommandsEntries
 
 ## Acceptance
@@ -111,7 +109,6 @@ loop first and feeds its bundle into the same import path. The standalone
 entry stays thin by delegating to the bundled workflow and the `designer-loop`
 skill rather than inlining either flow.
 
-implementations:
 - src/installer/targets/claude.ts:writeCommandsEntries
 - src/installer/targets/claude.ts:cleanupLegacyCommandsEntries
 
@@ -201,31 +198,3 @@ the confirmation boundary, not to avoid it wholesale.
 <!-- id: REQ-DOORS-007.A3 -->
 - The guidance does not forbid plan mode for the authoring conversation
   itself — the exit happens at the write/hand-off boundary only.
-
-<!-- id: REQ-DOORS-008 -->
-## The intent door MUST offer a `list` sub-route inventorying every spec
-
-The no-argument funnel answers pipeline health with rollup counts; nothing at
-the door answers "what specs do we have, and where does each stand".
-`/specship:spec list` resolves the full inventory — idea briefs, then every
-document's requirements, each with one derived lifecycle status
-(`authored · in-progress · implemented · verified · needs-attention`) — in a
-single list-mode `specship_spec` call. REQ-FUNNEL-007 owns the list surface
-and the status derivation; the door's dispatch entry stays thin — one call,
-render, no fallback exploration.
-
-implementations:
-  - ui/src/pages/dashboard.tsx:DashboardPage
-
-## Acceptance
-<!-- id: REQ-DOORS-008.A1 -->
-- `/specship:spec list` is a dispatch route in the intent door: it produces
-  the grouped inventory (idea briefs + documents with per-requirement
-  statuses and closing totals) from a single list-mode `specship_spec` call —
-  no per-spec follow-up calls, no file reading.
-<!-- id: REQ-DOORS-008.A2 -->
-- `list` is a known sub-route verb: the free-text disambiguation
-  (REQ-DOORS-005) does not trigger on it, and the no-argument funnel and
-  every other dispatch behaviour are unchanged.
-<!-- id: REQ-DOORS-008.A3 -->
-- The dashboard's Intent tile lists `list` among its sub-routes.

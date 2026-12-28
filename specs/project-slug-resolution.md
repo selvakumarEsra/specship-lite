@@ -82,40 +82,6 @@ implementations:
 - A missing, unreadable, or malformed `~/.claude.json` does not throw and the
   resolver proceeds to the remaining sources.
 
-<!-- id: REQ-SLUGRES-002 -->
-## `/api/projects` MUST report real paths and correct exists/initialized flags
-
-The project-picker enumeration decodes each slug through the resolver, so
-`path`, `exists`, and `initialized` reflect the real project directory. A
-project living under a hyphenated parent directory MUST NOT be reported as
-missing when it exists on disk.
-
-implementations:
-  - server/src/routes/projects.ts:enumerate
-
-## Acceptance
-<!-- id: REQ-SLUGRES-002.A1 -->
-- With `~/.claude.json` listing `/Users/a/dev/claude-projects/x` and that
-  directory existing with a `.specship/` folder, `GET /api/projects` returns
-  its entry with the real `path`, `exists: true`, `initialized: true`.
-
-<!-- id: REQ-SLUGRES-003 -->
-## `?project=<slug>` lookups MUST open the real project
-
-`ProjectRegistry.getBySlug` resolves the slug through the resolver before
-opening, so specship-scoped routes (`status`, `graph`, `spec`, `drift`,
-`workflows`, …) serve the selected project's data instead of silently falling
-back to the boot-time primary.
-
-implementations:
-  - server/src/project-registry.ts:ProjectRegistry.getBySlug
-
-## Acceptance
-<!-- id: REQ-SLUGRES-003.A1 -->
-- With the server booted projectless and a valid initialized project under a
-  hyphenated parent, `GET /api/status?project=<its slug>` returns that
-  project's status instead of `no_project`.
-
 <!-- id: REQ-SLUGRES-004 -->
 ## `specship serve --ui` auto-pick MUST find projects under hyphenated paths
 

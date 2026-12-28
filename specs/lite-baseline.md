@@ -240,6 +240,7 @@ verifies:
   - __tests__/nexus-audit.test.ts:reqBase005A1
   - __tests__/nexus-audit.test.ts:reqBase005A2
   - __tests__/nexus-audit.test.ts:reqBase005A3
+  - __tests__/nexus-audit.test.ts:reqBase005A4
 
 ## Acceptance
 <!-- id: REQ-BASE-005.A1 -->
@@ -248,6 +249,8 @@ verifies:
 - `nexus-audit.json` and `nexus-audit.md` are written to `--out`; the Markdown has the counts table, an onboarding section listing each `missing` item as `ecosystem name@version` and an unchecked section with each reason.
 <!-- id: REQ-BASE-005.A3 -->
 - With a missing item the command exits 0, and with `--fail-on-gaps` it exits 1; with every item available, `--fail-on-gaps` exits 0.
+<!-- id: REQ-BASE-005.A4 -->
+- With no Nexus configured at all, the command exits 0 and the report says first that Nexus is not configured, that it is optional, and that `specship nexus connect` sets it up; it never claims Nexus holds the items it did not check.
 
 <!-- id: REQ-BASE-006 -->
 ## The Gemini adapter MUST read token counts from the result stats

@@ -2310,7 +2310,7 @@ program
       }
       for (const line of verifyMarkers(result, commit)) console.log(line);
     }
-    if (result.result !== 'ran-and-passed' && result.result !== 'skipped') process.exit(1);
+    if ((result.result !== 'ran-and-passed' && result.result !== 'skipped') || result.noTests) process.exit(1);
   });
 
 /**
@@ -3590,8 +3590,8 @@ program
     global?: boolean;
   }) => {
     const { runUninstaller } = await import('../installer');
-    // `--local` / `--global` (REQ-AGENTSWITCH-008): the undo command an
-    // automatic agent setup prints — wiring-only, never the full purge.
+    // `--local` / `--global`: remove one scope's agent wiring only, never
+    // the full purge.
     if (opts.local && opts.global) {
       error('Use only one of --local and --global.');
       process.exit(1);
@@ -4059,7 +4059,7 @@ program
   .option('--specs <ids>', 'run-batch: comma-separated requirement ids')
   .option('--concurrency <n>', 'run-batch: max concurrent runs per wave (default 3)')
   .option('--dry-run', 'gc: list merged-run worktrees without removing them')
-  .option('--agent <name>', 'run/run-batch: the coding agent prompt steps run on (claude | gemini; default: SPECSHIP_WORKFLOW_AGENT, workflow.agent, the launching agent, then claude)')
+  .option('--agent <name>', 'run/run-batch: the coding agent prompt steps run on (default: SPECSHIP_WORKFLOW_AGENT, then workflow.agent in specship.config.json, then the built-in default)')
   .option('--json', 'emit JSON where applicable')
   .action(async (
     action: string,

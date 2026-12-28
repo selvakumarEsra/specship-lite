@@ -29,37 +29,6 @@ workflow's separate `cd ui && npm ci && npm run build` step saved releases.
 The bundle build itself must be self-contained. (Updated 2026-07-12 from the
 retired `packages/web-ng` / `build:web` layout — REQ ids preserved.)
 
-<!-- id: REQ-BUNDLE-WEB-001 -->
-## The dashboard build MUST be self-contained so every bundle ships the freshly built UI
-
-The `build:server` step MUST build the dashboard itself rather than copying a
-pre-existing `ui/dist`: when the UI's build tooling is not installed under
-`ui/node_modules`, it MUST install the dashboard dependencies from `ui/`'s own
-lockfile first; when the tooling is present, it MUST NOT reinstall. On the
-default path the SPA is rebuilt from current `ui/` source so `dist/ui/` always
-reflects it; `SPECSHIP_SKIP_WEB_BUILD=1` is the only opt-out. If no
-`ui/dist/index.html` exists after the build, the step MUST fail loudly —
-a bundle without its dashboard never ships quietly.
-
-The implementation site is `scripts/build-server-bundle.mjs` (the
-`build:server` step), so the fix benefits every caller — `npm run build`,
-`scripts/build-bundle.sh`, and the release workflow alike.
-
-implementations:
-  - scripts/build-server-bundle.mjs
-
-## Acceptance
-<!-- id: REQ-BUNDLE-WEB-001.A1 -->
-- When `ui/` has no installed dependencies (no build tooling under its `node_modules`), the `build:server` step installs them from the dashboard's lockfile and then builds, instead of shipping without the SPA.
-<!-- id: REQ-BUNDLE-WEB-001.A2 -->
-- After `scripts/build-bundle.sh <target>` completes on a checkout that started without `ui/node_modules`, the staged bundle contains a freshly built `lib/dist/ui/index.html`.
-<!-- id: REQ-BUNDLE-WEB-001.A3 -->
-- When the dashboard's build tooling is already installed, the build does not reinstall the dependencies (no redundant `npm ci`/`install`).
-<!-- id: REQ-BUNDLE-WEB-001.A4 -->
-- On the default path (`SPECSHIP_SKIP_WEB_BUILD` unset), the SPA build runs and `dist/ui/` is rebuilt from the current `ui/` source.
-<!-- id: REQ-BUNDLE-WEB-001.A5 -->
-- If no `ui/dist/index.html` exists after the build attempt, the step exits non-zero rather than silently shipping a bundle without (or with a stale) dashboard.
-
 <!-- id: REQ-BUNDLE-WEB-002 -->
 ## The bundle build MUST start from a clean `dist/` so no stale artifacts ship
 

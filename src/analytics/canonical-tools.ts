@@ -32,9 +32,6 @@ export function canonicalMcpToolName(server: string, tool: string): string {
 /** Prefix every shared SpecShip MCP tool name starts with. */
 export const specshipToolPrefix: string = canonicalMcpToolName(data.specshipServer, '');
 
-/** Prefix every shared MCP tool name starts with (any server). */
-export const MCP_TOOL_PREFIX: string = data.mcpPrefix;
-
 /** Tools that change a file. */
 export const FILE_WRITE_TOOLS: readonly string[] = [CANONICAL_TOOLS.edit, CANONICAL_TOOLS.write];
 

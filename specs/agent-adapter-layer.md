@@ -164,7 +164,6 @@ step MUST NOT change.
 
 implementations:
   - src/workflows/agents/index.ts:getHeadlessAgent
-  - src/workflows/agents/claude.ts:claudeHeadlessAgent
   - src/workflows/runners/prompt.ts:PromptRunner.run
 
 verifies:

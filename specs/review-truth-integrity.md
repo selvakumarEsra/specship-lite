@@ -87,7 +87,6 @@ resolver pass flips it to `orphaned`.
 implementations:
   - src/mcp/spec-tools.ts:handleSpecshipLinkAssert
   - src/mcp/spec-tools.ts:nearMissSuggestions
-  - server/src/routes/spec.ts:registerSpecRoutes
 
 ## Acceptance
 <!-- id: REQ-REVINT-003.A1 -->
@@ -160,45 +159,6 @@ verifies:
 - A `spec-fix` run whose verify leg was skipped (no recognized runner) MUST NOT promote any link to `verified`.
 <!-- id: REQ-REVINT-006.A4 -->
 - `spec-fix` includes a human approval gate after the fix is applied, before links change state.
-
-<!-- id: REQ-REVINT-007 -->
-## The dashboard MUST NOT render fabricated or mislabeled numbers
-
-Four instances violate the no-silently-wrong-number invariant (REQ-DASHINT-007):
-the Settings "MCP server: running" literal, the dashboard drift tile's
-hardcoded `delta: 0` rendered as a red `↑ +0`, Compare's fabricated per-project
-drift of 0 asserted as ", no drifted links.", and byte counts labeled "tokens"
-(~4× overstated) on the dashboard modules and heatmap.
-
-implementations:
-  - ui/src/components/ui.tsx:Delta
-
-## Acceptance
-<!-- id: REQ-REVINT-007.A1 -->
-- The Settings MCP-server row shows a probed status or is removed; it never shows a hardcoded "running".
-<!-- id: REQ-REVINT-007.A2 -->
-- The drift stat tile shows no delta/trend when no prior-window delta is computed (and `Delta` renders a neutral zero case).
-<!-- id: REQ-REVINT-007.A3 -->
-- Compare shows an explicit "not measured" marker (e.g. `—`) for non-primary projects' drift instead of `0`, and the prose no longer claims "no drifted links" for unmeasured data.
-<!-- id: REQ-REVINT-007.A4 -->
-- Values derived from `resultBytes`/`result_length` are either converted to estimated tokens (chars/4, labeled as estimate) or relabeled as size — never labeled `tokens` while holding bytes.
-
-<!-- id: REQ-REVINT-008 -->
-## The graph's dead "tests" edge bucket MUST be fixed or removed
-
-`graph.ts` buckets on `nodes.kind = 'test'`, a kind that does not exist in
-`NODE_KINDS`, so the legend row, filter toggle, and edge coloring for "tests"
-are permanently zero/unreachable.
-
-implementations:
-  - server/src/routes/graph.ts:registerGraphRoutes
-  - ui/src/pages/graph.tsx:EDGE_CHIPS
-
-## Acceptance
-<!-- id: REQ-REVINT-008.A1 -->
-- The health endpoint's `tests` edge bucket counts real test-evidence relationships (derived from `spec_links.kind = 'tests'` / the `validates` edge kind), verified non-zero on a fixture with a tests link.
-<!-- id: REQ-REVINT-008.A2 -->
-- The graph UI legend/filter for "tests" reflects the fixed bucket; if the bucket cannot be computed it is not rendered (no permanent hardcoded 0).
 
 <!-- id: REQ-REVINT-009 -->
 ## The maintainability gate MUST use the high-precision verdict

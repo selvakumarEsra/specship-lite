@@ -142,7 +142,6 @@ implementations:
   - src/knowledge/proposals.ts:applyProposal
   - src/knowledge/proposals.ts:rejectProposal
   - src/workflows/defaults/spec-implement.yaml
-  - src/workflows/defaults/spec-implement-mixed.yaml
 
 verifies:
   - __tests__/knowledge-proposals.test.ts:applyMovesProposalWithNextFreeId
@@ -205,20 +204,3 @@ verifies:
 - A stale fact's report line lists the fixture tests it names.
 <!-- id: REQ-KNOW-006.A2 -->
 - This repository carries external facts for Gemini CLI 0.28.0 (policy `[[rule]]` tables, top-level BeforeTool deny decision, single-JSON transcripts with bare MCP tool names), each naming a passing fixture test.
-
-<!-- id: REQ-KNOW-007 -->
-## The dashboard SHOULD offer a knowledge view
-
-The dashboard SHOULD list domain facts with their type, linked requirements,
-and — for external facts — dependency, verified version and staleness, from a
-read-only API endpoint. [needs review: page placement and visual design]
-
-implementations:
-  - server/src/routes/knowledge.ts:registerKnowledgeRoutes
-
-verifies:
-  - __tests__/knowledge-endpoint.test.ts:knowledgeEndpointListsFactsWithFreshness
-
-## Acceptance
-<!-- id: REQ-KNOW-007.A1 -->
-- A read-only knowledge endpoint returns every domain fact with id, title, type, linked requirement ids, and for external facts dependency, version and stale state.

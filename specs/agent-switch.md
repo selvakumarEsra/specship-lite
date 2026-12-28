@@ -20,8 +20,6 @@ jira_issue_REQ-AGENTSWITCH-006: SSHIP-716
 jira_fingerprint_REQ-AGENTSWITCH-006: b79366a067a966f4
 jira_issue_REQ-AGENTSWITCH-007: SSHIP-721
 jira_fingerprint_REQ-AGENTSWITCH-007: 20bacc524b1671b7
-jira_issue_REQ-AGENTSWITCH-008: SSHIP-725
-jira_fingerprint_REQ-AGENTSWITCH-008: e07b6a00ec2cc3cd
 jira_issue_REQ-AGENTSWITCH-009: SSHIP-731
 jira_fingerprint_REQ-AGENTSWITCH-009: 1ee568c4194c3ac9
 jira_issue_REQ-AGENTSWITCH-010: SSHIP-736
@@ -129,11 +127,6 @@ implementations:
   - src/activation/search-intercept.ts:SearchInterceptInput
   - src/activation/search-intercept.ts:buildSearchIntercept
   - src/workflows/executor.ts:withAgentVariables
-  - server/src/host-profiles.ts:ServerHostProfile
-  - server/src/host-profiles.ts:HOST_PROFILES
-  - server/src/routes/memory.ts:collectMemoryFiles
-  - server/src/routes/memory.ts:collectProject
-  - server/src/routes/mcp.ts:configuredServers
 
 verifies:
   - __tests__/agent-host-literals.test.ts:reqAgentswitch001A1
@@ -176,7 +169,6 @@ verifies:
   - __tests__/mcp-agent-instructions.test.ts:reqAgentswitch002A1
   - __tests__/installer-targets.test.ts:reqAgentswitch002A2
   - __tests__/installer-targets.test.ts:purgeAllSweepsEveryAgent
-  - __tests__/agent-switch-parity.test.ts:reqAgentswitch002A3
 
 ## Acceptance
 <!-- id: REQ-AGENTSWITCH-002.A1 -->
@@ -243,12 +235,9 @@ implementations:
   - src/analytics/canonical-tools.ts:CANONICAL_TOOLS
   - src/analytics/canonical-tools.ts:canonicalMcpToolName
   - src/analytics/canonical-tools.ts:sqlToolList
-  - server/src/canonical-tools.ts:canonicalMcpToolName
   - src/analytics/ingest/transcripts/types.ts:normalizeToolName
-  - server/src/ingest/transcripts/claude.ts:claudeTranscriptAdapter
   - src/analytics/ingest/transcripts/claude.ts:listClaudeTranscriptFiles
   - src/analytics/ingest/transcripts/gemini.ts:geminiProjectHash
-  - server/src/ingest/transcripts/gemini.ts:geminiTranscriptAdapter
   - src/analytics/ingest/transcripts/gemini.ts:normalizeGeminiToolName
   - src/analytics/ingest/transcripts/gemini.ts:parseGeminiSession
   - src/analytics/ingest/transcripts/gemini.ts:listGeminiTranscriptFiles
@@ -257,7 +246,6 @@ implementations:
   - src/analytics/ingest/ingestor.ts:ingestFile
   - src/analytics/ingest/ingestor.ts:resolveIngestRoots
   - src/analytics/ingest/watcher.ts:startWatcher
-  - server/src/routes/mcp.ts:collectUsage
   - src/analytics/ingest/specship-classify.ts:isSpecshipTool
   - src/analytics/specship-impact.ts:isSpecshipTool
   - src/reflect/miner.ts:mineProposals
@@ -412,78 +400,6 @@ verifies:
 - A `SessionStart` payload, which both agents send, is not taken as proof
   of either agent on its own.
 
-<!-- id: REQ-AGENTSWITCH-008 -->
-## A switch to a newly used agent MUST set SpecShip up for it automatically
-
-When SpecShip detects a supported agent that the record does not list for
-the current scope, it MUST install SpecShip's own files for that agent at
-the same scope as the existing install, without asking. These files are the
-MCP entry, marked memory blocks, commands, hooks, skills and subagent. It
-MUST then print one line naming what was written and the command that
-undoes it. The previously used agent's files MUST be left in place. This
-happens at most once per agent and scope, and is turned off by
-`SPECSHIP_AUTO_MIGRATE=0` or `"autoMigrate": false` in
-`specship.config.json`. A failed migration MUST leave the new agent's files
-as they were and report the failure on the next SpecShip output.
-
-SpecShip can only notice a new agent when something of its own runs under
-that agent. Detection therefore happens at three points:
-- a SpecShip MCP session the new agent opens (for example from a user-wide
-  install, or an entry the user added by hand);
-- a `specship` command run in the new agent's shell;
-- the SpecShip git hook firing for a commit made from that shell.
-
-A project where SpecShip is wired only into Claude Code, opened in a Gemini
-session that never runs SpecShip, cannot be detected, and the documentation
-MUST say so rather than promise more.
-
-implementations:
-  - src/installer/auto-migrate.ts:maybeAutoMigrate
-  - src/installer/auto-migrate.ts:autoMigrateEnabled
-  - src/installer/auto-migrate.ts:migrationScope
-  - src/installer/auto-migrate.ts:takePendingMigrationFailure
-  - src/installer/auto-migrate.ts:migrationLine
-  - src/installer/targets/shared.ts:beginWriteJournal
-  - src/installer/targets/shared.ts:endWriteJournal
-  - src/installer/targets/shared.ts:rollbackJournal
-  - src/installer/targets/shared.ts:removeFileSync
-  - src/installer/targets/shared.ts:atomicWriteFileSync
-  - src/installer/targets/gemini.ts:writeGeminiCommandsEntries
-  - src/installer/targets/gemini.ts:writeGeminiPolicyEntry
-  - src/mcp/session.ts:MCPSession.handleInitialize
-  - src/mcp/session.ts:MCPSession.runAutoMigrate
-  - src/mcp/session.ts:MCPSession.handleToolsCall
-verifies:
-  - __tests__/auto-migrate.test.ts:reqAgentswitch008A1
-  - __tests__/auto-migrate.test.ts:reqAgentswitch008A2
-  - __tests__/auto-migrate.test.ts:reqAgentswitch008A3
-  - __tests__/auto-migrate.test.ts:reqAgentswitch008A4
-  - __tests__/auto-migrate.test.ts:reqAgentswitch008A4Config
-  - __tests__/auto-migrate.test.ts:reqAgentswitch008A5
-  - __tests__/auto-migrate.test.ts:reqAgentswitch008A5Pending
-  - __tests__/auto-migrate.test.ts:reqAgentswitch008A5RecordFails
-  - __tests__/auto-migrate.test.ts:journalRollsBackWrites
-  - __tests__/auto-migrate.test.ts:hotPathCost
-  - __tests__/auto-migrate.test.ts:cliTriggerAndUndo
-
-## Acceptance
-<!-- id: REQ-AGENTSWITCH-008.A1 -->
-- On a project recorded for Claude Code only, a SpecShip MCP session opened
-  by Gemini CLI installs the Gemini files for that project and prints one
-  line naming them and `specship uninstall --target gemini --local`.
-<!-- id: REQ-AGENTSWITCH-008.A2 -->
-- Claude Code's `.mcp.json`, `.claude/` files and `CLAUDE.md` are
-  byte-for-byte unchanged by that migration.
-<!-- id: REQ-AGENTSWITCH-008.A3 -->
-- A second Gemini session in the same project writes nothing and prints
-  nothing.
-<!-- id: REQ-AGENTSWITCH-008.A4 -->
-- With `SPECSHIP_AUTO_MIGRATE=0`, the same session writes nothing and
-  prints a one-line hint naming `specship install --target gemini`.
-<!-- id: REQ-AGENTSWITCH-008.A5 -->
-- If writing one Gemini file fails, files already written for Gemini in that
-  attempt are removed, and the next SpecShip output reports the failure.
-
 <!-- id: REQ-AGENTSWITCH-009 -->
 ## Migration MUST NOT rewrite content the user owns
 
@@ -504,15 +420,7 @@ implementations:
   - src/installer/agent-record.ts:AgentRecordEntry
   - src/installer/agent-record.ts:cleanFileNames
   - src/installer/agent-record.ts:readAddedContextFiles
-  - src/installer/agent-record.ts:setAddedContextFiles
   - src/installer/agent-record.ts:recordInstall
-verifies:
-  - __tests__/agent-switch-user-content.test.ts:reqAgentswitch009A1
-  - __tests__/agent-switch-user-content.test.ts:reqAgentswitch009A2
-  - __tests__/agent-switch-user-content.test.ts:reqAgentswitch009A3
-  - __tests__/agent-switch-user-content.test.ts:reqAgentswitch009A4
-  - __tests__/agent-switch-user-content.test.ts:reqAgentswitch009NoClaudeMd
-  - __tests__/agent-switch-user-content.test.ts:reqAgentswitch009GlobalScope
 
 ## Acceptance
 <!-- id: REQ-AGENTSWITCH-009.A1 -->
@@ -538,27 +446,12 @@ spec-driven memory blocks, the prompt, session, file-write and
 search-interception hooks, every `/specship:*` command, the skills, the
 explorer subagent and read-only tool auto-allow. A feature for which Gemini
 CLI has no surface at all MUST be named in the install output with the
-reason, never dropped silently. On a switch (REQ-AGENTSWITCH-008), the
-options the user chose for Claude Code MUST carry over, including
-auto-allow. The confirmation note: "gemini also needs all the features we
+reason, never dropped silently. The confirmation note: "gemini also needs all the features we
 implemented for claude code, make specship experience seamless" (user,
 2026-11-05).
 
 implementations:
-  - src/installer/targets/feature-parity.ts:GEMINI_PARITY
-  - src/installer/targets/feature-parity.ts:noSurfaceNotes
-  - src/installer/targets/claude.ts:CLAUDE_ARTIFACT_KINDS
   - src/installer/targets/gemini.ts:GeminiCliTarget.install
-  - src/installer/auto-migrate.ts:maybeAutoMigrate
-
-verifies:
-  - __tests__/agent-switch-parity.test.ts:reqAgentswitch010A1
-  - __tests__/agent-switch-parity.test.ts:reqAgentswitch010A2
-  - __tests__/agent-switch-parity.test.ts:reqAgentswitch010A3
-  - __tests__/agent-switch-parity.test.ts:reqAgentswitch010A4
-  - __tests__/agent-switch-parity.test.ts:reqAgentswitch010A1FromRealInstall
-  - __tests__/agent-switch-parity.test.ts:reqAgentswitch010A3UnrecordedChoice
-  - __tests__/agent-switch-parity.test.ts:reqAgentswitch010IntegrationsCarry
 
 ## Acceptance
 <!-- id: REQ-AGENTSWITCH-010.A1 -->
@@ -576,7 +469,6 @@ verifies:
 - A Gemini install prints one line naming the status line as unavailable
   in Gemini CLI, and exits 0.
 
-
 <!-- id: REQ-AGENTSWITCH-011 -->
 ## Project discovery MUST include every agent's projects
 
@@ -592,7 +484,6 @@ transcript adapter.
 
 implementations:
   - src/analytics/ingest/recorded-projects.ts:recordedProjects
-  - server/src/routes/projects.ts:enumerate
   - src/analytics/ingest/project-paths.ts:createSlugResolver
   - src/agents/recent-project.ts:pickRecentInitializedProject
 
@@ -749,7 +640,6 @@ Gemini CLI extension. That extension MUST provide the MCP server, the
 0.28.0 loads. Decision: "ship one" (user, 2026-11-05).
 
 implementations:
-  - scripts/sync-claude-plugin.mjs
   - scripts/build-gemini-extension.mjs
 
 verifies:
@@ -782,7 +672,6 @@ implementations:
   - src/analytics/ingest/transcripts/claude-jsonl.ts:parseLine
   - src/analytics/ingest/transcripts/shared.ts:summarizeToolInput
   - src/installer/targets/gemini-commands.ts:renderGeminiCommand
-  - src/installer/targets/claude-config-writer.ts:hasPermissions
 
 verifies:
   - __tests__/adapter-boundary.test.ts:reqAgentswitch017A1
@@ -829,7 +718,6 @@ implementations:
   - src/analytics/ingest/transcripts/gemini.ts:listGeminiTranscriptFiles
   - src/analytics/ingest/transcripts/gemini.ts:normalizeGeminiToolName
   - src/activation/search-intercept.ts:scanTranscript
-  - src/installer/auto-migrate.ts:maybeAutoMigrate
 
 verifies:
   - __tests__/gemini-033-compat.test.ts:reqAgentswitch018A1
@@ -891,14 +779,11 @@ empty.
 
 implementations:
   - src/agents/recent-project.ts:pickRecentInitializedProject
-  - src/installer/targets/claude-projects.ts:claudeRecentProjects
   - src/installer/targets/gemini-projects.ts:geminiRecentProjects
   - src/analytics/ingest/transcripts/gemini.ts:listGeminiProjects
-  - server/src/routes/projects.ts:enumerate
   - src/reflect/miner.ts:ruleRepeatedCommands
   - src/installer/install-defaults.ts:resolveAutoAllow
   - src/installer/install-defaults.ts:resolveStatusLine
-  - src/installer/targets/claude.ts:ClaudeCodeTarget.locationHint
   - src/installer/targets/gemini.ts:GeminiCliTarget.locationHint
 
 verifies:

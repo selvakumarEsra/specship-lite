@@ -151,7 +151,6 @@ way over `spec-implement`, so a change to a shared node is made once.
 
 implementations:
   - src/workflows/discovery.ts:resolveExtends
-  - src/workflows/defaults/spec-implement-mixed.yaml
 
 verifies:
   - __tests__/workflow-extends.test.ts:extendsInheritsAndOverrides

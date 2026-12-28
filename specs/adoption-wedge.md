@@ -42,7 +42,6 @@ spec-nudge hook), and the retrieval steering hook. `--no-sdd` is the explicit
 opt-out that yields a retrieval-only install. (v2 reversal — see the document
 intro; v1 shipped retrieval-only by default.)
 
-implementations:
 - src/installer/targets/claude.ts:writeCommandsEntries
 
 ## Acceptance

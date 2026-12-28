@@ -51,6 +51,8 @@ export interface HeadlessInvocation {
   args: string[];
   /** Written to the child's stdin, then closed. */
   stdin: string;
+  /** Things the host cannot honour for this step, surfaced as messages before it runs. */
+  warnings?: string[];
 }
 
 /** Per-agent settings from `workflow.agents.<id>` in specship.config.json. */

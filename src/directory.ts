@@ -70,7 +70,47 @@ export function findNearestSpecShipRoot(startPath: string): string | null {
     return current;
   }
 
-  return null;
+  // REQ-GATE-010: a linked git worktree outside the project (the build's
+  // worktrees live under ~/.specship/worktrees/) uses its main checkout's index.
+  const main = mainCheckoutOfWorktree(startPath);
+  return main && isInitialized(main) ? main : null;
+}
+
+/**
+ * The main checkout of the linked git worktree containing `startPath`, read
+ * from the worktree's `.git` file (`gitdir: <main>/.git/worktrees/<name>`) and
+ * its `commondir`. Files only — no git process. Null when not in one.
+ */
+export function mainCheckoutOfWorktree(startPath: string): string | null {
+  let current = path.resolve(startPath);
+  for (;;) {
+    const dotGit = path.join(current, '.git');
+    let st: fs.Stats | null = null;
+    try {
+      st = fs.statSync(dotGit);
+    } catch {
+      st = null;
+    }
+    if (st?.isDirectory()) return null; // a plain checkout, already searched
+    if (st?.isFile()) {
+      try {
+        const m = /^gitdir:\s*(.+)$/m.exec(fs.readFileSync(dotGit, 'utf8'));
+        if (!m) return null;
+        const gitdir = path.resolve(current, m[1]!.trim());
+        const commonFile = path.join(gitdir, 'commondir');
+        const common = fs.existsSync(commonFile)
+          ? path.resolve(gitdir, fs.readFileSync(commonFile, 'utf8').trim())
+          : path.dirname(path.dirname(gitdir));
+        if (path.basename(common) !== '.git' || !fs.statSync(common).isDirectory()) return null;
+        return path.dirname(common);
+      } catch {
+        return null;
+      }
+    }
+    const parent = path.dirname(current);
+    if (parent === current) return null;
+    current = parent;
+  }
 }
 
 /**
@@ -134,94 +174,6 @@ export function removeDirectory(projectRoot: string): void {
 
   // Recursively remove directory
   fs.rmSync(specshipDir, { recursive: true, force: true });
-}
-
-/**
- * Get all files in the .specship directory
- */
-export function listDirectoryContents(projectRoot: string): string[] {
-  const specshipDir = getSpecShipDir(projectRoot);
-
-  if (!fs.existsSync(specshipDir)) {
-    return [];
-  }
-
-  const files: string[] = [];
-
-  function walkDir(dir: string, prefix: string = ''): void {
-    const entries = fs.readdirSync(dir, { withFileTypes: true });
-
-    for (const entry of entries) {
-      const relativePath = prefix ? `${prefix}/${entry.name}` : entry.name;
-
-      // Skip symlinks to prevent following links outside .specship
-      if (entry.isSymbolicLink()) {
-        continue;
-      }
-
-      if (entry.isDirectory()) {
-        walkDir(path.join(dir, entry.name), relativePath);
-      } else {
-        files.push(relativePath);
-      }
-    }
-  }
-
-  walkDir(specshipDir);
-  return files;
-}
-
-/**
- * Get the total size of the .specship directory in bytes
- */
-export function getDirectorySize(projectRoot: string): number {
-  const specshipDir = getSpecShipDir(projectRoot);
-
-  if (!fs.existsSync(specshipDir)) {
-    return 0;
-  }
-
-  let totalSize = 0;
-
-  function walkDir(dir: string): void {
-    const entries = fs.readdirSync(dir, { withFileTypes: true });
-
-    for (const entry of entries) {
-      // Skip symlinks to prevent following links outside .specship
-      if (entry.isSymbolicLink()) {
-        continue;
-      }
-
-      const fullPath = path.join(dir, entry.name);
-
-      if (entry.isDirectory()) {
-        walkDir(fullPath);
-      } else {
-        const stats = fs.statSync(fullPath);
-        totalSize += stats.size;
-      }
-    }
-  }
-
-  walkDir(specshipDir);
-  return totalSize;
-}
-
-/**
- * Ensure a subdirectory exists within .specship
- */
-export function ensureSubdirectory(projectRoot: string, subdirName: string): string {
-  if (subdirName.includes('..') || subdirName.includes(path.sep) || subdirName.includes('/')) {
-    throw new Error(`Invalid subdirectory name: ${subdirName}`);
-  }
-
-  const subdirPath = path.join(getSpecShipDir(projectRoot), subdirName);
-
-  if (!fs.existsSync(subdirPath)) {
-    fs.mkdirSync(subdirPath, { recursive: true });
-  }
-
-  return subdirPath;
 }
 
 /**

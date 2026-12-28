@@ -97,22 +97,6 @@ verifies:
 - The message names only user-facing commands, tools, and env vars — no
   internal file paths, symbol names, or benchmark figures.
 
-<!-- id: REQ-CHEAT-003 -->
-## The cheat-sheet MUST print only on session startup, never on resume
-
-The hook fires the cheat-sheet when a session first starts, not when an existing
-session resumes, so a user resuming work is not shown the same map repeatedly.
-
-implementations:
-  - src/installer/targets/claude.ts:SPECSHIP_HOOKS
-
-## Acceptance
-<!-- id: REQ-CHEAT-003.A1 -->
-- The registered `SessionStart` hook matches `startup` and does not match
-  `resume`.
-<!-- id: REQ-CHEAT-003.A2 -->
-- Resuming a session emits no cheat-sheet output.
-
 <!-- id: REQ-CHEAT-004 -->
 ## Cheat-sheet output MUST be suppressible via an environment opt-out
 
@@ -133,35 +117,12 @@ verifies:
 <!-- id: REQ-CHEAT-004.A2 -->
 - With the variable unset or empty, the cheat-sheet prints normally.
 
-<!-- id: REQ-CHEAT-005 -->
-## The installer MUST register the startup cheat-sheet hook, and uninstall MUST remove it
-
-`specship install` writes the `SessionStart` cheat-sheet hook alongside the
-existing auto-sync hooks, and `specship uninstall` removes exactly what install
-added, so the machine returns to its prior state.
-
-implementations:
-  - src/installer/targets/claude.ts:writeHooksEntry
-
-## Acceptance
-<!-- id: REQ-CHEAT-005.A1 -->
-- After `install` with auto-allow, `settings.json` contains a `SessionStart`
-  hook running `specship cheatsheet` with a `startup` matcher.
-<!-- id: REQ-CHEAT-005.A2 -->
-- Re-running `install` with the hook already present reports `unchanged` and
-  does not duplicate the hook (idempotent, byte-equal re-run).
-<!-- id: REQ-CHEAT-005.A3 -->
-- After `uninstall`, the cheat-sheet hook is gone and no other user-authored
-  hook in `settings.json` is disturbed.
-
 <!-- id: REQ-CHEAT-006 -->
 ## The shipped plugin package MUST register the same startup cheat-sheet hook
 
 The plugin's bundled `hooks/hooks.json` carries the identical `SessionStart`
 cheat-sheet hook, so a plugin-based install and a CLI `install` provision the
 same behaviour and cannot drift apart.
-
-implementations:
 
 ## Acceptance
 <!-- id: REQ-CHEAT-006.A1 -->
@@ -178,8 +139,6 @@ Once `specship cheatsheet` exists, this repo's own session-start hook points at
 it instead of the local `.claude/hooks/specship-tips.sh`, so there is a single
 source of the cheat-sheet text and no divergence between what maintainers see
 and what ships.
-
-implementations:
 
 ## Acceptance
 <!-- id: REQ-CHEAT-007.A1 -->

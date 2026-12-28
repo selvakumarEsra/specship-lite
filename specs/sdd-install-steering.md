@@ -62,7 +62,6 @@ server's tool-usage playbook.
 
 implementations:
   - src/installer/instructions-template.ts:SPECSHIP_SECTION_START
-  - src/installer/targets/claude.ts:removeInstructionsEntry
   - src/installer/targets/shared.ts:removeMarkedSection
 
 ## Acceptance
@@ -77,31 +76,6 @@ implementations:
 <!-- id: REQ-SDD-001.A5 -->
 - Installing a newer version whose rule text changed updates the block in place between the same markers, without leaving a second copy.
 
-<!-- id: REQ-SDD-002 -->
-## The installer MUST add a non-blocking UserPromptSubmit nudge hook
-
-On a governance-tier (`--sdd`) install, the installer MUST add a `UserPromptSubmit` hook to the
-project Claude Code `settings.json`. The hook is executed by the harness, not by
-the agent's judgment; when the submitted prompt expresses feature or bug-fix
-intent, it MUST surface guidance steering the agent to author the spec via
-spec-author under `specs/` before brainstorming or planning. The hook MUST be
-non-blocking — it injects guidance and the prompt still proceeds. It MUST be
-conservative about false positives: it MUST NOT nudge on clearly non-spec
-prompts such as questions or one-line factual asks.
-
-implementations:
-  - src/installer/targets/claude.ts:writeHooksEntry
-
-## Acceptance
-<!-- id: REQ-SDD-002.A1 -->
-- After install, `settings.json` contains a `UserPromptSubmit` hook entry that invokes the shipped spec-steering hook command.
-<!-- id: REQ-SDD-002.A2 -->
-- Given a feature/bug-shaped prompt, the hook emits guidance referencing spec-author and `specs/`, and the prompt is NOT blocked (it still runs).
-<!-- id: REQ-SDD-002.A3 -->
-- Given a clearly non-spec prompt (a question or trivial factual ask), the hook emits no nudge.
-<!-- id: REQ-SDD-002.A4 -->
-- A second install reports `settings.json` as `unchanged` when the hook entry already matches; sibling hooks and permissions are left untouched.
-
 <!-- id: REQ-SDD-003 -->
 ## The steering MUST be opt-in (governance tier) and fully reversible
 
@@ -115,7 +89,6 @@ nudge hook entry, and the gate hook entry — leaving no residue and preserving 
 user's other CLAUDE.md content, permissions, and sibling hooks.
 
 implementations:
-  - src/installer/targets/claude.ts:ClaudeCodeTarget.install
   - src/bin/specship.ts:main
 
 ## Acceptance
@@ -127,49 +100,3 @@ implementations:
 - `specship uninstall` removes the SDD CLAUDE.md block (via its markers), the nudge hook entry, and the gate hook entry, reporting `removed`; a CLAUDE.md left empty afterward is deleted, and user content outside the markers is preserved.
 <!-- id: REQ-SDD-003.A4 -->
 - An install → uninstall round-trip returns CLAUDE.md and `settings.json` to their pre-install state for the SpecShip-owned additions (byte-equivalent).
-
-<!-- id: REQ-SDD-004 -->
-## The installer MUST add a PreToolUse gate that blocks competing brainstorm/plan/spec skills for feature/bug work
-
-On a governance-tier (`--sdd`) install, the installer MUST add a harness-executed `PreToolUse`
-hook on skill invocation — in both the project `settings.json` and the shipped
-plugin hooks manifest, so the `specship install` path and the plugin path do not
-drift — that invokes a shipped gate command. When the agent invokes a skill
-whose name matches the competing brainstorm / plan / spec / sdd-workflow
-families **and** the triggering user request is feature/bug-shaped, the gate
-MUST deny the invocation and return a reason that redirects the agent to the
-SpecShip flow (`/ss-brainstorm → /ss-spec-author → /ss-implement`).
-
-The gate MUST NOT deny a SpecShip-owned skill under any circumstances — the
-`ss-*` commands, `spec-author`, `spec-reverse-engineer`, and the `specship:`
-namespace are always allowed, even when their name matches a family token (e.g.
-`ss-brainstorm`, `spec-author`). The gate MUST be intent-gated by the same
-notion of "feature/bug-shaped" that the nudge hook (REQ-SDD-002) uses, so the
-two mechanisms never disagree about what counts as feature/bug work. The gate
-MUST fail open: if the triggering intent cannot be determined or the gate errors
-internally, the invocation proceeds — the gate MUST NOT break or block the agent
-on its own failure.
-
-[needs review] The triggering request is read from the `PreToolUse` payload
-(the session transcript); confirm during implementation that the payload exposes
-the originating user prompt reliably, and fail open if it does not.
-
-implementations:
-  - src/installer/targets/claude.ts:writeHooksFor
-  - src/installer/targets/claude.ts:isSddHookCommand
-
-## Acceptance
-<!-- id: REQ-SDD-004.A1 -->
-- After install, `settings.json` contains a `PreToolUse` hook (matching skill invocation) that invokes the shipped gate command, and the identical hook is present in the plugin hooks manifest.
-<!-- id: REQ-SDD-004.A2 -->
-- When a skill whose name matches the brainstorm/plan/spec/sdd-workflow families is invoked while the triggering request is feature/bug-shaped, the gate denies the invocation and the returned reason names the SpecShip flow (`/ss-brainstorm → /ss-spec-author → /ss-implement`).
-<!-- id: REQ-SDD-004.A3 -->
-- A SpecShip-owned skill (`ss-*`, `spec-author`, `spec-reverse-engineer`, `specship:` namespace) is never denied, including when its name matches a family token (e.g. `ss-brainstorm`, `spec-author`).
-<!-- id: REQ-SDD-004.A4 -->
-- A family-matching skill invoked while the triggering request is NOT feature/bug-shaped (a question or read-only ask) is allowed through.
-<!-- id: REQ-SDD-004.A5 -->
-- A skill whose name does not match the families (e.g. an unrelated trading skill) is allowed through regardless of the triggering request's intent.
-<!-- id: REQ-SDD-004.A6 -->
-- When the triggering intent cannot be determined or the gate errors internally, the invocation is allowed (the gate exits without denying).
-<!-- id: REQ-SDD-004.A7 -->
-- A second install reports `settings.json` as `unchanged` when the gate hook already matches; sibling hooks and permissions are left untouched.

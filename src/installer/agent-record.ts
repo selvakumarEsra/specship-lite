@@ -20,7 +20,6 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { resolveInstallDir } from '../update/updater';
 import { allTargets } from './targets/registry';
-import { journalFile } from './targets/shared';
 import type { AgentTarget, Location, TargetId } from './targets/types';
 
 export const AGENT_RECORD_FILE = 'installed-agents.json';
@@ -186,9 +185,6 @@ export function writeAgentRecord(record: AgentRecord, env: NodeJS.ProcessEnv = p
     // missing / unreadable → write
   }
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  // Inside an open write journal (auto-migrate), a rollback restores the
-  // record too — not only the target's files.
-  journalFile(file);
   const tmp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, next, { mode: 0o600 });
   fs.renameSync(tmp, file);
@@ -285,33 +281,6 @@ export function readAddedContextFiles(
   const root = scope === 'local' ? (projectRoot ?? process.cwd()) : undefined;
   const entry = readAgentRecord(env)?.entries.find((e) => sameKey(e, agent, scope, root));
   return entry?.addedContextFiles ? [...entry.addedContextFiles] : null;
-}
-
-/**
- * Store the context file names SpecShip added for (agent, scope,
- * projectRoot). Creates the entry when the install has not been recorded yet;
- * the `recordInstall` that follows keeps the list. An empty list clears it.
- */
-export function setAddedContextFiles(
-  agent: TargetId,
-  scope: Location,
-  projectRoot: string | undefined,
-  names: readonly string[],
-  env: NodeJS.ProcessEnv = process.env,
-): void {
-  const root = scope === 'local' ? (projectRoot ?? process.cwd()) : undefined;
-  const clean = cleanFileNames([...names]);
-  const current = readAgentRecord(env) ?? rebuildAgentRecord(root ?? process.cwd(), allTargets());
-  const entries = current.entries.map((e) => ({ ...e }));
-  let entry = entries.find((e) => sameKey(e, agent, scope, root));
-  if (!entry) {
-    if (!clean) return;
-    entry = makeEntry(agent, scope, root, currentSpecshipVersion());
-    entries.push(entry);
-  }
-  if (clean) entry.addedContextFiles = clean;
-  else delete entry.addedContextFiles;
-  writeAgentRecord({ schemaVersion: 1, entries }, env);
 }
 
 /**

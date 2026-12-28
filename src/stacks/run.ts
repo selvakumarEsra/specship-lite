@@ -58,6 +58,57 @@ export interface StackTestResult {
   reportPath?: string;
   /** Why, for anything but a clean pass. */
   reason?: string;
+  /** A runner ran but its report held no test case (REQ-STACK-005.A4); the CLI exits non-zero. */
+  noTests?: boolean;
+}
+
+/**
+ * How many test cases a report holds, or null when it cannot be read (then the
+ * exit code alone decides, as before). REQ-STACK-005.A4.
+ */
+export function countReportedTests(reportPath: string, format: StackRunner['report']['format']): number | null {
+  try {
+    const st = fs.statSync(reportPath);
+    if (format === 'junit-xml') {
+      const files = st.isDirectory()
+        ? fs.readdirSync(reportPath).filter((f) => /\.xml$/i.test(f)).map((f) => path.join(reportPath, f))
+        : [reportPath];
+      let n = 0;
+      for (const f of files) {
+        const xml = fs.readFileSync(f, 'utf8');
+        // A suite-level error with no test case is a failure, not "no tests".
+        if (/<error\b/.test(xml) || /\b(errors|failures)="[1-9]/.test(xml)) return null;
+        n += xml.match(/<testcase\b/g)?.length ?? 0;
+      }
+      return n;
+    }
+    const raw = fs.readFileSync(reportPath, 'utf8');
+    if (format === 'go-test-json') {
+      const tests = new Set<string>();
+      for (const line of raw.split('\n')) {
+        try {
+          const e = JSON.parse(line) as { Test?: unknown; Package?: unknown; Action?: unknown };
+          if (typeof e.Test === 'string') tests.add(`${String(e.Package)}/${e.Test}`);
+          // A package that fails with no test (TestMain or init panicked) is a failure.
+          else if (e.Action === 'fail') return null;
+        } catch {
+          /* not a JSON line */
+        }
+      }
+      return tests.size;
+    }
+    // A test file that fails to import counts no test but one failed suite —
+    // that is a real failure (the usual fail-first case), so suites count too.
+    const j = JSON.parse(raw) as { numTotalTests?: unknown; numTotalTestSuites?: unknown; numRuntimeErrorTestSuites?: unknown };
+    if (typeof j.numRuntimeErrorTestSuites === 'number' && j.numRuntimeErrorTestSuites > 0) return null;
+    const n = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+    const tests = n(j.numTotalTests);
+    const suites = n(j.numTotalTestSuites);
+    if (tests === null && suites === null) return null;
+    return Math.max(tests ?? 0, suites ?? 0);
+  } catch {
+    return null;
+  }
 }
 
 function firstAvailable(candidates: string[][], cwd: string, exec: Exec): string[] | null {
@@ -167,6 +218,9 @@ export function runStackTests(options: StackTestOptions): StackTestResult {
   const wrote =
     fs.existsSync(reportPath) &&
     (fs.statSync(reportPath).isDirectory() ? fs.readdirSync(reportPath).length > 0 : fs.statSync(reportPath).size > 0);
+  if (wrote && countReportedTests(reportPath, runner.report.format) === 0) {
+    return { result: 'skipped', stack: runner.id, reportPath, noTests: true, reason: 'the test run found no tests' };
+  }
   const result: VerifyResult = test.code === 0 ? 'ran-and-passed' : 'ran-and-failed';
   return {
     result,

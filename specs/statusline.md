@@ -208,7 +208,6 @@ for the user to append themselves. The choice of global vs local `settings.json`
 follows the same target the rest of `install` uses.
 
 implementations:
-  - src/installer/targets/claude.ts:writeStatusLineEntry
   - src/installer/index.ts:runInstallerWithOptions
 
 ## Acceptance
@@ -220,25 +219,6 @@ implementations:
 - Declining the prompt (or running install non-interactively without the opt-in) writes no `statusLine` entry.
 <!-- id: REQ-STATUSLINE-006.A4 -->
 - Re-running `install` after the segment is already wired produces a byte-equal `settings.json` and reports `unchanged`.
-
-<!-- id: REQ-STATUSLINE-007 -->
-## `specship uninstall` MUST remove only the status-line wiring it added
-
-Uninstall reverses exactly what install wrote: it removes the SpecShip-marked
-`statusLine` block and nothing else. A user-authored `statusLine` that install
-never touched MUST survive uninstall untouched. Uninstall on a config where
-install never wrote a `statusLine` is a no-op for that key.
-
-implementations:
-  - src/installer/targets/claude.ts:removeStatusLineEntry
-
-## Acceptance
-<!-- id: REQ-STATUSLINE-007.A1 -->
-- Uninstall removes the SpecShip-marked `statusLine` block that install added, restoring the key to its pre-install state.
-<!-- id: REQ-STATUSLINE-007.A2 -->
-- A user-authored `statusLine.command` that install left in place is unchanged after uninstall.
-<!-- id: REQ-STATUSLINE-007.A3 -->
-- Uninstall on a `settings.json` that has no SpecShip-marked `statusLine` block makes no change to the `statusLine` key.
 
 <!-- id: REQ-STATUSLINE-008 -->
 ## The segment MUST render a usage-limit sub-segment from Claude's stdin rate_limits (or an optional override file), and MUST omit any window whose data is absent or not real

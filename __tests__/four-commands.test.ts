@@ -206,6 +206,30 @@ function reqGate005A1(): void {
   expect(wf.nodes.find((n) => n.id === 'pull_request')!.depends_on).toEqual(['final_approval']);
 }
 
+function reqGate005A4(): void {
+  const wf = validateWorkflow(parseYaml(fs.readFileSync(path.join(ROOT, 'src', 'workflows', 'defaults', `${BUILD_WORKFLOW}.yaml`), 'utf-8'))).workflow!;
+  const testsFirst = wf.nodes.find((n) => n.id === 'tests_first') as PromptNode;
+  expect(testsFirst.prompt).toMatch(/ONLY a stub with its\s+final signature whose body throws "not implemented"/);
+  for (const lang of ['TypeScript', 'Java', 'Go', 'Python']) expect(testsFirst.prompt).toContain(lang);
+  const failFirst = wf.nodes.find((n) => n.id === 'fail_first') as { bash: string };
+  expect(failFirst.bash).toMatch(/build-failed\)\s*\n\s*echo "FAIL_FIRST=does-not-compile.*signature stub/);
+}
+
+function reqGate005A5(): void {
+  const wf = validateWorkflow(parseYaml(fs.readFileSync(path.join(ROOT, 'src', 'workflows', 'defaults', `${BUILD_WORKFLOW}.yaml`), 'utf-8'))).workflow!;
+  const failFirst = wf.nodes.find((n) => n.id === 'fail_first') as { bash: string };
+  expect(failFirst.bash.search(/\$SS init \./)).toBeGreaterThan(-1);
+  expect(failFirst.bash.search(/\$SS init \./)).toBeLessThan(failFirst.bash.search(/\$SS stack test/));
+  const gate = wf.nodes.find((n) => n.id === 'static_gate') as GateNode & { run: string };
+  const ready = gate.run.search(/\$SS ready /);
+  expect(gate.run.search(/\$SS sync/)).toBeGreaterThan(-1);
+  expect(gate.run.search(/\$SS sync/)).toBeLessThan(ready);
+  expect(gate.run).not.toMatch(/rm -rf \.specship/);
+  const pr = wf.nodes.find((n) => n.id === 'pull_request') as { bash: string };
+  expect(pr.bash.search(/git clean -fdxq -- \.specship/)).toBeGreaterThan(-1);
+  expect(pr.bash.search(/git clean -fdxq -- \.specship/)).toBeLessThan(pr.bash.search(/\$SS ship/));
+}
+
 async function reqGate005A2(): Promise<void> {
   setState('speccing', { requirement: 'REQ-PAY-001' });
   const refused = await runBuild({ projectRoot: root, requirement: 'REQ-PAY-001', runId: 'r0', startWorkflow: async () => ({ status: 'running' }) });
@@ -300,11 +324,21 @@ async function reqGate006A2(): Promise<void> {
 async function reqGate006A3(): Promise<void> {
   setState('awaiting-final', { requirement: 'REQ-PAY-001', branch: 'feature/x', approvals: [{ stage: 2, by: 'dev', at: 'now' }] });
   const calls: string[][] = [];
-  const r = await runShip({ projectRoot: root, worktreePath: root, gitHost: null, shell: fakeShell(calls) });
-  expect(r.ok).toBe(false);
-  expect(r.reason).toBe('no-git-host-connector');
+  // A worktree with uncommitted stage output.
+  const dirtyShell = (c: string, a: string[]) => {
+    calls.push([c, ...a]);
+    return { status: 0, stdout: a[0] === 'status' ? ' M src/pay.ts\n' : '', stderr: '' };
+  };
+  const r = await runShip({ projectRoot: root, worktreePath: root, gitHost: null, shell: dirtyShell });
+  expect(r.ok, r.lines.join('\n')).toBe(true);
+  expect(r.reason).toBe('local-only');
+  expect(calls.some((c) => c[1] === 'commit')).toBe(true);
   expect(calls.filter((c) => c.includes('push'))).toEqual([]);
-  expect(readWorkState(root).state).toBe('awaiting-final');
+  expect(r.lines.join('\n')).toMatch(/committed on branch feature\/x.*nothing was pushed/s);
+  expect(r.lines.join('\n')).toMatch(/git push -u origin feature\/x.*specship connect bitbucket/s);
+  const s = readWorkState(root);
+  expect(s.state).toBe('shipped');
+  expect(s.pullRequest).toBeUndefined();
 }
 
 // --- REQ-GATE-007 work status -----------------------------------------------------------------
@@ -372,11 +406,13 @@ describe('GATE-DOC — the four commands', () => {
   it('REQ-GATE-004.A3: approve, reject and bypass refuse inside an agent shell', reqGate004A3, 60_000);
   it('REQ-GATE-004.A4: a small plan skips approval 1 automatically; a larger one asks for it', reqGate004A4);
   it('REQ-GATE-005.A1: the bundled specship-build workflow has the stages, gates and one approval', reqGate005A1);
+  it('REQ-GATE-005.A4: stage 5 may add a not-implemented stub; fail-first names a compile break', reqGate005A4);
+  it('REQ-GATE-005.A5: fail-first indexes the worktree, the gate syncs it, stage 12 cleans it before ship', reqGate005A5);
   it('REQ-GATE-005.A2: build needs approval 1 and records the run and branch', reqGate005A2);
   it('REQ-GATE-005.A3: a run paused at approval 2 leaves awaiting-final with the report saved', reqGate005A3);
   it('REQ-GATE-006.A1: ship without approval 2 refuses and pushes nothing', reqGate006A1);
   it('REQ-GATE-006.A2: ship pushes, raises a key-titled PR, moves Jira and records shipped', reqGate006A2);
-  it('REQ-GATE-006.A3: ship without Bitbucket reports no-git-host-connector', reqGate006A3);
+  it('REQ-GATE-006.A3: ship without Bitbucket commits locally, pushes nothing and finishes', reqGate006A3);
   it('REQ-GATE-007.A1: the status and --json name ticket, state, stage, approvals, scope and PR', reqGate007A1, 60_000);
   it('REQ-GATE-007.A2: counts are unavailable without a store and numbers with one', reqGate007A2, 60_000);
   it('REQ-GATE-008.A1: the governance tier ships start, build, check and status as Gemini TOML', reqGate008A1);

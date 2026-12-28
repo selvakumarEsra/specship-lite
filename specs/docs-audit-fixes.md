@@ -112,9 +112,7 @@ implementations:
   - src/workflows/executor.ts:WorkflowExecutor.resume
   - src/workflows/schemas/workflow.ts
   - src/workflows/defaults/spec-implement.yaml
-  - src/workflows/defaults/spec-implement-mixed.yaml
   - src/workflows/defaults/spec-author.yaml
-  - src/workflows/defaults/claude-design-implement.yaml
 
 ## Acceptance
 <!-- id: REQ-AUDFIX-003.A1 -->
@@ -163,20 +161,6 @@ verifies:
 - A prompt node with no `model` runs with the workflow-level `model`; a node-level `model` wins.
 <!-- id: REQ-AUDFIX-005.A2 -->
 - The workflow-level `systemPromptAppend` reaches every prompt node, including `on_reject` revisions; a node-level value is appended after it, not instead of it.
-
-<!-- id: REQ-AUDFIX-006 -->
-## Dashboard tips MUST NOT show placeholders, mislabeled units, or invalid commands
-
-implementations:
-  - server/src/routes/claude.ts:registerClaudeRoutes
-
-## Acceptance
-<!-- id: REQ-AUDFIX-006.A1 -->
-- No tip renders a literal placeholder (e.g. `$X.XX`); a saving that cannot be measured is omitted or stated qualitatively.
-<!-- id: REQ-AUDFIX-006.A2 -->
-- The large-result tip never labels a character count as tokens; any token figure is a labeled estimate, and its dollar figure derives from that estimate.
-<!-- id: REQ-AUDFIX-006.A3 -->
-- Every `fix` text names a real tool invocation or command (no `specship_explore --symbol`).
 
 <!-- id: REQ-AUDFIX-007 -->
 ## The Node.js floor MUST be 22.5 everywhere

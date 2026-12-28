@@ -1,136 +1,130 @@
 ---
 title: Installation
-description: Install SpecShip and wire it into Claude Code or Gemini CLI.
+description: Install SpecShip-lite and wire it into Gemini CLI.
 ---
 
-SpecShip supports two coding agents: **Claude Code** and **Gemini CLI**. A plain `specship install` wires the agent it runs under — Gemini CLI from a Gemini CLI shell, Claude Code otherwise — and `--target` chooses explicitly. Both agents get the MCP tools, steering, hooks, the `/specship:*` commands, the skills and the explorer subagent; only the status line is Claude Code only (see [Gemini CLI](#gemini-cli)).
+SpecShip-lite wires into **Gemini CLI**, the only agent it installs for. Workflow steps run on Gemini CLI, or on `agy` on a machine that has agy instead (see [Gemini CLI or agy](/guides/gemini-cli/#gemini-cli-or-agy)).
 
-**Requirement:** Node.js **22.5 or newer, below 25** — on every install route (npm, the one-line installer, and the offline bundle). SpecShip ships no runtime of its own; it runs on yours. An unsupported Node is caught up front with a message naming the supported range: the npm package declares the range at install time, and the `specship` command refuses to start on Node 25 (a V8 bug crashes grammar compilation there).
+**Requirement:** Node.js **22.5 or newer, below 25**, on every install route. SpecShip ships no runtime of its own; it runs on yours. An unsupported Node is caught up front with a message naming the supported range.
 
 ## 1. Get the CLI
 
-Two routes put the `specship` binary on your machine — this is the only step where a package manager is involved:
-
 ```bash
-npm i -g @specship/specship        # online
+npm i -g @specship/specship        # online (through your Nexus npm proxy in the enterprise)
 ```
 
-Or, with no npm and no network, use the [offline bundle](#offline--air-gapped-install): download the release archive, extract, and run its `install.sh` / `install.ps1`.
+With no npm and no network, use the [offline bundle](#offline--air-gapped-install).
 
-## 2. Wire your coding agent
+## 2. Wire Gemini CLI
 
 ```bash
-specship install                   # the agent this shell runs under (Claude Code by default)
-specship install --target gemini   # Gemini CLI — see the Gemini CLI section below
+specship install
 ```
 
-The steps below describe the Claude Code install; the [Gemini CLI](#gemini-cli) section lists what a Gemini install writes.
+`specship install` is **wiring-only**. It never installs or updates the binary and never touches npm. It:
 
-`specship install` is **wiring-only** — it never installs or updates the binary (and never touches npm). It:
+- Asks whether to wire **just this project** (the default) or **all projects** (global). `--path <repo>` targets another repo; `--yes` skips the question.
+- Writes the `specship` entry into Gemini CLI's `mcpServers` block: `./.gemini/settings.json` for this project, `~/.gemini/settings.json` for all projects. Other servers and settings are left untouched.
+- Writes the retrieval and spec-first steering blocks into `GEMINI.md`.
+- Adds hooks on Gemini's `BeforeAgent`, `SessionStart`, `AfterTool` and `BeforeTool` events: re-index after edits, catch up on session start, and the per-prompt steering nudge.
+- Installs the `/specship:*` commands as Gemini TOML commands, the `spec-author` skill and the `specship-explorer` subagent (Gemini CLI 0.28.0 or newer; the subagent needs Gemini's `experimental.enableAgents`, which SpecShip never turns on for you).
+- When `agy` is installed, registers the same MCP server with it (`agy mcp add`), so steps that run on agy get the same tools. `SPECSHIP_AGY_MCP=off` skips this.
+- **Indexes the project** (`--skip-index` to skip).
+- Offers to set up the optional enterprise systems (below).
+- Finishes with an advisory **install check** and a restart reminder.
 
-- Asks **one question**: wire SpecShip into **just this project** (the default) or **all projects** (global). Pass `--path <repo>` to target a specific repo from anywhere, or `--yes` to skip the question.
-- Writes the MCP server entry so Claude Code launches `specship serve --mcp`.
-- Adds the read-only `specship_*` tools to Claude Code's auto-allow list, so you aren't prompted on every query (`--no-permissions` to skip).
-- Adds the SpecShip **status-line segment** by default — an existing status line is never overwritten (`--skip-statusline` to skip).
-- Installs the `/specship:explore` command and the `specship-explorer` subagent — plus, with the spec-driven layer (the default), the `/specship:spec`, `/specship:check`, `/specship:learn`, and `/specship:day` commands and the `spec-author` skill.
-- Adds the auto-sync hooks (re-index after the agent edits files; catch up on session start), the per-prompt steering nudge, a one-time reminder when the agent reaches for a raw file search without consulting the index, and a session-start cheat-sheet of SpecShip's commands (`SPECSHIP_NO_CHEATSHEET=1` to silence).
-- **Indexes the project** you're installing into by default (`--skip-index` to skip).
-- On an interactive, project-local install with the spec-driven layer, offers to gate `specship check` on drift & behaviour (recommended; declining keeps every check advisory — enable later with `specship check --enable-gate drift behaviour`).
-- Finishes with an **install check** (runtime, FTS5, MCP server boot, index) and a **restart reminder**.
+Every defaulted decision is named in the closing summary with the flag that opts out of it.
 
-Every defaulted decision is named in the closing summary together with the flag that opts out of it — nothing happens invisibly.
+## Enterprise systems (optional)
 
-If the `specship` command isn't on your PATH yet, the installer warns (Claude Code launches it by name) and points at both acquisition routes — it never runs them for you.
+An interactive install then offers to set up the enterprise systems: Nexus,
+Bitbucket, Jenkins and SonarQube. All of them are optional. Answer no, or leave
+a base URL blank, and SpecShip-lite works without that system.
 
-A default install gives you the **full surface**: the retrieval layer (the agent explores the index instead of re-reading files, plus a per-prompt nudge steering it there) **and the spec-driven layer** — the `/specship:spec` and `/specship:check` doors plus the "author a spec first" steering. Spec-driven development is on by default as of 0.18; pass `--no-sdd` for a retrieval-only install (the old default). An existing install is preserved on upgrade; it's never silently downgraded.
+| System | Asked for | Saved to |
+| --- | --- | --- |
+| Nexus | base URL, optional user and token, the npm / Maven / PyPI / Go repositories | `~/.specship/nexus.json` |
+| Bitbucket | base URL, token, project key, repository | `~/.specship/bitbucket.json` |
+| Jenkins | base URL, user, token, job | `~/.specship/jenkins.json` |
+| SonarQube | base URL, token, project key | `~/.specship/sonarqube.json` |
+
+Tokens are typed without echo and the files are owner-only. After saving a
+Bitbucket, Jenkins or SonarQube connection, the install makes one read-only
+call to test it. A failed test is reported with the fix command and the install
+carries on. A system that is already set up is not asked about again.
+
+What happens without each one:
+
+- **No Jira** — tickets come in as specs written from a prompt
+  (`specship start "<ticket text>"`), and nothing is published.
+- **No Bitbucket** — `specship ship` commits the build on its branch, marks the
+  work `shipped`, and prints the `git push` and `specship connect bitbucket`
+  commands to run when you want a pull request.
+- **No Nexus** — `specship nexus audit` says Nexus is not configured and checks
+  nothing, and `scripts/ci/nexus-ci.sh` builds against the agent's own npm
+  registry with a warning.
+- **No Jenkins or SonarQube** — the local test and static gates still run;
+  only the CI and quality-gate lanes are skipped.
+
+`--yes` asks none of this. Set a system up, or change it, any time:
+
+```bash
+specship nexus connect --base-url https://nexus.example.com --npm repository/npm-proxy
+specship connect bitbucket   # or jenkins, sonarqube
+```
 
 ## Project-local vs global
 
-A no-flag `specship install` is **project-local** by default — it writes to `./.mcp.json` and `./.claude/settings.json`, so SpecShip's MCP tools load only for Claude Code sessions in this project. That keeps the always-on tool-list overhead out of sessions on unrelated projects.
-
-Pass `--location global` to write to `~/.claude.json` and `~/.claude/settings.json` instead, so a single install works in every project you open.
+A no-flag `specship install` is **project-local**: it writes `./.gemini/settings.json`, so the SpecShip tools load only for Gemini CLI sessions in this project. Pass `--location global` to write `~/.gemini/settings.json` instead, so one install works in every project.
 
 ## Non-interactive (scripting / CI)
 
 ```bash
-specship install --yes                        # project-local, auto-allow on, full surface
+specship install --yes                        # project-local, full surface, no questions
 specship install --yes --location global      # all projects
-specship install --with-jira --with-designer  # also enable the optional integrations
 specship install --no-sdd                     # retrieval-only (skip the spec-driven layer)
-specship install --no-permissions             # skip the auto-allow list
-specship install --print-config               # print the MCP snippet, no file writes
+specship install --print-config               # print the Gemini CLI MCP snippet, write nothing
 ```
 
 | Flag | Values | Default |
 |---|---|---|
 | `--location` | `global`, `local` | prompt (highlights `local`) |
-| `--path <repo>` | target repo to wire + initialize, from any cwd | current directory |
-| `--yes` | (boolean) non-interactive | interactive asks one question (location) → `local` |
-| `--skip-statusline` | (boolean) don't add the SpecShip status-line segment (an existing status line is never overwritten either way) | segment added |
-| `--skip-index` | (boolean) don't index the project being wired | indexed |
-| `--no-sdd` | (boolean) skip the spec-driven layer (`/specship:spec` + `/specship:check` doors + steering) — retrieval-only | spec-driven layer ON |
-| `--with-jira` | (boolean) enable the optional JIRA integration (talks to your Atlassian instance; never auto-allowed — Claude prompts per call) | off (core stays 100% local) |
-| `--with-designer` | (boolean) enable the optional Designer integration (**experimental** — drives claude.ai/design via a debug Chrome session) | off |
-| `--no-permissions` | (boolean) skip the auto-allow list | permissions on |
-| `--target <ids>` | `claude`, `gemini`, `claude,gemini` | the agent whose shell runs the install (`GEMINI_CLI=1` → `gemini`), else `claude` |
-| `--trust` | (boolean) Gemini CLI only: write `~/.gemini/policies/specship.toml`, which auto-approves SpecShip's read-only tools (an administrator policy still wins) | off |
-| `--print-config` | print the MCP snippet and exit (Claude Code; `--target gemini` prints the Gemini CLI snippet) | — |
+| `--path <repo>` | target repo to wire and index, from any directory | current directory |
+| `--yes` | non-interactive; asks nothing, including the enterprise systems | interactive |
+| `--skip-index` | don't index the project being wired | indexed |
+| `--no-sdd` | skip the spec-driven layer (retrieval-only) | spec-driven layer on |
+| `--with-jira` | enable the optional JIRA tools | off |
+| `--with-confluence` | enable the optional Confluence Data Center tools | off |
+| `--with-telemetry` | also register the `specship-telemetry` MCP server | off |
+| `--trust` | write `~/.gemini/policies/specship.toml`, auto-approving SpecShip's read-only tools (an administrator policy still wins) | off |
+| `--target <id>` | `gemini` (the only target), or `none` to skip wiring | `gemini` |
+| `--print-config` | print the Gemini CLI MCP snippet and exit | — |
 
-> Integrations are remembered: a later plain `specship install` preserves an earlier `--with-*` opt-in — it never silently disables one.
+> Integrations are remembered: a later plain `specship install` keeps an earlier `--with-*` opt-in.
 
-The default install also wires a tiny per-prompt nudge that steers Claude Code toward `specship_explore` before it reads or edits code — the pattern that saves the most time. It only speaks in projects with a SpecShip index; set `SPECSHIP_NO_STEERING=1` to turn it off (see [Configuration](/getting-started/configuration/#environment-variables) for how to set environment variables).
+The entry sets `SPECSHIP_HOST=gemini`, which lets SpecShip read the session's model from Gemini CLI's settings and size its output for it. Keep it if you paste the snippet by hand. Set `SPECSHIP_NO_STEERING=1` to turn off the per-prompt nudge.
 
-> `--yes` is non-interactive and resolves to a **project-local** install. Pass `--location global` alongside it for the old global behavior.
+## 3. Restart Gemini CLI
 
-## 3. Restart your coding agent
+A session that is already open doesn't see a newly added MCP server. Restart Gemini CLI so it loads the `specship_*` tools.
 
-An MCP server added to the config is **not visible to a session that's already open**. Restart your coding agent (Claude Code or Gemini CLI) — or run `/mcp` — so it loads the `specship_*` tools.
-
-The install check that ends `specship install` is advisory — it never fails the install. To diagnose an install at any time, run:
+The install check is advisory and never fails the install. To diagnose an install at any time:
 
 ```bash
 specship doctor          # human-readable
 specship doctor --json   # for scripts
 ```
 
-`doctor` is read-only and runs the same four checks — the runtime and SQLite backend, FTS5 full-text search, MCP server boot, and whether the project index answers a query — and **exits non-zero on a usage-blocking failure**, so it can gate a provisioning script or CI step. See [Troubleshooting](/troubleshooting/) for fixes.
+`doctor` is read-only, runs the same four checks (runtime and SQLite, FTS5, MCP server boot, a query against the index) and **exits non-zero on a usage-blocking failure**, so it can gate a provisioning script or CI step. See [Troubleshooting](/troubleshooting/).
 
 ## 4. Initialize more projects
-
-The install already indexed the project you ran it in. For any other project:
 
 ```bash
 cd your-project
 specship init
 ```
 
-`specship init` builds the per-project knowledge graph index (indexing runs by default — the old `-i`/`--index` flag is accepted but no longer needed). A global install then works in every project you open.
-
-## Gemini CLI
-
-Gemini CLI uses the same SpecShip MCP server. A plain `specship install` run from a Gemini CLI shell wires Gemini CLI; anywhere else, pass `--target gemini`.
-
-```bash
-specship install --target gemini              # Gemini CLI only
-specship install --target claude,gemini       # both
-specship install --print-config --target gemini   # print the snippet, write nothing
-```
-
-`--target gemini` writes the `specship` entry into Gemini CLI's `mcpServers` block — `~/.gemini/settings.json` for all projects, or `./.gemini/settings.json` for just this one — leaving any other servers and settings untouched. Re-running it changes nothing, and an integration you enabled earlier stays enabled. `--print-config --target gemini` prints the same entry for you to paste by hand (global unless you add `--location local`).
-
-The entry sets `SPECSHIP_HOST=gemini`, which lets SpecShip read the session's model from Gemini CLI's own settings and size its output for it (Flash gets the compact output) — keep it if you paste the snippet by hand.
-
-**What Gemini gets:**
-
-- the SpecShip MCP tools, with the entry in `.gemini/settings.json`;
-- the retrieval and spec-first steering blocks in `GEMINI.md`;
-- hooks on Gemini's `BeforeAgent`, `SessionStart`, `AfterTool` and `BeforeTool` events (the last one also covers `run_shell_command`);
-- the `/specship:*` commands, as Gemini TOML commands;
-- the `spec-author` and `design-md` skills under `.gemini/skills/` and the `specship-explorer` subagent under `.gemini/agents/`, with Gemini CLI 0.28.0 or newer. The subagent needs Gemini's `experimental.enableAgents` setting. SpecShip never turns it on for you; the installer prints a note instead;
-- `CLAUDE.md` added to Gemini's `context.fileName`, so Gemini reads it in place. It is never copied;
-- with `--trust`, a policy at `~/.gemini/policies/specship.toml` that auto-approves the read-only SpecShip tools.
-
-SpecShip-lite installs for Gemini CLI only; what a Gemini install gets is in the [Gemini CLI guide](/guides/gemini-cli/). Remove the Gemini wiring alone with `specship uninstall --target gemini --keep-data`.
+`specship init` builds the project's index. A global install then works in every project you open. What a Gemini install gets, and how workflows run on it, is in the [Gemini CLI guide](/guides/gemini-cli/).
 
 ## Supported platforms
 
@@ -156,13 +150,12 @@ cd specship-<target>
 ./install.sh                     # interactive: asks global vs one repo
 ./install.sh --global            # non-interactive: wire all projects
 ./install.sh --path ~/dev/myrepo # non-interactive: wire + index one repo
-./install.sh --target gemini     # wire Gemini CLI instead of Claude Code
 ./install.sh --skip-wire         # PATH only; wire later with `specship install`
 ```
 
-`--target claude|gemini` picks the agent. Without it, the installer wires the agent whose shell runs it (`GEMINI_CLI=1` means Gemini CLI), else Claude Code. If SpecShip was already installed for one or more agents (recorded in `~/.specship/installed-agents.json`), a run with no wiring flag reinstalls each of those first. `--skip-wire` installs onto `PATH` only; `--skip-claude` still works as an alias.
+The installer wires Gemini CLI. `--skip-wire` installs onto `PATH` only; wire later with `specship install`.
 
-Without a terminal (scripted installs), the default is **global** — the installer never writes project wiring into the bundle directory. On Windows the same choices are `-Target gemini`, `-Global`, `-Path C:\dev\myrepo`, `-SkipWire` (alias `-SkipClaude`).
+Without a terminal (scripted installs), the default is **global** — the installer never writes project wiring into the bundle directory. On Windows the same choices are `-Global`, `-Path C:\dev\myrepo` and `-SkipWire`.
 
 On **Windows**, unzip `specship-win32-<arch>.zip` and run `.\install.ps1` from the extracted folder. On **macOS**, clear Gatekeeper quarantine on the unsigned bundle first, or the launcher is blocked: `xattr -dr com.apple.quarantine specship-<target>`.
 
@@ -172,7 +165,7 @@ The installer honors `SPECSHIP_INSTALL_DIR` (default `~/.specship`) and `SPECSHI
 cd your-repo && specship init
 ```
 
-**From a source checkout?** `scripts/offline-install.sh <bundle>` (and `scripts/offline-install.ps1` on Windows) does the same given a downloaded bundle directory or archive, and passes `--target`, `--global`, `--path` and `--skip-wire` (`-Target`, `-Global`, `-Path`, `-SkipWire`) on to the bundle's installer. This is a bundle-install path, **not a build from source** — it never runs npm or a compiler on the target.
+**From a source checkout?** `scripts/offline-install.sh <bundle>` (and `scripts/offline-install.ps1` on Windows) does the same given a downloaded bundle directory or archive, and passes `--global`, `--path` and `--skip-wire` (`-Global`, `-Path`, `-SkipWire`) on to the bundle's installer. This is a bundle-install path, **not a build from source** — it never runs npm or a compiler on the target.
 
 If the offline machine has no `node` on its `PATH` — or one outside 22.5–24.x — the installer stops with a clear message instead of leaving a broken install. `npm i -g` is *not* an offline path (it resolves per-platform packages from the npm registry) — use the release archive above.
 
@@ -182,7 +175,7 @@ If the offline machine has no `node` on its `PATH` — or one outside 22.5–24.
 specship uninstall
 ```
 
-This is a **complete removal**: it unwires SpecShip from Claude Code at both locations (MCP entry, auto-allow permissions, slash commands, hooks, steering, status line), removes a Gemini CLI entry if one exists, deletes the current project's `.specship/` index and the user-level `~/.specship/` directory (including worktrees and any saved JIRA credentials), and removes the `specship` program itself. It first lists exactly what will be deleted and asks for confirmation (`--yes` / `--force` skips the prompt). Indexes in *other* projects aren't discovered automatically — remove those per-project with `specship uninit`.
+This is a **complete removal**: it unwires SpecShip from Gemini CLI at both locations (MCP entry, `GEMINI.md` blocks, commands, skills, hooks), deletes the current project's `.specship/` index and the user-level `~/.specship/` directory (including worktrees and any saved JIRA credentials), and removes the `specship` program itself. It first lists exactly what will be deleted and asks for confirmation (`--yes` / `--force` skips the prompt). Indexes in *other* projects aren't discovered automatically — remove those per-project with `specship uninit`.
 
 To only unwire and keep your data and the binary:
 

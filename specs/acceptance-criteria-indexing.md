@@ -37,7 +37,6 @@ When an embedded id marker is followed by a list bullet rather than a heading,
 the extractor emits an `acceptance`-kind spec node for that criterion, parented to
 the requirement named in the id's suffix.
 
-implementations:
 - src/extraction/specs/markdown-spec-extractor.ts:parseAcceptanceParentId
 
 ## Acceptance
@@ -62,7 +61,6 @@ A heading titled "Acceptance" with no id marker is recognized as a structural
 container — it yields no node and no error — while the rule that every other
 heading must carry an id is preserved.
 
-implementations:
 - src/extraction/specs/markdown-spec-extractor.ts:isAcceptanceContainerHeading
 
 ## Acceptance

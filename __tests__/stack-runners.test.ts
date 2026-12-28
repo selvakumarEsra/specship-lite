@@ -10,7 +10,7 @@ import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { detectStack } from '../src/stacks/registry';
 import { STACK_RUNNERS, MAVEN_RUNNER } from '../src/stacks/runners';
-import { runStackTests, verifyMarkers, type Exec, type ExecResult } from '../src/stacks/run';
+import { countReportedTests, runStackTests, verifyMarkers, type Exec, type ExecResult } from '../src/stacks/run';
 
 let dir: string;
 const write = (rel: string, body = ''): void => {
@@ -89,6 +89,43 @@ function reqStack001A4(): void {
   fs.rmSync(path.join(dir, 'go.mod'));
   fs.rmSync(path.join(dir, 'package.json'));
   expect(detectStack(dir)).toEqual({ runner: null, alsoMatched: [] });
+}
+
+function reqStack005A4(): void {
+  const art = path.join(dir, 'artifacts');
+  // Go: a stream with only package lines holds no test.
+  write('go.mod', 'module example.com/x\n');
+  const none = runStackTests({ projectRoot: dir, artifactsDir: art, exec: fakeExec([['go test -json', () => fail('{"Action":"output","Package":"example.com/x","Output":"no test files\\n"}\n')]]) });
+  expect(none.result).toBe('skipped');
+  expect(none.noTests).toBe(true);
+  expect(none.reason).toBe('the test run found no tests');
+  expect(verifyMarkers(none).at(-1)).toBe('VERIFY_RESULT=skipped');
+  expect(countReportedTests(none.reportPath!, 'go-test-json')).toBe(0);
+  // A stream with a test still counts as a run.
+  const one = runStackTests({ projectRoot: dir, artifactsDir: art, exec: fakeExec([['go test -json', () => fail('{"Action":"fail","Package":"example.com/x","Test":"TestA"}\n')]]) });
+  expect(one.result).toBe('ran-and-failed');
+  // JUnit directory with no testcase, and vitest JSON with zero tests.
+  const xmlDir = path.join(dir, 'xml');
+  fs.mkdirSync(xmlDir, { recursive: true });
+  fs.writeFileSync(path.join(xmlDir, 'TEST-a.xml'), '<testsuite tests="0"></testsuite>');
+  expect(countReportedTests(xmlDir, 'junit-xml')).toBe(0);
+  const vj = path.join(dir, 'v.json');
+  fs.writeFileSync(vj, JSON.stringify({ numTotalTests: 0, numTotalTestSuites: 0, testResults: [] }));
+  expect(countReportedTests(vj, 'vitest-json')).toBe(0);
+  // A test file that cannot import its target yet is a failing suite, not "no tests".
+  fs.writeFileSync(vj, JSON.stringify({ numTotalTests: 0, numTotalTestSuites: 1, numFailedTestSuites: 1 }));
+  expect(countReportedTests(vj, 'vitest-json')).toBe(1);
+  // Zero tests but a failure marker is a failure, decided by the exit code.
+  const goPanic = path.join(dir, 'panic.jsonl');
+  fs.writeFileSync(goPanic, '{"Action":"output","Package":"p","Output":"panic: boom\\n"}\n{"Action":"fail","Package":"p"}\n');
+  expect(countReportedTests(goPanic, 'go-test-json')).toBeNull();
+  fs.writeFileSync(path.join(xmlDir, 'TEST-a.xml'), '<testsuite tests="0" errors="1"><error message="init"/></testsuite>');
+  expect(countReportedTests(xmlDir, 'junit-xml')).toBeNull();
+  fs.writeFileSync(vj, JSON.stringify({ numTotalTests: 0, numTotalTestSuites: 0, numRuntimeErrorTestSuites: 1 }));
+  expect(countReportedTests(vj, 'vitest-json')).toBeNull();
+  fs.writeFileSync(vj, 'not json');
+  expect(countReportedTests(vj, 'vitest-json')).toBeNull();
+  fs.rmSync(path.join(dir, 'go.mod'));
 }
 
 function reqStack005A1(): void {
@@ -179,6 +216,7 @@ describe('STACK-RUN-DOC — stack runners', () => {
   it('REQ-STACK-001.A2: each runner names its report format and location', reqStack001A2);
   it('REQ-STACK-001.A3: mutation is full-tier only; Maven names PIT, JaCoCo, Surefire', reqStack001A3);
   it('REQ-STACK-001.A4: precedence picks one stack and lists the others; nothing matched is none', reqStack001A4);
+  it('REQ-STACK-005.A4: a run that found no tests is skipped, never a test failure', reqStack005A4);
   it('REQ-STACK-005.A1: stack test prints the VERIFY markers and leaves the report', reqStack005A1);
   it('REQ-STACK-005.A2: a missing tool is env-failed and a compile break build-failed', reqStack005A2);
   it('REQ-STACK-005.A3: the bundled verify steps delegate to stack test', reqStack005A3);

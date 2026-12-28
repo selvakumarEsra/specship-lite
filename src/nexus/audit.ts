@@ -122,6 +122,10 @@ export function renderNexusAuditMarkdown(r: NexusAuditReport): string {
   const lines: string[] = [];
   lines.push('# Nexus audit', '');
   lines.push(`Generated ${r.generatedAt} from \`${r.lockfile}\` and \`${r.tooling}\`.`, '');
+  // Nexus is optional (REQ-BASE-005.A4): say so plainly when none is set up.
+  if (NEXUS_ECOSYSTEMS.every((eco) => !r.repositories[eco].url)) {
+    lines.push('**Nexus is not configured, so nothing was checked.** Nexus is optional; set it up with `specship nexus connect` and run the audit again.', '');
+  }
   lines.push('| Ecosystem | Repository | Available | Missing | Unchecked |', '| --- | --- | --- | --- | --- |');
   for (const eco of NEXUS_ECOSYSTEMS) {
     const c = r.summary.byEcosystem[eco];
@@ -132,7 +136,7 @@ export function renderNexusAuditMarkdown(r: NexusAuditReport): string {
 
   const missing = r.items.filter((i) => i.status === 'missing');
   lines.push(`## Onboarding requests (${missing.length})`, '');
-  if (missing.length === 0) lines.push('Nexus holds every checked item.');
+  if (missing.length === 0) lines.push(r.summary.available > 0 ? 'Nexus holds every checked item.' : 'No item was checked, so there is nothing to request.');
   for (const i of missing) lines.push(`- ${label(i)} — ${i.reason ?? 'missing'}`);
   lines.push('');
 

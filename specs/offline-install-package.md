@@ -89,35 +89,6 @@ performs is covered by REQ-OFFINSTALL-002.
   (idempotent upgrade), and an `--uninstall` flag removes the install
   directory and the PATH symlink.
 
-<!-- id: REQ-OFFINSTALL-002 -->
-## The offline installer MUST wire Claude Code via the resolved machine Node, with an opt-out
-
-After placing the launcher on PATH, the bundle-local installer MUST wire
-SpecShip into Claude Code by invoking the bundled app's `install` command
-through the machine's Node resolved per REQ-OFFINSTALL-006 — equivalent to
-`node --liftoff-only "<bundle>/lib/dist/bin/specship.js" install
---target claude -y` — so the MCP server entry, auto-allow permissions, slash
-commands, and auto-sync hooks are written with no npm and no network.
-
-The installer MUST accept a `--skip-claude` flag (and `-SkipClaude` on
-PowerShell) that performs the PATH install only and leaves Claude Code
-untouched.
-
-implementations:
-  - src/installer/targets/claude.ts:ClaudeCodeTarget.install
-
-## Acceptance
-<!-- id: REQ-OFFINSTALL-002.A1 -->
-- After a default offline install, the Claude Code config gains SpecShip's MCP
-  server entry and its auto-allow permissions, written via the machine's Node
-  with no npm and no network access.
-<!-- id: REQ-OFFINSTALL-002.A2 -->
-- Running the installer with `--skip-claude` (or `-SkipClaude`) puts `specship`
-  on PATH but makes no change to any Claude Code config file.
-<!-- id: REQ-OFFINSTALL-002.A3 -->
-- The Claude-wiring step uses the same Node executable the launcher resolves
-  (REQ-OFFINSTALL-006), and passes `--liftoff-only` on its command line.
-
 <!-- id: REQ-OFFINSTALL-003 -->
 ## `scripts/offline-install.sh` MUST consume a pre-built bundle and MUST NOT compile or run npm on the target
 

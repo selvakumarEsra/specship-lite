@@ -41,5 +41,3 @@ export const SHIPPED_SKILLS = [
   'spec-author/references/properties.md', // the property contract (PROP-DOC)
 ] as const;
 
-/** Subagents the installer writes. */
-export const SHIPPED_AGENTS = ['specship-explorer.md'] as const;

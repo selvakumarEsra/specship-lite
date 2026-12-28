@@ -206,6 +206,8 @@ verifies:
   - __tests__/four-commands.test.ts:reqGate005A1
   - __tests__/four-commands.test.ts:reqGate005A2
   - __tests__/four-commands.test.ts:reqGate005A3
+  - __tests__/four-commands.test.ts:reqGate005A4
+  - __tests__/four-commands.test.ts:reqGate005A5
 
 ## Acceptance
 <!-- id: REQ-GATE-005.A1 -->
@@ -214,6 +216,10 @@ verifies:
 - `build` without approval 1 refuses and names `specship approve`; with it, the state becomes `building` with the run id and branch recorded.
 <!-- id: REQ-GATE-005.A3 -->
 - When the run pauses at approval 2 the state is `awaiting-final` and the report summary is saved for the pull request.
+<!-- id: REQ-GATE-005.A4 -->
+- The tests-first stage may add only a signature stub that throws "not implemented" when the target does not exist yet, so tests in a typed language (TypeScript, Java, Go) compile and then fail when run; and a fail-first check that sees `build-failed` says the tests do not compile against the target and names the stub. A test that names a missing symbol cannot compile, so without the stub fail-first never sees the tests fail (seen in the 2026-12-28 local pilot).
+<!-- id: REQ-GATE-005.A5 -->
+- The fail-first stage indexes the worktree once, before implement runs, and the static gate syncs that index (or builds it if it is missing) before the readiness check. Implement, the gates and review then see the code as built in the worktree, and the new code's property signals open ledger rows there, so the gate's fix attempt fills them before approval 2. Stage 12 removes the index with `git clean -fdxq -- .specship` before committing, which leaves tracked files under `.specship/` alone. Without an index the gate passed, and the merged requirement failed `specship lint` on the main checkout (seen in the 2026-12-28 local pilot).
 
 <!-- id: REQ-GATE-006 -->
 ## Stage 12 MUST push the branch, raise the Bitbucket pull request and move the Jira issue
@@ -242,7 +248,7 @@ verifies:
 <!-- id: REQ-GATE-006.A2 -->
 - With approval 2, `ship` pushes the branch, creates the pull request whose title starts with the Jira key, records its URL, transitions the issue to in review, and moves the state to `shipped`.
 <!-- id: REQ-GATE-006.A3 -->
-- With Bitbucket not configured, `ship` reports `no-git-host-connector`, pushes nothing and leaves the state at `awaiting-final`.
+- With Bitbucket not configured, `ship` still finishes the ticket locally: it commits the stages' changes on the branch, pushes nothing, moves the state to `shipped` with no pull request recorded, exits zero, and names the branch with how to push it and open the pull request by hand (or `specship connect bitbucket` for next time). Bitbucket, Jira and Nexus are optional (user directive 2026-12-28).
 
 <!-- id: REQ-GATE-007 -->
 ## `specship work` MUST show my tickets, their stage, drift and unsent metrics
@@ -323,3 +329,36 @@ verifies:
 - Against the stubs, the ticket passes through `speccing`, `approved`, `building`, `awaiting-final` and `shipped`; the bare remote holds the branch; Bitbucket received one pull request whose title starts with the Jira key and whose description carries the report summary; Jira received the in-review transition; and the status read shows two approvals.
 <!-- id: REQ-GATE-009.A2 -->
 - After `specship jenkins run`, the requirement's `tests` link is `verified` from the report Jenkins archived, and no request went to any host other than the local stubs.
+
+<!-- id: REQ-GATE-010 -->
+## A build stage MUST find the project from its worktree
+
+The build runs each stage in a git worktree under `~/.specship/worktrees/`,
+outside the project, and the project's `.specship/` index is not in the
+worktree (it is gitignored). The MCP server the agent starts there walks up
+from its working directory and found nothing, so every SpecShip tool call
+failed (seen in the 2026-12-28 local pilot). When the walk up finds no index,
+the lookup reads the worktree's `.git` file, follows it to the main checkout,
+and uses that checkout's index. It reads files only and runs no git command.
+The work state always belongs to the main checkout, so it uses the same lookup
+first, before any `.specship/` in the worktree itself.
+
+properties: none — the fallback maps one `.git` file layout to one directory; examples cover a linked worktree, a plain checkout and a malformed `.git` file
+
+implementations:
+  - src/directory.ts:findNearestSpecShipRoot
+  - src/directory.ts:mainCheckoutOfWorktree
+  - src/guard/work-state.ts:resolveWorkRoot
+
+verifies:
+  - __tests__/worktree-root.test.ts:reqGate010A1
+  - __tests__/worktree-root.test.ts:reqGate010A2
+  - __tests__/worktree-root.test.ts:reqGate010A3
+
+## Acceptance
+<!-- id: REQ-GATE-010.A1 -->
+- From a directory inside a linked worktree whose main checkout is initialized, the lookup returns the main checkout; a `.specship/` index inside the worktree itself still wins.
+<!-- id: REQ-GATE-010.A2 -->
+- A `.git` file that is not a `gitdir:` pointer, points at a missing directory, or leads to an uninitialized checkout returns null, as before.
+<!-- id: REQ-GATE-010.A3 -->
+- The work state and the commit guard resolve to the main checkout from inside a linked worktree even when the worktree has a `.specship/` of its own (the build's index, or tracked team files), using the same worktree lookup as the index; outside a worktree they keep the nearest `.specship/`.

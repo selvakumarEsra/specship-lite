@@ -57,5 +57,3 @@ export const GEMINI_PROFILE: ServerHostProfile = {
   notesDir: null,
 };
 
-/** Every profile, Claude Code first (the default host). */
-export const HOST_PROFILES: readonly ServerHostProfile[] = [CLAUDE_PROFILE, GEMINI_PROFILE];

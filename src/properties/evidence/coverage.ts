@@ -211,15 +211,3 @@ export function computeReach(points: readonly CoveragePoint[], range: LineRange)
   return { reach: covered / basis.length, basis: branches.length ? 'branch' : 'statement', covered, total: basis.length };
 }
 
-/** Pick the reader from the content. */
-export function parseCoverageReport(raw: string, projectRoot?: string): CoverageReport {
-  const t = raw.replace(/^﻿/, '').trimStart();
-  if (t.startsWith('{')) return parseIstanbulCoverage(t, projectRoot);
-  if (t.startsWith('mode:')) return parseGoCoverprofile(t);
-  if (t.startsWith('<')) {
-    const root = parseXml(t, 'coverage');
-    if (root.name === 'report') return parseJacocoXml(t);
-    if (root.name === 'coverage') return parseCoberturaXml(t, projectRoot);
-  }
-  throw new Error('unrecognised coverage report format');
-}

@@ -44,8 +44,6 @@ writes the same Claude Code config it writes from the non-bundled package.
 
 implementations:
   - src/installer/targets/shared.ts:packageAssetPath
-  - src/installer/targets/claude.ts:writeCommandsEntries
-  - src/installer/targets/claude.ts:writeAgentsEntries
 
 ## Acceptance
 <!-- id: REQ-INSTALL-ASSETS-001.A1 -->

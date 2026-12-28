@@ -37,7 +37,6 @@ is gateway-grade — oversized symbols, god files, and dependency cycles — ran
 by severity and capped to a small top-N, with an explicit indicator when more
 exist.
 
-implementations:
 - src/graph/maintainability.ts:highPrecisionClean
 
 ## Acceptance

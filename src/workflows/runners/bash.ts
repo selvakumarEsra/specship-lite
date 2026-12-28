@@ -113,7 +113,11 @@ export class BashRunner implements NodeRunner {
       let stderr = '';
       const logStream = (() => {
         try {
-          return fs.createWriteStream(logPath, { flags: 'a' });
+          const stream = fs.createWriteStream(logPath, { flags: 'a' });
+          // The log is best-effort, as in the prompt runner: an unwritable or
+          // vanished logs dir (open fails asynchronously) must never crash the run.
+          stream.on('error', () => {});
+          return stream;
         } catch {
           return null;
         }

@@ -46,14 +46,6 @@ export const SPEC_LINK_STATES: SpecLinkState[] = [
   'orphaned',
 ];
 
-export const SPEC_LINK_KINDS: SpecLinkKind[] = [
-  'implements',
-  'tests',
-  'validates',
-  'documents',
-  'depends_on',
-];
-
 /**
  * Rolled-up lifecycle status of a requirement in the `list` inventory
  * (REQ-FUNNEL-007). Exactly one status per requirement, derived from the

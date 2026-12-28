@@ -392,7 +392,6 @@ verifies:
 - With JIRA unconfigured, the menu still opens and leads with the configure
   path instead of erroring.
 
-
 <!-- id: REQ-JIRATEAM-009 -->
 ## Binding issue-type overrides MUST be honored by every publish path
 

@@ -63,70 +63,6 @@ implementations:
 - An unknown future family still resolves to null pricing (cost 0) rather
   than throwing.
 
-<!-- id: REQ-DASHINT-002 -->
-## Delta and compact-number formatting MUST render every real value legibly
-
-The shared delta component receives one unit — a signed fraction (0.55 =
-+55%, -1 = -100%) — and renders it as a percentage for any finite magnitude,
-including exactly ±1 and ratios above 1. The compact-number formatter
-(`fmtK`) abbreviates negative magnitudes the same way it abbreviates
-positive ones (-971752 → -972k). Producers currently emitting raw counts or
-unbounded ratios into delta slots are normalized to fractions.
-
-implementations:
-  - ui/src/components/ui.tsx:Delta
-
-## Acceptance
-<!-- id: REQ-DASHINT-002.A1 -->
-- A delta of -1 renders as `-100%`, not `-1`.
-<!-- id: REQ-DASHINT-002.A2 -->
-- A delta of 2.372016052719695 renders as a rounded percentage (`+237%`),
-  never as the raw float.
-<!-- id: REQ-DASHINT-002.A3 -->
-- `fmtK(-971752)` renders `-972k` (sign preserved, magnitude abbreviated).
-
-<!-- id: REQ-DASHINT-003 -->
-## The session summary endpoint MUST NOT 500 on truncated tool input
-
-`GET /api/claude/session/:id/summary` extracts the skill name from tool-call
-input. The ingester truncates `input_summary` to 400 chars, which yields
-invalid JSON and a `SQLITE_ERROR` from `json_extract`. The query reads the
-untruncated `input_json` column instead and guards every JSON extraction
-with `json_valid()`, so malformed rows degrade to null instead of failing
-the request.
-
-implementations:
-  - server/src/routes/claude.ts:registerClaudeRoutes
-
-## Acceptance
-<!-- id: REQ-DASHINT-003.A1 -->
-- A session containing a Skill tool call whose `input_summary` is truncated
-  (invalid JSON) returns 200 with a summary; the skill name comes from
-  `input_json` when valid.
-<!-- id: REQ-DASHINT-003.A2 -->
-- A row with malformed JSON in both columns contributes null skill data but
-  does not fail the request.
-
-<!-- id: REQ-DASHINT-004 -->
-## The dashboard neighborhood graph MUST NOT draw fabricated edges
-
-The home page's "Recent neighborhood" panel currently invents edges between
-real nodes with `Math.random()`. Edges are either real (fetched from the
-graph API for the displayed node set) or absent — when no real edge data is
-available the panel renders the nodes without connecting lines. No
-randomness is used in any computed().
-
-implementations:
-  - ui/src/pages/dashboard.tsx:DashboardPage
-
-## Acceptance
-<!-- id: REQ-DASHINT-004.A1 -->
-- With live nodes returned from the graph API, every rendered edge
-  corresponds to an edge returned by the server for those nodes.
-<!-- id: REQ-DASHINT-004.A2 -->
-- Rendering the dashboard twice over identical data produces identical
-  edges (deterministic).
-
 <!-- id: REQ-DASHINT-005 -->
 ## Seeded placeholder data MUST be visibly labeled as sample
 
@@ -136,32 +72,10 @@ state with an explicit SAMPLE treatment on the data itself (badge on each
 seeded card/row), not only a dismissible banner, so a screenshot of the page
 cannot be mistaken for live data.
 
-
 ## Acceptance
 <!-- id: REQ-DASHINT-005.A1 -->
 - When the MCP endpoint is unreachable, every displayed seed server carries
   a visible `SAMPLE` marker in addition to the page-level notice.
-
-<!-- id: REQ-DASHINT-006 -->
-## Tips MUST be computed from the primary project's own sessions
-
-The advisory tips cards are mined from the same cross-project transcript
-tables as reflection proposals, and MUST likewise restrict their evidence to
-the primary project's sessions (matching the stored project path in both its
-stored mangled form and its real-path form). The Improvements page for a
-project never advises about files, commands, or sessions that belong to a
-different project.
-
-implementations:
-  - server/src/routes/claude.ts:registerClaudeRoutes
-
-## Acceptance
-<!-- id: REQ-DASHINT-006.A1 -->
-- A wasteful pattern present only in another project's sessions produces no
-  tip card for the primary project.
-<!-- id: REQ-DASHINT-006.A2 -->
-- The same pattern within the primary project's sessions produces its tip,
-  whether the session rows store the project path in real or in mangled form.
 
 <!-- id: REQ-DASHINT-007 -->
 ## Unpriced usage MUST render as unpriced, never as $0.00

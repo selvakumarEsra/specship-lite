@@ -41,7 +41,6 @@ append path, and `link_assert` for post-implement linking. It is distinct from
 existing specs that best match it, scored and ranked over the spec full-text
 index. Its existing modes are unchanged.
 
-implementations:
 - src/mcp/spec-tools.ts:buildSpecSearch
 - src/mcp/spec-tools.ts:handleSpecshipSpec
 

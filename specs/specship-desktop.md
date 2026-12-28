@@ -362,74 +362,6 @@ render a "no criteria yet" hint. Rows whose text is empty are dropped
   is never persisted. With zero rows the editor shows the hint, not an
   empty card.
 
-<!-- id: REQ-DESKTOP-011 -->
-## Saving MUST persist the draft without losing untouched spec content
-
-Save normalizes the working copy (trims title, owner, statement, and
-rationale; drops empty criteria; renumbers), serializes it back into the
-spec's source file, and persists via the dashboard's existing spec write
-API (whole-file overwrite followed by re-index). Because the write
-replaces the whole file, serialization MUST preserve everything the editor
-did not touch — sibling requirements, frontmatter, and embedded id
-markers. On success the panel returns to the read view rendering the
-updated spec. On failure the draft is never lost: a rejected or failed
-write keeps the editor open with the draft intact and surfaces the error
-in the error tokens; a write that succeeds but fails to re-index surfaces
-a "saved but not yet indexed" hint rather than claiming full success.
-
-implementations:
-  - server/src/routes/spec.ts
-
-## Acceptance
-<!-- id: REQ-DESKTOP-011.A1 -->
-- After a successful save, the read view shows the updated values and the
-  source file on disk reflects them, with content outside the edited
-  requirement byte-preserved.
-<!-- id: REQ-DESKTOP-011.A2 -->
-- A failed write (network error or server rejection) keeps the editor open
-  with the draft intact and shows an error using the error tokens.
-<!-- id: REQ-DESKTOP-011.A3 -->
-- A write that succeeds while re-indexing fails shows the "saved but not
-  yet indexed" hint instead of the normal success return.
-<!-- id: REQ-DESKTOP-011.A4 -->
-- The persisted content reflects save-time normalization: trimmed fields,
-  no empty criteria, contiguous A-numbering.
-
-<!-- id: REQ-DESKTOP-012 -->
-## The Specs panel MUST render explicit empty, loading, and error states
-
-> **PARTLY SUPERSEDED 2026-11-04** by REQ-DASHSIMPLE-004.A8 — the
-> no-selection clause and A1 are replaced: with requirements indexed, the
-> empty detail panel only invites picking a requirement and no longer shows
-> the indexing hint or the copyable `specship init -i` command. The loading,
-> error and unknown-state clauses (A2–A4) still apply. Kept for history.
-
-With no spec selected the panel renders a guidance empty state: the spec
-glyph, a "pick a spec from the tree" heading, and an indexing hint carrying
-a copyable `specship init -i` command. While detail data loads, the panel
-renders skeleton shimmer placeholders — never a blank pane. A failed
-detail fetch renders an error state with a retry affordance. Unknown state
-strings in the data render with the neutral info treatment rather than
-throwing. Route-level not-found remains covered by `DASH-SPECDETAIL-DOC`.
-
-implementations:
-  - ui/src/components/spec-detail.tsx:SpecDetail
-
-## Acceptance
-<!-- id: REQ-DESKTOP-012.A1 -->
-- With no selection, the empty state shows the guidance heading and the
-  copyable command. *(Superseded 2026-11-04 by REQ-DASHSIMPLE-004.A8 — the
-  copyable command is removed.)*
-<!-- id: REQ-DESKTOP-012.A2 -->
-- While loading, skeleton blocks render in place of the sections; the
-  panel is never blank.
-<!-- id: REQ-DESKTOP-012.A3 -->
-- A failed fetch renders a visible error with a retry affordance and no
-  unhandled throw.
-<!-- id: REQ-DESKTOP-012.A4 -->
-- A spec or link whose state string is unrecognized renders with the info
-  tokens instead of crashing the panel.
-
 <!-- id: REQ-DESKTOP-013 -->
 ## Interactive controls MUST take their visible states from the shared state tokens
 
@@ -543,125 +475,6 @@ never as a routine flash on selection.
 - With a statement body an order of magnitude longer than the design
   sample, keystrokes still echo without visible lag.
 
-<!-- id: REQ-DESKTOP-017 -->
-## The SPA MUST live in a standalone `ui` module with a lean, registry-safe dependency footprint
-
-The app is a React single-page application in its own top-level module
-`ui/` at the repository root, built to static assets that the dashboard
-server serves — no separate UI process. Runtime dependencies are limited to react and
-react-dom. Charts, icons, sparklines, and the graph canvas render with the
-module's own SVG components, ported from the design bundle's `charts.jsx`,
-`icons.jsx`, and `graph.jsx` — no third-party chart, component, or CSS
-framework. Every dependency (including build tooling) MUST install from a
-mirrored private npm registry: no install-time network access outside the
-registry, no install-time source compilation. The built app MUST make zero
-runtime requests to external origins — fonts and scripts are bundled or
-self-hosted, replacing the snapshot's CDN references.
-
-implementations:
-  - ui/src/App.tsx:App
-  - ui/src/components/charts.tsx:Sparkline
-  - ui/src/components/icons.tsx:Icon
-  - ui/src/components/graph.tsx:GraphCanvas
-  - scripts/check-ui-deps.mjs:assertRuntimeDepsAllowlist
-  - scripts/check-ui-deps.mjs:assertNoExternalOrigins
-  - server/src/server.ts:resolveDefaultWebDir
-
-## Acceptance
-<!-- id: REQ-DESKTOP-017.A1 -->
-- The `ui` module builds to static assets with a single npm script, and
-  the dashboard server serves the built app with no second process or
-  port.
-<!-- id: REQ-DESKTOP-017.A2 -->
-- The module's runtime dependency list is exactly react and react-dom;
-  charts, icons, and the graph render from the module's own SVG
-  components.
-<!-- id: REQ-DESKTOP-017.A3 -->
-- A clean install of the module completes against a registry mirror with
-  no network access outside the registry and no source-compilation step.
-<!-- id: REQ-DESKTOP-017.A4 -->
-- The built app makes zero requests to external origins at runtime — all
-  fonts, scripts, and styles load from the app's own origin.
-<!-- id: REQ-DESKTOP-017.A5 -->
-- Introducing a runtime dependency beyond the allowlist fails the build's
-  dependency check.
-
-<!-- id: REQ-DESKTOP-018 -->
-## The app shell MUST render the sidebar, status strip, and top bar per the snapshot, with deep-linkable routes
-
-> **SUPERSEDED 2026-11-04** by REQ-DASHSIMPLE-001 — sidebar layout replaced by the agent-agnostic navigation.
-
-> **SUPERSEDED 2026-11-04 (theme only)** by REQ-DASHTHEME-003 — the theme toggle and light theme are retired; the dashboard is dark-only.
-
-The sidebar renders two collapsible groups — Project (Dashboard, Graph,
-Specs, Drift queue, Runs) and Claude Code (Sessions, Heatmap, Costs,
-Compare projects, Memory, MCP, Tips) — plus Design system and Settings
-pinned at the bottom, with live count badges (drift count on Drift queue,
-running-run count on Runs, non-info tip count on Tips) and a collapse
-mode that reduces it to an icon rail. The status strip carries the
-project switcher (all indexed projects with per-project drift badges),
-live node/edge/drift counts, index freshness, and a refresh control. The
-top bar carries the sidebar toggle, a search affordance that opens the
-command palette, and the theme toggle. Every screen has its own routed,
-deep-linkable URL; the active nav item renders the accent-bar treatment.
-Theme (dark / light / system) and nav collapse state persist across
-sessions.
-
-implementations:
-  - ui/src/App.tsx:App
-  - ui/src/App.tsx:Sidebar
-  - ui/src/App.tsx:NavItem
-  - ui/src/App.tsx:ProjectSwitcher
-  - ui/src/App.tsx:StatusStrip
-  - ui/src/App.tsx:TopBar
-  - ui/src/components/command-palette.tsx:CommandPalette
-  - server/src/routes/projects.ts:attachDriftCounts
-
-## Acceptance
-<!-- id: REQ-DESKTOP-018.A1 -->
-- Every screen is reachable from the sidebar; the active item shows the
-  accent-bar treatment; badges show live counts and disappear at zero.
-<!-- id: REQ-DESKTOP-018.A2 -->
-- Loading a screen's URL directly renders that screen — deep links
-  survive reload and are shareable.
-<!-- id: REQ-DESKTOP-018.A3 -->
-- The status strip's counts match the backend status API, and refresh
-  re-fetches them and updates the freshness label.
-<!-- id: REQ-DESKTOP-018.A4 -->
-- The theme toggle switches dark/light immediately, persists across
-  reload, and in system mode follows the OS preference.
-<!-- id: REQ-DESKTOP-018.A5 -->
-- Sidebar collapse and group open/closed states persist across reload.
-
-<!-- id: REQ-DESKTOP-019 -->
-## The command palette and keyboard shortcuts MUST work app-wide
-
-The palette opens with the platform command-key + K, searches pages, graph
-nodes, spec requirements, and recent prompts from live data as the user
-types, and navigates to the selection on Enter. Escape closes it without
-navigating. Command-key + 1–7 jumps to the first seven nav items. The
-g-then-g / g-then-s / g-then-d chords navigate to Graph, Specs, and the
-Drift queue, and are suppressed while focus is in an editable field.
-
-implementations:
-  - ui/src/components/command-palette.tsx:CommandPalette
-  - ui/src/hooks.ts:useGlobalShortcuts
-  - server/src/routes/claude.ts:registerClaudeRoutes
-
-## Acceptance
-<!-- id: REQ-DESKTOP-019.A1 -->
-- The palette opens on the shortcut, filters across all four result types
-  as typed, and Enter navigates to the selected result.
-<!-- id: REQ-DESKTOP-019.A2 -->
-- Arrow keys move the palette selection; Escape closes without
-  navigating.
-<!-- id: REQ-DESKTOP-019.A3 -->
-- Chords never fire while typing in an input, textarea, or the chat
-  composer.
-<!-- id: REQ-DESKTOP-019.A4 -->
-- On a project with an empty index the palette shows its "no matches"
-  state, not an error.
-
 <!-- id: REQ-DESKTOP-020 -->
 ## The Dashboard screen MUST render the overview modules per the snapshot with live data
 
@@ -688,37 +501,6 @@ backend data and follows the shared loading / empty / error pattern
 - With no ingested transcript data, cost modules render explicit guidance
   toward enabling ingest rather than zeros presented as truth.
 
-<!-- id: REQ-DESKTOP-021 -->
-## The Graph screen MUST render the interactive knowledge graph with a selection detail rail
-
-The graph canvas renders the live indexed graph with force and
-hierarchical layouts, edge-type filters, and nodes colored by kind using
-the node color tokens on the dot-grid canvas. Selecting a node opens the
-detail rail: callers, callees, linked specs, linked code, and the
-workflow-gated Implement affordance (REQ-DESKTOP-005's contract). A focus
-query parameter deep-links to a node — the command palette, Show in
-graph, and Reveal all land here. An overview module surfaces
-most-connected and anchored nodes.
-
-implementations:
-  - ui/src/pages/graph.tsx:GraphPage
-  - ui/src/components/graph-rail.tsx:GraphDetailRail
-  - ui/src/components/graph.tsx:forceLayout
-
-## Acceptance
-<!-- id: REQ-DESKTOP-021.A1 -->
-- The canvas renders live nodes and edges colored by kind token; layout
-  and edge-type toggles re-render without a page reload.
-<!-- id: REQ-DESKTOP-021.A2 -->
-- Selecting a node populates the rail with its callers, callees, and
-  linked specs; empty lists render their explicit "No callers" / "No
-  callees" states.
-<!-- id: REQ-DESKTOP-021.A3 -->
-- Navigating with a focus parameter centers and highlights that node.
-<!-- id: REQ-DESKTOP-021.A4 -->
-- An unindexed or empty project renders the guidance empty state, not a
-  blank canvas.
-
 <!-- id: REQ-DESKTOP-022 -->
 ## The Specs screen shell and Drift queue MUST render the live spec inventory
 
@@ -730,7 +512,6 @@ detail contract (REQ-DESKTOP-001…016). The Drift queue screen lists every
 drifted, broken, and orphaned link with its axis pill and the
 workflow-gated repair actions (REQ-DESKTOP-005), and its count matches the
 sidebar badge.
-
 
 ## Acceptance
 <!-- id: REQ-DESKTOP-022.A1 -->
@@ -745,32 +526,6 @@ sidebar badge.
 <!-- id: REQ-DESKTOP-022.A4 -->
 - The sidebar Drift-queue badge equals the queue's row count.
 
-<!-- id: REQ-DESKTOP-023 -->
-## The Workflows and Runs screens MUST render live workflow executions with gate actions
-
-The Workflows screen lists the available workflow definitions with a
-launch affordance. The Runs screen lists recent executions (status,
-duration, model, cost, when); opening a run renders its node graph with
-per-node progression and cost, the run event stream, and run-total cost.
-A run paused at an approval gate exposes Approve and Reject; a running
-run exposes Cancel; completed runs expose Inspect artifacts.
-
-implementations:
-  - ui/src/pages/workflows.tsx:WorkflowsPage
-  - ui/src/pages/runs.tsx:RunsPage
-  - ui/src/components/run-detail.tsx:RunDetail
-
-## Acceptance
-<!-- id: REQ-DESKTOP-023.A1 -->
-- The runs list renders live executions with status pills; opening one
-  shows its node progression and event stream.
-<!-- id: REQ-DESKTOP-023.A2 -->
-- Approve and Reject on a gate-paused run call the engine and the run
-  advances or revises accordingly.
-<!-- id: REQ-DESKTOP-023.A3 -->
-- A failed run surfaces its failure state and error context; an empty
-  run history renders an explicit empty state.
-
 <!-- id: REQ-DESKTOP-024 -->
 ## The Claude Code analytics screens MUST render ingested transcript data per the snapshot
 
@@ -783,7 +538,6 @@ cost series with by-model and cache-effectiveness breakdowns; the
 cross-project comparison table; and the tips list with severity grouping
 and Apply / Dismiss. Model and project filters apply across these
 screens.
-
 
 ## Acceptance
 <!-- id: REQ-DESKTOP-024.A1 -->
@@ -808,7 +562,6 @@ CLAUDE.md files and their imports) with per-file scope, line count, and
 modified time; renders the composed effective-memory view; and offers
 copy-contents and reload actions.
 
-
 ## Acceptance
 <!-- id: REQ-DESKTOP-025.A1 -->
 - Real memory files on disk render with scope, line count, and modified
@@ -820,37 +573,6 @@ copy-contents and reload actions.
 - Reload re-reads from disk and reflects external edits.
 <!-- id: REQ-DESKTOP-025.A4 -->
 - A machine with no memory files renders the explicit empty state.
-
-<!-- id: REQ-DESKTOP-026 -->
-## The MCP screen MUST render the configured MCP servers with live status
-
-> **SUPERSEDED 2026-11-04** by REQ-DASHSIMPLE-001 — the MCP screen is removed. Kept for history.
-
-The screen inventories MCP servers from the machine's client
-configurations with per-server status (connected, active, idle, failed,
-disabled), configuration detail, call statistics, and an example call;
-enable/disable round-trips to the owning configuration file with
-confirmation; Add server opens guided configuration. Decided: the
-inventory reads Claude Code's configuration surfaces only
-(`~/.claude.json` and the project's `.mcp.json`) — no Claude
-Desktop/Cursor readers, per this fork's Claude-Code-only house rule; the
-snapshot's multi-client column renders only the Claude Code client.
-
-implementations:
-  - server/src/routes/mcp.ts:deriveState
-
-## Acceptance
-<!-- id: REQ-DESKTOP-026.A1 -->
-- Configured servers render from the real configuration files with live
-  status pills.
-<!-- id: REQ-DESKTOP-026.A2 -->
-- A server's detail shows its configuration and call statistics.
-<!-- id: REQ-DESKTOP-026.A3 -->
-- Enable / disable writes the configuration change after confirmation
-  and reflects the new state.
-<!-- id: REQ-DESKTOP-026.A4 -->
-- An unreachable or crashing server renders the failed treatment, never a
-  blank screen or crash.
 
 <!-- id: REQ-DESKTOP-027 -->
 ## The Chat screen MUST render the project chat wired to the server's chat API
@@ -880,131 +602,6 @@ authoritative for answer semantics.
 - A chat backend failure renders an error bubble and preserves the
   composer's unsent text.
 
-<!-- id: REQ-DESKTOP-028 -->
-## The Settings and Design system screens MUST render live configuration and the token gallery
-
-> **SUPERSEDED 2026-11-04 (theme setting only)** by REQ-DASHTHEME-003 — Settings → Appearance no longer offers a theme choice, and the Design system gallery (A4) now renders the dark theme only; density, boot animation and the rest of the requirement still apply.
-
-> **SUPERSEDED 2026-11-04 (transcript-ingest toggle only)** by REQ-DASHSIMPLE-001 — the agent-named Claude Code section and its ingest toggle are removed from Settings (A2); the server's `/api/config` route is unchanged.
-
-Settings renders Appearance (theme, density, boot animation), Backend
-information, the Claude Code section (transcript-ingest toggle), Editor
-preferences, and About (real version and backend identity). The Design
-system screen renders the living token gallery — type scale, buttons in
-every state, pills, and semantic colors — sourced from the shared tokens.
-
-implementations:
-  - ui/src/pages/settings.tsx:SettingsPage
-  - ui/src/pages/designsystem.tsx:DesignSystemPage
-  - server/src/routes/config.ts:registerConfigRoutes
-
-## Acceptance
-<!-- id: REQ-DESKTOP-028.A1 -->
-- Appearance changes apply immediately and persist across reload.
-<!-- id: REQ-DESKTOP-028.A2 -->
-- **SUPERSEDED 2026-11-04** by REQ-DASHSIMPLE-001 (A7) — Settings no longer
-  offers the agent-specific transcript-ingest toggle.
-  The transcript-ingest toggle round-trips to the server's configuration
-  and analytics screens react to its state.
-<!-- id: REQ-DESKTOP-028.A3 -->
-- About shows the real product version and active database backend.
-<!-- id: REQ-DESKTOP-028.A4 -->
-- The Design system gallery renders every documented control state from
-  the shared tokens in both themes.
-
-<!-- id: REQ-DESKTOP-029 -->
-## The backend MUST be the existing TypeScript dashboard server, extended with the missing JSON APIs
-
-Decided: TypeScript, not a second stack. The SPA consumes the dashboard
-server's JSON API from the same origin; where a screen needs data the
-server does not yet expose (run gate actions, chat, analytics, memory,
-MCP inventory), the endpoint is added to the same server. No Python
-runtime, no second server process, and no cross-origin configuration are
-introduced. Layout: the server lives in a clean top-level `server/`
-module beside `ui/` — the `packages/` nesting is dissolved as part of
-this work, and its remaining residents (the SSR-era e2e package, the npm
-shim) are relocated or retired with it.
-
-implementations:
-  - server/src/server.ts:createServer
-  - server/src/routes/status.ts:registerStatusRoutes
-  - server
-
-## Acceptance
-<!-- id: REQ-DESKTOP-029.A1 -->
-- Every screen's data loads from the dashboard server's endpoints on the
-  app's own origin.
-<!-- id: REQ-DESKTOP-029.A2 -->
-- One CLI invocation serves both the API and the built SPA on a single
-  port.
-<!-- id: REQ-DESKTOP-029.A3 -->
-- The product introduces no second language runtime; new endpoints are
-  TypeScript in the existing server.
-<!-- id: REQ-DESKTOP-029.A4 -->
-- Every new endpoint lands with tests following the server's existing
-  test conventions.
-<!-- id: REQ-DESKTOP-029.A5 -->
-- The repository exposes `ui/` and `server/` as sibling top-level
-  modules; no dashboard code remains under `packages/`.
-
-<!-- id: REQ-DESKTOP-030 -->
-## Every surface MUST render live data or an explicitly labeled sample state — never silent mock
-
-Screens bind to live APIs. Where a data domain's backend is not yet
-implemented, the affected module renders in sample mode with a visible
-SAMPLE badge — the design bundle's mock dataset is never silently
-presented as real, and is excluded from the production build. A failed
-API call renders the module-level error-with-retry treatment while the
-rest of the screen stays functional.
-
-implementations:
-  - ui/src/components/ui.tsx:SampleBadge
-  - scripts/check-ui-deps.mjs:assertNoMockDataset
-  - ui/src/components/dashboard-modules.tsx:Module
-
-## Acceptance
-<!-- id: REQ-DESKTOP-030.A1 -->
-- On a project with a live index and ingested transcripts, no SAMPLE
-  badge appears on any screen backed by a real endpoint.
-<!-- id: REQ-DESKTOP-030.A2 -->
-- Every module without a real backend shows the SAMPLE badge.
-<!-- id: REQ-DESKTOP-030.A3 -->
-- A failing endpoint degrades only its module to the error-with-retry
-  treatment; sibling modules keep rendering.
-<!-- id: REQ-DESKTOP-030.A4 -->
-- The production bundle contains no copy of the design bundle's mock
-  dataset.
-
-<!-- id: REQ-DESKTOP-031 -->
-## The app MUST meet its performance budgets — no slowness, no sluggishness
-
-Initial JavaScript payload at most 250 KB gzipped, enforced at build
-time. First load renders an interactive Dashboard in under one second
-against a local server. Switching screens renders in under 100
-milliseconds with no network waterfall — screen data is prefetched or
-cached, and repeat visits within a session render from cache. Graph and
-heatmap interactions (pan, zoom, hover) sustain smooth motion on a
-repo-scale index; any main-thread stall over 200 milliseconds during
-interaction is a failure.
-
-implementations:
-  - scripts/check-ui-deps.mjs:assertInitialJsBudget
-  - ui/src/hooks.ts:useApi
-  - ui/src/components/graph.tsx:forceLayout
-
-## Acceptance
-<!-- id: REQ-DESKTOP-031.A1 -->
-- The build fails when the gzipped initial JS payload exceeds the budget.
-<!-- id: REQ-DESKTOP-031.A2 -->
-- Cold load to interactive Dashboard completes in under one second
-  against a local server with a real indexed project.
-<!-- id: REQ-DESKTOP-031.A3 -->
-- Screen switches render within their budget and issue no duplicate
-  fetches for data already cached this session.
-<!-- id: REQ-DESKTOP-031.A4 -->
-- Graph pan/zoom on a repo-scale index produces no main-thread stall
-  over 200 milliseconds.
-
 <!-- id: REQ-DESKTOP-032 -->
 ## An end-to-end suite MUST drive the built app against a real server
 
@@ -1017,14 +614,6 @@ persistence, and open the command palette and navigate. The suite runs
 headless via an npm script and its failure fails the build.
 
 implementations:
-  - server/src/cli.ts:parseArgs
-  - e2e/tests/screens-render.spec.ts
-  - e2e/tests/spec-edit-save.spec.ts
-  - e2e/tests/theme-palette.spec.ts
-  - e2e/tests/dashboard-detail-nav.spec.ts
-  - e2e/tests/dashboard-data.spec.ts
-  - e2e/scripts/prepare-and-serve.mjs
-  - e2e/lib/screens.mjs
   - src/bin/specship.ts
   - .github/workflows/e2e.yml
   - .github/workflows/release.yml
@@ -1055,8 +644,6 @@ document. Retiring the surface also retires or re-links the sibling SSR
 spec documents so the removal does not fill the drift queue.
 
 implementations:
-  - server/src/server.ts:createServer
-  - server/src/cli.ts
   - src/bin/specship.ts
 
 ## Acceptance
@@ -1073,34 +660,3 @@ implementations:
 - After retirement, the spec funnel shows no needs-attention entries
   caused by the removal — the SSR documents' links are retired or
   re-attached, not left orphaned.
-
-<!-- id: REQ-DESKTOP-034 -->
-## The shell MUST show the running product version at the bottom-left of the sidebar
-
-The dashboard shell displays the running SpecShip product version at the
-bottom-left of the sidebar, below the Settings entry, so a user can see at a
-glance which release the dashboard is on. The value is the real
-`@specship/specship` version resolved by the server at runtime (the same source
-the About view uses), never a hard-coded or build-time-baked string. It renders
-as `v<version>` when the sidebar is expanded and in a compact form when the
-sidebar is collapsed. Until the version has loaded — or when it is unavailable
-(no project/status yet) — the slot renders nothing rather than a broken or
-placeholder version.
-
-implementations:
-  - ui/src/App.tsx:Sidebar
-  - ui/src/App.tsx:App
-  - server/src/product-version.ts:productVersion
-
-## Acceptance
-<!-- id: REQ-DESKTOP-034.A1 -->
-- When the status has loaded, the sidebar's bottom-left shows the server-provided
-  product version rendered as `v<version>`.
-<!-- id: REQ-DESKTOP-034.A2 -->
-- The displayed version is the server's real `@specship/specship` version at
-  runtime, not a hard-coded or build-time constant baked into the SPA.
-<!-- id: REQ-DESKTOP-034.A3 -->
-- Before the version has loaded, or when it is unavailable, the slot renders
-  nothing — no broken or placeholder version string.
-<!-- id: REQ-DESKTOP-034.A4 -->
-- Collapsing the sidebar keeps the version visible in a compact form.

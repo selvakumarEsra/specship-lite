@@ -63,6 +63,7 @@ export class PromptRunner implements NodeRunner {
     }
     const { bin, args } = built;
     const binName = path.basename(bin);
+    for (const warning of built.warnings ?? []) ctx.emitEvent?.('agent_message', { text: `[specship] ${warning}`, warning: true });
 
     const logPath = path.join(ctx.logsDir, `${ctx.runId}-${node.id}.jsonl`);
 

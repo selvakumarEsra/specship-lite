@@ -7,7 +7,11 @@
  * system prompt leads the stdin prompt.
  */
 
+import { ReadOnlySpecShipTools } from '../../mcp/readonly-tools';
+import * as fs from 'fs';
+import * as path from 'path';
 import { geminiMcpToolName, probeGeminiVersion } from './gemini-version';
+import type { PromptNode } from '../schemas/workflow';
 import { EmitFn, HeadlessAgent, HeadlessInvocation, StreamParseState, TokenCounts, parseJsonLine, summarizeToolInput } from './types';
 
 /** Claude-form built-in tool names → Gemini CLI 0.28 tool names. */
@@ -149,6 +153,11 @@ export function readGeminiTokenStats(stats: unknown): TokenCounts | undefined {
 export function handleGeminiStreamLine(line: string, emit: EmitFn, state: StreamParseState): void {
   const e = parseJsonLine(line);
   if (!e) return;
+  // agy keys its events `event`; Gemini CLI keys them `type` (REQ-AGY-003).
+  if (typeof e.event === 'string') {
+    handleAgyStreamEvent(e, emit, state);
+    return;
+  }
   switch (e.type) {
     case 'init':
       state.sawStream = true;
@@ -185,6 +194,163 @@ export function handleGeminiStreamLine(line: string, emit: EmitFn, state: Stream
   }
 }
 
+/** The two CLIs that can drive the Gemini agent (AGY-DOC). */
+export type GeminiDriver = 'gemini' | 'agy';
+
+/** True when an executable named `name` is on `env.PATH`. */
+export function isOnPath(name: string, env: NodeJS.ProcessEnv): boolean {
+  const exts = process.platform === 'win32' ? (env.PATHEXT ?? '.EXE;.CMD;.BAT').split(';') : [''];
+  for (const dir of (env.PATH ?? '').split(path.delimiter)) {
+    if (!dir) continue;
+    for (const ext of exts) {
+      try {
+        const p = path.join(dir, name + ext);
+        if (fs.statSync(p).isFile()) {
+          if (process.platform !== 'win32') fs.accessSync(p, fs.constants.X_OK);
+          return true;
+        }
+      } catch {
+        // not here
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Which CLI runs a step, and its binary (REQ-AGY-001): an explicit
+ * `SPECSHIP_GEMINI_DRIVER`, then an explicit binary override, then `gemini`
+ * on PATH (it wins when both are installed — the enterprise CLI), then `agy`
+ * on PATH, else `gemini` so the spawn error names the expected binary.
+ */
+export function resolveGeminiDriver(env: NodeJS.ProcessEnv): { driver: GeminiDriver; bin: string } | { error: string } {
+  const geminiBin = env.SPECSHIP_GEMINI_BIN || 'gemini';
+  const agyBin = env.SPECSHIP_AGY_BIN || 'agy';
+  const explicit = env.SPECSHIP_GEMINI_DRIVER?.trim().toLowerCase();
+  if (explicit) {
+    if (explicit === 'gemini') return { driver: 'gemini', bin: geminiBin };
+    if (explicit === 'agy') return { driver: 'agy', bin: agyBin };
+    return { error: `SPECSHIP_GEMINI_DRIVER="${env.SPECSHIP_GEMINI_DRIVER}" is not a known driver (use gemini or agy)` };
+  }
+  if (env.SPECSHIP_GEMINI_BIN) return { driver: 'gemini', bin: geminiBin };
+  if (env.SPECSHIP_AGY_BIN) return { driver: 'agy', bin: agyBin };
+  if (isOnPath('gemini', env)) return { driver: 'gemini', bin: geminiBin };
+  if (isOnPath('agy', env)) return { driver: 'agy', bin: agyBin };
+  return { driver: 'gemini', bin: geminiBin };
+}
+
+/**
+ * A step's agy invocation (REQ-AGY-002). agy takes the prompt as the
+ * `--print` argument and reads nothing from stdin; it has no allowed-tools
+ * flag, so an allowlist is reported as unenforced rather than silently dropped.
+ */
+/** The largest prompt agy can take as its one `--print` argument (REQ-AGY-002.A6). */
+export function agyPromptLimit(platform: NodeJS.Platform): number {
+  return platform === 'win32' ? 30_000 : 120_000;
+}
+
+export function buildAgyInvocation(node: PromptNode, env: NodeJS.ProcessEnv, bin = env.SPECSHIP_AGY_BIN || 'agy'): HeadlessInvocation | { error: string } {
+  if (node.denied_tools && node.denied_tools.length > 0) {
+    return { error: `denied_tools (${node.denied_tools.join(', ')}) cannot be enforced on agy — it has no deny flag` };
+  }
+  let prompt = node.systemPromptAppend ? `${node.systemPromptAppend.trimEnd()}\n\n---\n\n${node.prompt}` : node.prompt;
+  // agy shows every tool and ends the turn on a denied call, where Gemini CLI
+  // hides unlisted tools; so name what this step may call (REQ-AGY-002.A5).
+  const listed = node.allowed_tools ?? [];
+  if (listed.length > 0) {
+    const writers = listed.filter((t) => t.startsWith('specship_') && !ReadOnlySpecShipTools.includes(t));
+    prompt +=
+      `\n\n---\n\nTool limits for this step: of SpecShip's tools you may call only the read-only ones (${ReadOnlySpecShipTools.join(', ')})` +
+      `${writers.length ? ` and ${writers.join(', ')}` : ''}. Calling any other SpecShip tool is denied and ends this step as a failure.`;
+  }
+  // agy reads the prompt only from this one argument, and the OS caps an
+  // argument (Linux 128 KiB per argument, Windows ~32 KiB per command line).
+  // Refuse clearly rather than fail the spawn with E2BIG (REQ-AGY-002.A6).
+  const limit = agyPromptLimit(process.platform);
+  const size = process.platform === 'win32' ? prompt.length : Buffer.byteLength(prompt, 'utf8');
+  if (size > limit) {
+    return { error: `step ${node.id}'s prompt is ${size} ${process.platform === 'win32' ? 'characters' : 'bytes'}, over the ${limit} agy can take as one argument on this system; run this step on Gemini CLI, which reads the prompt from stdin` };
+  }
+  const args = ['--print', prompt, '--output-format', 'stream-json', '--mode', 'auto'];
+  // Headless agy auto-denies MCP tools without an allow rule (REQ-AGY-002.A4);
+  // `--settings` is session-only, so the user's agy settings stay untouched.
+  // agy shows the agent every tool and ends the turn on a denial, so the
+  // read-only tools are always allowed; only writers must be listed.
+  const allowed = listed;
+  const mcpRules = allowed.length === 0
+    ? ['mcp(specship/*)']
+    : [...new Set([...ReadOnlySpecShipTools, ...allowed.filter((t) => t.startsWith('specship_'))])].map((t) => `mcp(specship/${t})`);
+  // A linked worktree's `.git` is a pointer file agy refuses to read without a
+  // rule, ending the turn; the relative rule names only that one file.
+  args.push('--settings', JSON.stringify({ permissions: { allow: [...mcpRules, 'read_file(.git)'] } }));
+  const model = env.SPECSHIP_AGY_MODEL?.trim();
+  if (model) args.push('--model', model);
+  const warnings: string[] = [];
+  const builtins = allowed.filter((t) => !t.startsWith('specship_'));
+  if (builtins.length > 0) {
+    warnings.push(`agy has no flag to restrict its built-in tools, so step ${node.id}'s allowlist (${builtins.join(', ')}) is not enforced; use Gemini CLI where it must be`);
+  }
+  return { bin, args, stdin: '', ...(warnings.length ? { warnings } : {}) };
+}
+
+/** agy `usage` → token counts (REQ-AGY-003.A2); thinking tokens count as output. */
+function readAgyUsage(usage: unknown): TokenCounts | undefined {
+  if (!isRecord(usage)) return undefined;
+  const input = count(usage.input_tokens);
+  const out = count(usage.output_tokens);
+  const thinking = count(usage.thinking_tokens);
+  const output = out === undefined && thinking === undefined ? undefined : sum(out, thinking);
+  return compact({ input, output, total: count(usage.total_tokens), cached: count(usage.cache_read_tokens) });
+}
+
+/** Fold one agy stream-json event (init / step_update / result) into the step (REQ-AGY-003). */
+export function handleAgyStreamEvent(e: Record<string, unknown>, emit: EmitFn, state: StreamParseState): void {
+  switch (e.event) {
+    case 'init':
+      state.sawStream = true;
+      break;
+    case 'step_update': {
+      state.sawStream = true;
+      const u = e.step_update;
+      if (!isRecord(u)) break;
+      if (u.step_type === 'agent_response' && typeof u.text_delta === 'string' && u.text_delta) {
+        state.assistantText += u.text_delta;
+        if (u.text_delta.trim()) emit('agent_message', { text: u.text_delta });
+      } else if (u.step_type === 'tool' && u.state === 'ACTIVE') {
+        const info = isRecord(u.tool_info) ? u.tool_info : {};
+        // agy capitalises parameter names (`Path`, `CommandLine`); lower them so the summary finds them.
+        const params = isRecord(info.parameters)
+          ? Object.fromEntries(Object.entries(info.parameters).map(([k, v]) => [k.toLowerCase(), v]))
+          : info.parameters;
+        emit('tool_called', { name: u.tool_name ?? info.name, input: summarizeToolInput(params) });
+      }
+      break;
+    }
+    case 'result': {
+      state.sawStream = true;
+      const r = e.result;
+      if (!isRecord(r)) break;
+      if (typeof r.response === 'string' && r.response.trim()) state.resultText = r.response.trim();
+      const secs = r.duration_seconds;
+      if (typeof secs === 'number' && Number.isFinite(secs) && secs >= 0) state.durationMs = Math.round(secs * 1000);
+      const tokens = readAgyUsage(r.usage);
+      if (tokens) state.tokens = tokens;
+      if (typeof r.status === 'string' && r.status.toUpperCase() !== 'SUCCESS') {
+        state.failure = typeof r.error === 'string' && r.error ? r.error : `agy reported status ${r.status}`;
+      } else if (!(typeof r.response === 'string' && r.response.trim())) {
+        // REQ-AGY-003.A4: an empty SUCCESS is what agy prints after auto-denying a tool.
+        const denied = Array.isArray(r.denied_actions)
+          ? r.denied_actions.map((d) => (isRecord(d) && typeof d.action === 'string' ? d.action : '')).filter(Boolean)
+          : [];
+        state.failure = denied.length
+          ? `agy finished without a response after denying ${[...new Set(denied)].join(', ')} in headless mode (see the step log)`
+          : 'agy finished without a response — most likely a tool was auto-denied in headless mode (see the step log)';
+      }
+      break;
+    }
+  }
+}
+
 export const geminiHeadlessAgent: HeadlessAgent = {
   id: 'gemini',
   displayName: 'Gemini CLI',
@@ -195,6 +361,9 @@ export const geminiHeadlessAgent: HeadlessAgent = {
   // SessionStart is shared with Claude Code, so it is deliberately absent.
   exclusiveHookEvents: ['BeforeAgent', 'BeforeTool', 'AfterTool'],
   build(node, config, env): HeadlessInvocation | { error: string } {
+    const driver = resolveGeminiDriver(env);
+    if ('error' in driver) return driver;
+    if (driver.driver === 'agy') return buildAgyInvocation(node, env, driver.bin);
     if (node.denied_tools && node.denied_tools.length > 0) {
       return { error: `denied_tools (${node.denied_tools.join(', ')}) cannot be enforced on Gemini CLI — it has no deny flag` };
     }
@@ -208,7 +377,7 @@ export const geminiHeadlessAgent: HeadlessAgent = {
     const stdin = node.systemPromptAppend
       ? `${node.systemPromptAppend.trimEnd()}\n\n---\n\n${node.prompt}`
       : node.prompt;
-    return { bin: env.SPECSHIP_GEMINI_BIN ?? 'gemini', args, stdin };
+    return { bin: driver.bin, args, stdin };
   },
   handleLine: handleGeminiStreamLine,
 };

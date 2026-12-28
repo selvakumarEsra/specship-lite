@@ -12,6 +12,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { execFileSync } from 'child_process';
+import { mainCheckoutOfWorktree } from '../directory';
 
 export const WORK_STATES = ['idle', 'speccing', 'approved', 'building', 'awaiting-final', 'shipped'] as const;
 export type WorkStateName = (typeof WORK_STATES)[number];
@@ -91,6 +92,10 @@ export class WorkStateError extends Error {
  * build stages run) it is the main checkout — the one holding `.specship/`.
  */
 export function resolveWorkRoot(start: string): string {
+  // A linked worktree's own `.specship/` (the build's temporary index, or a
+  // tracked `.specship/workflows/`) never owns the work state (REQ-GATE-010.A3).
+  const linkedMain = mainCheckoutOfWorktree(start);
+  if (linkedMain && fs.existsSync(path.join(linkedMain, '.specship'))) return linkedMain;
   if (fs.existsSync(path.join(start, '.specship'))) return start;
   try {
     const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], {

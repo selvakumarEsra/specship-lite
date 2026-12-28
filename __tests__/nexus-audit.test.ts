@@ -366,7 +366,20 @@ async function reqBase005A3(): Promise<void> {
   expect(auditHasGaps(JSON.parse(clean.stdout))).toBe(false);
 }
 
+async function reqBase005A4(): Promise<void> {
+  const lock = path.join(tmp, 'small-lock.json');
+  const tooling = path.join(tmp, 'tools.json');
+  fs.writeFileSync(lock, JSON.stringify({ lockfileVersion: 3, packages: { '': {}, 'node_modules/left-pad': { version: '1.3.0' } } }));
+  fs.writeFileSync(tooling, JSON.stringify({ tools: [{ ecosystem: 'maven', name: 'net.jqwik:jqwik', version: '1.9.2' }] }));
+  const r = await runCli(['nexus', 'audit', '--path', tmp, '--lockfile', lock, '--tooling', tooling, '--out', path.join(tmp, 'o')], cliEnv());
+  expect(r.status, r.stderr).toBe(0);
+  expect(r.stdout).toMatch(/Nexus is not configured, so nothing was checked.*optional.*specship nexus connect/s);
+  expect(r.stdout).not.toMatch(/Nexus holds every checked item/);
+  expect(r.stdout).toMatch(/No item was checked/);
+}
+
 describe('BASE-DOC — Nexus audit', () => {
+  it('REQ-BASE-005.A4: with no Nexus configured the report says so and claims nothing', reqBase005A4);
   it('REQ-BASE-001.A1: nexus-tooling.json names each language\'s test tooling at an exact version and ships', reqBase001A1);
   it('REQ-BASE-001.A2: a bad tooling entry is refused naming the entry', reqBase001A2);
   it('REQ-BASE-002.A1: a v3 lockfile lists each package version once with dev and optional marks', reqBase002A1);

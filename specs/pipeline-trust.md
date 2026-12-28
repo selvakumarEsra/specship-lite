@@ -134,7 +134,6 @@ implementations:
   - src/spec-quality/readiness.ts:assessReadiness
   - src/spec-quality/readiness.ts:formatEvidencePlan
   - src/workflows/defaults/spec-implement.yaml
-  - src/workflows/defaults/spec-implement-mixed.yaml
 
 verifies:
   - __tests__/spec-readiness.test.ts:readySpecPrintsEvidencePlan
@@ -168,7 +167,6 @@ implementations:
   - src/spec-quality/postcheck.ts:runPostcheck
   - src/spec-quality/postcheck.ts:checkVerifiesCoverage
   - src/workflows/defaults/spec-implement.yaml
-  - src/workflows/defaults/spec-implement-mixed.yaml
 
 verifies:
   - __tests__/spec-postcheck.test.ts:titleStringVerifiesFails
@@ -211,7 +209,6 @@ implementations:
   - src/workflows/runners/bash.ts:BashRunner.run
   - src/workflows/executor.ts:WorkflowExecutor
   - src/workflows/defaults/spec-implement.yaml
-  - src/workflows/defaults/spec-implement-mixed.yaml
 
 verifies:
   - __tests__/workflow-durable-evidence.test.ts:failedBashKeepsOutputTail

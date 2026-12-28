@@ -54,7 +54,6 @@ exposed, and a needs-attention count), then the configured servers split into
 **Global** and **Project** groups. Each group is omitted when it has no servers.
 Each server appears as a clickable row that opens its detail view.
 
-
 ## Acceptance
 <!-- id: REQ-MCP-001.A1 -->
 - The header MUST show the title "MCP servers" with a subtitle describing global + project scope, plus a Reload action and an Add-server action.
@@ -74,7 +73,6 @@ A server row shows the server's icon with a status dot, its name, a scope pill
 (Global / Project), its launch command, the number of tools it exposes, and a
 state pill. The three run states — running, failed, disabled — MUST be visually
 distinct, and the running state animates its status indicator.
-
 
 ## Acceptance
 <!-- id: REQ-MCP-002.A1 -->
@@ -99,7 +97,6 @@ but not exposed; a running server shows uptime and a pulsing indicator. The
 banner always shows transport, uptime, protocol, tool count, and the copyable
 launch command. Below it, a row of summary tiles shows tools, calls this week,
 result tokens returned, and client count.
-
 
 ## Acceptance
 <!-- id: REQ-MCP-003.A1 -->
@@ -126,7 +123,6 @@ tools that track usage — a link into the heatmap. Only one tool is expanded at
 time. A server exposing no tools MUST show an empty state rather than an empty
 list.
 
-
 ## Acceptance
 <!-- id: REQ-MCP-004.A1 -->
 - A collapsed tool row MUST show icon, name, single-line description, weekly call count, and average tokens-per-call; a cold tool (zero calls) MUST render its stats in a muted style.
@@ -149,7 +145,6 @@ Alongside the tools, the detail view shows a "Used by" panel listing each client
 server's JSON config with a copy control and its config-file hint. A server with
 no clients MUST say so rather than render an empty panel.
 
-
 ## Acceptance
 <!-- id: REQ-MCP-005.A1 -->
 - The "Used by" panel MUST list each client with its name, host, a connection-state label, and a last-seen string; an active client MUST render a glowing status dot.
@@ -169,7 +164,6 @@ with zero servers it shows an empty state; on error it shows an error state. Whe
 the endpoint is unavailable or returns nothing, the page MUST fall back to a seed
 dataset so it still renders meaningfully, marked as seed.
 
-
 ## Acceptance
 <!-- id: REQ-MCP-006.A1 -->
 - The list and detail views MUST source their data from a typed `McpServersResponse` fetched via `apiResource` against `/api/mcp/servers`.
@@ -179,24 +173,3 @@ dataset so it still renders meaningfully, marked as seed.
 - When the endpoint is unavailable or returns no servers, the page MUST fall back to the seed dataset and indicate the data is seed (illustrative), consistent with the dashboard's seed treatment.
 <!-- id: REQ-MCP-006.A4 -->
 - A request error MUST surface an error state, not a silent blank page.
-
-<!-- id: REQ-MCP-007 -->
-## Navigation MUST use a list route and a deep-linkable detail route
-
-> **SUPERSEDED 2026-11-04** by REQ-DASHSIMPLE-001 — the MCP screen is removed. Kept for history.
-
-The page is reachable at `mcp` (list) and `mcp/:id` (detail), consistent with the
-existing `specs/:id`, `runs/:id`, and `sessions/:id` detail routes. Opening a
-server navigates to its detail route; the back control returns to the list. A
-detail route for an unknown server id MUST resolve gracefully.
-
-implementations:
-  - ui/src/router.ts:usePathRoute
-
-## Acceptance
-<!-- id: REQ-MCP-007.A1 -->
-- The list MUST render at route `mcp` and each server's detail at `mcp/:id`, both registered as lazy-loaded routes with the `mcp` nav key.
-<!-- id: REQ-MCP-007.A2 -->
-- Selecting a server MUST navigate to `mcp/:id`; the detail back control MUST return to `mcp`.
-<!-- id: REQ-MCP-007.A3 -->
-- A `mcp/:id` route whose id matches no known server MUST render a not-found / empty state rather than erroring.

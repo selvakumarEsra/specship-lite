@@ -41,7 +41,6 @@ already links to plus the routes, components, and handlers reachable around it,
 split into a UI tier and a backend/batch tier — enough for the skill to author
 end-to-end tests without further exploration.
 
-implementations:
 - src/behaviour/behaviour-surface.ts:computeBehaviourSurface
 - src/behaviour/behaviour-surface.ts:isUiNode
 - src/behaviour/behaviour-surface.ts:renderBehaviourSurface

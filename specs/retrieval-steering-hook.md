@@ -32,31 +32,6 @@ high-salience channel as an installer-written `UserPromptSubmit` hook — the
 same mechanism SDD steering already uses (SDD-INSTALL-DOC) — default-on,
 opt-outable, and gated on an A/B reproducing the measured win.
 
-<!-- id: REQ-STEER-001 -->
-## `specship install` MUST provision a retrieval-steering prompt hook
-
-The installer writes a `UserPromptSubmit` hook (idempotent merge into Claude
-`settings.json`, same machinery as the auto-sync and SDD hooks) whose command
-emits one short steering line: before reading or editing ANY code for a task
-(understanding, implementing, fixing, refactoring), call `specship_explore`
-with the relevant symbol/file names first; Read/Grep only what it did not
-return. (Broadened 2026-07-13 from flow-questions-only: adoption telemetry —
-231 prompts/7d, 29% with specship, 41% with Read — showed the Read-heaviest
-prompts are plan-execution and feature/fix prompts, which the narrow wording
-excluded.) Unlike the opt-in SDD governance tier, this hook is part of the
-default retrieval tier. `specship uninstall` removes it.
-
-implementations:
-  - src/installer/targets/claude.ts:writeSteerHookEntry
-  - src/installer/targets/claude.ts:cleanupSteerHooks
-
-## Acceptance
-<!-- id: REQ-STEER-001.A1 -->
-- A default `specship install` adds the steering hook to `settings.json`;
-  re-running install is byte-idempotent (`unchanged`).
-<!-- id: REQ-STEER-001.A2 -->
-- `specship uninstall` removes the hook without disturbing sibling hooks.
-
 <!-- id: REQ-STEER-002 -->
 ## The hook MUST be silent when it cannot help
 
@@ -102,51 +77,6 @@ implementations:
 <!-- id: REQ-STEER-003.A1 -->
 - A recorded A/B in docs/benchmarks/ shows flow-question improvement and
   non-flow non-regression for the shipped wording.
-
-<!-- id: REQ-STEER-004 -->
-## `specship install` MUST provision a point-of-use hook on search tools
-
-Prompt-level steering (REQ-STEER-001) fires once, at prompt submit, and its
-pull decays across a long turn — the agent re-decides at every tool call, and
-the observed failure is a search-shaped call made many tool-calls after the
-nudge. This requirement delivers the same guidance at the moment of the wrong
-choice: a `PreToolUse` hook matching search-shaped tools whose command emits
-one short line redirecting to `specship_explore`.
-
-The hook is **advisory**: it MUST NOT deny, block, or otherwise prevent the
-matched call. A search the index cannot answer is a legitimate search, and a
-wrong denial costs the agent a turn — the failure mode this feature exists to
-reduce. It is written by the same idempotent merge as the auto-sync, SDD, and
-prompt-steer hooks, is part of the default retrieval tier (not gated on
-`--sdd` or autoAllow), and is removed by `specship uninstall`.
-
-implementations:
-  - src/installer/targets/claude.ts:writeSearchInterceptHookEntry
-  - src/installer/targets/claude.ts:cleanupSearchInterceptHooks
-
-## Acceptance
-<!-- id: REQ-STEER-004.A1 -->
-- A default `specship install` adds a `PreToolUse` hook matching search-shaped
-  tools to `settings.json`; re-running install is byte-idempotent
-  (`unchanged`).
-<!-- id: REQ-STEER-004.A2 -->
-- The hook command exits 0 on every invocation and never emits a deny or block
-  decision; the matched call proceeds in all cases, including when the command
-  itself errors internally.
-<!-- id: REQ-STEER-004.A3 -->
-- The command emits empty output in a directory without `.specship/`, and with
-  `SPECSHIP_NO_STEERING=1` set in an initialized project — the same two silence
-  gates as REQ-STEER-002.
-<!-- id: REQ-STEER-004.A4 -->
-- `specship uninstall` removes the hook without disturbing sibling `PreToolUse`
-  matcher groups or the `UserPromptSubmit` hooks from REQ-STEER-001 and
-  SDD-INSTALL-DOC.
-<!-- id: REQ-STEER-004.A5 -->
-- The command adds no more than 150 ms at p95 to a matched call, measured
-  warm. (Ratified 2026-08-23: the decision logic is sub-millisecond; the
-  floor is Node CLI startup, measured ~95 ms warm — a 50 ms budget is not
-  reachable without a shell fast-path, which is not warranted for a hook
-  that fires usefully once per session.)
 
 <!-- id: REQ-STEER-005 -->
 ## The interceptor MUST self-silence once a session has used the index

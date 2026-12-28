@@ -106,47 +106,6 @@ export function validateProjectPath(dirPath: string): string | null {
 }
 
 /**
- * Check if a file path resolves to a location within the given root directory.
- *
- * Prevents path traversal attacks by ensuring the resolved absolute path
- * starts with the resolved root path. Handles '..' sequences, symlink-like
- * relative paths, and platform-specific separators.
- *
- * @param filePath - The path to check (can be relative or absolute)
- * @param rootDir - The root directory that filePath must stay within
- * @returns true if filePath resolves to a location within rootDir
- */
-export function isPathWithinRoot(filePath: string, rootDir: string): boolean {
-  const resolvedPath = path.resolve(rootDir, filePath);
-  const resolvedRoot = path.resolve(rootDir);
-  return resolvedPath.startsWith(resolvedRoot + path.sep) || resolvedPath === resolvedRoot;
-}
-
-/**
- * Like isPathWithinRoot but also resolves symlinks via fs.realpathSync.
- *
- * This catches symlink escapes where the logical path appears to be within
- * root but the real path on disk points elsewhere. Falls back to logical
- * path checking if realpath resolution fails (e.g. broken symlink).
- */
-export function isPathWithinRootReal(filePath: string, rootDir: string): boolean {
-  // First do the cheap logical check
-  if (!isPathWithinRoot(filePath, rootDir)) {
-    return false;
-  }
-
-  // Then verify with realpath to catch symlink escapes
-  try {
-    const realPath = fs.realpathSync(path.resolve(rootDir, filePath));
-    const realRoot = fs.realpathSync(rootDir);
-    return realPath.startsWith(realRoot + path.sep) || realPath === realRoot;
-  } catch {
-    // If realpath fails (broken symlink, permissions), fall back to logical check
-    return true;
-  }
-}
-
-/**
  * Safely parse JSON with a fallback value.
  * Prevents crashes from corrupted database metadata.
  */
@@ -460,49 +419,6 @@ export function throttle<T extends (...args: unknown[]) => unknown>(
       }, remaining);
     }
   };
-}
-
-/**
- * Estimate memory usage of an object (rough approximation)
- *
- * @param obj - Object to measure
- * @returns Approximate size in bytes
- */
-export function estimateSize(obj: unknown): number {
-  const seen = new WeakSet();
-
-  function sizeOf(value: unknown): number {
-    if (value === null || value === undefined) {
-      return 0;
-    }
-
-    switch (typeof value) {
-      case 'boolean':
-        return 4;
-      case 'number':
-        return 8;
-      case 'string':
-        return 2 * (value as string).length;
-      case 'object':
-        if (seen.has(value as object)) {
-          return 0;
-        }
-        seen.add(value as object);
-
-        if (Array.isArray(value)) {
-          return value.reduce((acc: number, item) => acc + sizeOf(item), 0);
-        }
-
-        return Object.entries(value as object).reduce(
-          (acc, [key, val]) => acc + sizeOf(key) + sizeOf(val),
-          0
-        );
-      default:
-        return 0;
-    }
-  }
-
-  return sizeOf(obj);
 }
 
 /**

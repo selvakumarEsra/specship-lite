@@ -55,15 +55,6 @@ export async function runShip(opts: ShipOptions): Promise<ShipResult> {
   const titleText = info?.title ?? state.ticket?.summary ?? requirement;
   const branchName = opts.branchName ?? state.branch ?? shell('git', ['rev-parse', '--abbrev-ref', 'HEAD'], opts.worktreePath).stdout.trim();
 
-  if (!opts.gitHost) {
-    return {
-      ok: false,
-      state,
-      reason: 'no-git-host-connector',
-      lines: ['no-git-host-connector: Bitbucket is not configured (specship connect bitbucket), so nothing was pushed. The branch and worktree are intact.'],
-    };
-  }
-
   // Commit what the stages left, keyed to the issue (REQ-JIRAPUB-004 convention).
   const dirty = shell('git', ['status', '--porcelain'], opts.worktreePath);
   if (dirty.status === 0 && dirty.stdout.trim()) {
@@ -73,6 +64,21 @@ export async function runShip(opts: ShipOptions): Promise<ShipResult> {
     if (c.status !== 0) {
       return { ok: false, state, reason: 'commit-failed', lines: [`Committing the stages' changes failed: ${(c.stderr || c.stdout).trim()}. Nothing was pushed.`] };
     }
+  }
+
+  // Bitbucket is optional (REQ-GATE-006.A3): without it the ticket still
+  // finishes — committed on its branch, nothing pushed, no pull request.
+  if (!opts.gitHost) {
+    const next = transitionWorkState(opts.projectRoot, 'ship', { stage: 'shipped' });
+    return {
+      ok: true,
+      state: next,
+      reason: 'local-only',
+      lines: [
+        `Bitbucket is not configured, so ${requirement || 'the work'} was committed on branch ${branchName} and nothing was pushed.`,
+        `To share it: git push -u origin ${branchName}, then open the pull request yourself — or run \`specship connect bitbucket\` so the next ticket raises it for you.`,
+      ],
+    };
   }
 
   const title = issueKey ? buildPrTitle(issueKey, `${requirement}${titleText && titleText !== requirement ? ` ${titleText}` : ''}`) : titleText;

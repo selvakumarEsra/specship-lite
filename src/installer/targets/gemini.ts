@@ -46,6 +46,8 @@ import {
   Location,
   WriteResult,
 } from './types';
+import { agyEntryFromGemini, registerAgyMcp, unregisterAgyMcp, type McpServerEntry } from './agy-mcp';
+import { ReadOnlySpecShipTools } from '../../mcp/readonly-tools';
 import {
   atomicWriteFileSync,
   getMcpServerConfig,
@@ -644,19 +646,7 @@ function geminiPolicyPath(): string {
 }
 const GEMINI_POLICY_HEADER_MARKER =
   '# Written by specship install --trust — REQ-GEMINI-009';
-const READONLY_TOOLS: readonly string[] = Object.freeze([
-  'specship_explore',
-  'specship_search',
-  'specship_node',
-  'specship_callers',
-  'specship_callees',
-  'specship_impact',
-  'specship_files',
-  'specship_status',
-  'specship_health',
-  'specship_spec',
-  'specship_drifted',
-]);
+const READONLY_TOOLS: readonly string[] = ReadOnlySpecShipTools;
 /** Mid of Gemini's 0–999 priority range: well below admin tiers. */
 const POLICY_PRIORITY = 100;
 
@@ -1089,6 +1079,11 @@ export class GeminiCliTarget implements AgentTarget {
       notes.push(TRUST_POLICY_NOTE);
     }
     notes.push(GEMINI_FOLDER_TRUST_NOTE);
+    // agy drives the same agent on machines without Gemini CLI (REQ-AGY-004).
+    // Register what was just written, so earlier installs' integrations carry over.
+    const written = readJsonFile(settingsPath(loc)).mcpServers?.specship ?? geminiEntry(integrations);
+    const agyNote = registerAgyMcp(agyEntryFromGemini(written as McpServerEntry));
+    if (agyNote) notes.push(agyNote);
     return { files, notes };
   }
 
@@ -1145,7 +1140,9 @@ export class GeminiCliTarget implements AgentTarget {
     files.push(...removeGeminiSkillsEntries(loc).filter((f) => f.action === 'removed'));
     const agentCleanup = removeGeminiAgentsEntry(loc);
     if (agentCleanup.action !== 'not-found') files.push(agentCleanup);
-    return { files };
+    // REQ-AGY-004.A4: reverse the agy registration the install made.
+    const agyNote = unregisterAgyMcp();
+    return agyNote ? { files, notes: [agyNote] } : { files };
   }
 
   /**

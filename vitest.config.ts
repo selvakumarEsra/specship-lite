@@ -40,7 +40,9 @@ export default defineConfig({
      * have installed. CI on Node 22/23 is unaffected — the guard doesn't fire
      * there, so the variable is a no-op.
      */
-    env: { SPECSHIP_ALLOW_UNSAFE_NODE: '1' },
+    // SPECSHIP_AGY_MCP=off: install tests must never run `agy mcp add` against
+    // the developer's real agy config (REQ-AGY-004.A2).
+    env: { SPECSHIP_ALLOW_UNSAFE_NODE: '1', SPECSHIP_AGY_MCP: 'off' },
     /**
      * Run test files in child-process forks and put `--liftoff-only` on each
      * fork's command line. Compiling tree-sitter's large WASM grammars on V8's

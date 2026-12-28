@@ -4,6 +4,3 @@ export type ShimmerWorkerMessage =
   | { type: 'finish-phase' }
   | { type: 'stop' };
 
-/** Messages from worker to main thread */
-export type ShimmerMainMessage =
-  | { type: 'stopped' };

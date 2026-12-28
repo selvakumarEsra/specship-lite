@@ -115,25 +115,6 @@ smaller count is expected from the SSR + islands architecture and is welcome.
 - `monaco-editor` and every `@angular/*` package are absent from the dashboard's
   dependency closure.
 
-<!-- id: REQ-DASHLEAN-003 -->
-## The dashboard MUST present specs read-only with no embedded code editor
-
-Spec content MUST be shown as rendered, read-only markdown. The dashboard MUST
-NOT offer in-place spec editing and MUST NOT ship a heavyweight embedded code
-editor. This removes both the editing affordance and its largest dependency.
-
-implementations:
-  - ui/src/pages/review.tsx:ReviewPage
-  - ui/src/components/spec-detail.tsx:SpecDetail
-
-## Acceptance
-<!-- id: REQ-DASHLEAN-003.A1 -->
-- The spec detail view renders spec content as formatted markdown and exposes no
-  editable text field.
-<!-- id: REQ-DASHLEAN-003.A2 -->
-- The dashboard exposes no save/edit control for specs and issues no
-  spec-mutation (write) request to the server.
-
 <!-- id: REQ-DASHLEAN-004 -->
 ## The dashboard MUST be server-rendered with client interactivity confined to islands
 

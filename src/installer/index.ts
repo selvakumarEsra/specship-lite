@@ -32,9 +32,6 @@ import { enableGateChecks } from '../enforce/enforce';
 import { watchDisabledReason } from '../sync/watch-policy';
 import { isGitRepo, isSyncHookInstalled, installGitSyncHook } from '../sync/git-hooks';
 
-/** Install location — kept as a named export for downstream callers. */
-export type InstallLocation = Location;
-
 // Terminal prompts on node:readline (REQ-LITE-007) — replaces @clack/prompts.
 const loadPrompts = async (): Promise<typeof import('../ui/prompts')> => import('../ui/prompts');
 
@@ -311,6 +308,14 @@ export async function runInstallerWithOptions(
     withJira: opts.withJira,
     useDefaults,
   });
+
+  // Step 6b: optional enterprise systems — Nexus, Bitbucket, Jenkins,
+  // SonarQube (INSTENT-DOC). Every question is optional; nothing here fails
+  // the install.
+  {
+    const { runEnterpriseSetup } = await import('./enterprise-setup');
+    await runEnterpriseSetup(clack, { useDefaults });
+  }
 
   // Step 7: name everything that was decided FOR the user, with its opt-out
   // flag (REQ-SLIM-003.A2) — the price of not asking is saying so.
@@ -597,8 +602,10 @@ async function wiringOnlyUninstall(
     const name = report.displayName;
     if (report.status === 'removed') {
       for (const p of report.removedPaths) clack.log.success(`${name}: removed ${tildify(p)}`);
+      for (const n of report.notes) clack.log.info(`${name}: ${n}`);
     } else if (report.status === 'not-configured') {
       clack.log.info(`${name}: not configured — nothing to remove`);
+      for (const n of report.notes) clack.log.info(`${name}: ${n}`);
     } else {
       clack.log.info(`${name}: skipped — ${report.notes[0] ?? 'unsupported location'}`);
     }

@@ -232,9 +232,3 @@ export function logWarn(message: string, context?: Record<string, unknown>): voi
   currentLogger.warn(message, context);
 }
 
-/**
- * Log an error message
- */
-export function logError(message: string, context?: Record<string, unknown>): void {
-  currentLogger.error(message, context);
-}
