@@ -10,6 +10,7 @@
  */
 
 import * as path from 'path';
+import { fileURLToPath } from 'url';
 import { ErrorCodes, StdioTransport, type JsonRpcNotification, type JsonRpcRequest, type JsonRpcTransport } from '../mcp/transport';
 import { SpecShipPackageVersion } from '../mcp/version';
 import { findNearestSpecShipRoot } from '../directory';
@@ -137,7 +138,7 @@ export class TelemetryMcpSession {
         const uri = params.rootUri ?? params.workspaceFolders?.[0]?.uri;
         if (uri && !this.opts.projectPath) {
           try {
-            this.projectPath = path.resolve(decodeURIComponent(new URL(uri).pathname));
+            this.projectPath = path.resolve(fileURLToPath(uri));
           } catch {
             /* keep cwd */
           }

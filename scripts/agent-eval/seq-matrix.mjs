@@ -11,9 +11,10 @@
 // Usage: node scripts/agent-eval/seq-matrix.mjs [/tmp/ab-matrix]
 import { readFileSync, readdirSync, existsSync } from 'fs';
 import { join } from 'path';
+import { fileURLToPath } from 'url';
 
 const AB = process.argv[2] || '/tmp/ab-matrix';
-const MD = new URL('../../docs/benchmarks/specship-ab-matrix.md', import.meta.url).pathname;
+const MD = fileURLToPath(new URL('../../docs/benchmarks/specship-ab-matrix.md', import.meta.url));
 
 // repo -> {lang,size,files} from the published matrix table
 const repoMeta = {};
