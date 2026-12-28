@@ -9,6 +9,17 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-29
+
+### SpecShip-lite
+
+- **Shell commands no tool covers are collected, and you can declare them as tools (CMD-DOC, REQ-CMD-001..007).**
+  - **Collect:** SpecShip's shell hook records each shell command you approve in Gemini CLI that no SpecShip tool covers, in `.specship/shell-commands.json`. Secrets are redacted; turn it off with `SPECSHIP_NO_SHELL_LOG=1`.
+  - **Report:** `specship shell report` lists the recorded commands by frequency, with a `specship tools add` line for each.
+  - **Declare:** `specship tools add <name> -- <program> <args…>` writes a command to the new `commands` section of `specship.config.json`. Use `{param}` placeholders for values the agent fills. `specship tools list` and `specship tools remove <name>` manage them. `add` and `remove` are refused inside an agent's shell.
+  - **Run:** the new tool `specship_yolo_cmd_run {name, params}` runs a declared command without a shell, with checked parameter values and a time limit. Shells, launchers (`sudo`, `env`, `xargs`), inline interpreter code, `git push` and `specship approve` can't be declared.
+  - **Live:** the tool's definition lists the project's declared commands and updates mid-session. The server sends `notifications/tools/list_changed`, in process and through the proxy. The trust policies allow the tool, and the shell hook points the model at it when it runs a declared command in the shell.
+
 ## [0.32.4] - 2026-12-28
 
 ### SpecShip-lite

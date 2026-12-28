@@ -190,3 +190,35 @@ export function shellInstructionsSection(): string {
     'If a policy denies a shell command, call the tool its message names. If no tool covers what you need, ask the developer to run it in their terminal — never retry the same command, and never push.',
   ].join('\n');
 }
+
+// ---------------------------------------------------------------- REQ-CMD-001
+
+const escapeForGemini = (t: string): string => t.replace(/[-[\]{}()*+?.,\\^$|#"\t\n\v\f\r ]/g, '\\$&');
+
+/**
+ * Whether Gemini CLI's policy engine would match `command` against one
+ * redirect pattern: the same construction as its `buildArgsPatterns`
+ * (policy/utils.js, 0.74.1), on the serialized `{"command": …}` arguments.
+ */
+export function geminiRuleMatches(command: string, rule: { prefix?: string; regex?: string }): boolean {
+  const args = `\x00"command":${JSON.stringify(command)}}`;
+  try {
+    if (rule.prefix !== undefined) {
+      const enc = JSON.stringify(rule.prefix).slice(0, -1);
+      return new RegExp(`\\x00${escapeForGemini(`"command":${enc}`)}(?:[\\s"]|\\\\")`).test(args);
+    }
+    return new RegExp(`\\x00"command":"(?:${rule.regex ?? '(?!)'})`).test(args);
+  } catch {
+    return false;
+  }
+}
+
+/** The redirect entry covering one simple shell command, or null (REQ-SHELL-001). */
+export function redirectFor(command: string): ShellRedirect | null {
+  const c = command.trim();
+  for (const r of SHELL_REDIRECTS) {
+    if ((r.prefixes ?? []).some((p) => geminiRuleMatches(c, { prefix: p }))) return r;
+    if ((r.regexes ?? []).some((re) => geminiRuleMatches(c, { regex: re }))) return r;
+  }
+  return null;
+}

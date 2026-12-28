@@ -48,7 +48,7 @@ import {
   WriteResult,
 } from './types';
 import { agyEntryFromGemini, registerAgyMcp, unregisterAgyMcp, type McpServerEntry } from './agy-mcp';
-import { ReadOnlySpecShipTools, YoloGitWriteTools, YoloBuildRunTools, YoloServiceRunTools } from '../../mcp/readonly-tools';
+import { ReadOnlySpecShipTools, YoloGitWriteTools, YoloBuildRunTools, YoloServiceRunTools, YoloCommandTools } from '../../mcp/readonly-tools';
 import {
   atomicWriteFileSync,
   getMcpServerConfig,
@@ -659,7 +659,7 @@ const SHELL_DENY_PRIORITY = 950;
  * the on-disk content and any future `printConfig` surface cannot drift.
  */
 export function renderGeminiPolicyToml(): string {
-  const toolList = [...READONLY_TOOLS, ...YoloGitWriteTools, ...YoloBuildRunTools, ...YoloServiceRunTools].map((t) => `"${t}"`).join(', ');
+  const toolList = [...READONLY_TOOLS, ...YoloGitWriteTools, ...YoloBuildRunTools, ...YoloServiceRunTools, ...YoloCommandTools].map((t) => `"${t}"`).join(', ');
   return [
     GEMINI_POLICY_HEADER_MARKER,
     '# User-tier policy auto-allowing SpecShip\'s read-only MCP tools, its yolo',
@@ -747,7 +747,7 @@ export function renderGeminiAdminPolicyToml(): string {
     '# confirmation.',
     '[[rule]]',
     'mcpName = "specship"',
-    `toolName = ${list([...READONLY_TOOLS, ...ADMIN_READONLY_INTEGRATION_TOOLS, ...YoloGitWriteTools, ...YoloBuildRunTools, ...YoloServiceRunTools])}`,
+    `toolName = ${list([...READONLY_TOOLS, ...ADMIN_READONLY_INTEGRATION_TOOLS, ...YoloGitWriteTools, ...YoloBuildRunTools, ...YoloServiceRunTools, ...YoloCommandTools])}`,
     'decision = "allow"',
     `priority = ${ADMIN_ALLOW_PRIORITY}`,
     '',

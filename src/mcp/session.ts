@@ -86,6 +86,7 @@ export class MCPSession {
   private resolvePromise: Promise<void> | null = null;
   private explicitProjectPath: string | null;
   private removeTierListener: (() => void) | null = null;
+  private removeToolsListener: (() => void) | null = null;
   private detectedAgent: DetectedAgent = UNKNOWN_AGENT;
 
   constructor(
@@ -109,6 +110,13 @@ export class MCPSession {
       .addTierChangeListener(() => {
         try { this.transport.notify('notifications/tools/list_changed', {}); } catch { /* session may be closing */ }
       });
+    // The declared commands changed (CMD-DOC, REQ-CMD-006).
+    const handler = this.engine.getToolHandler() as Partial<Pick<ReturnType<MCPEngine['getToolHandler']>, 'addToolsChangedListener'>>;
+    this.removeToolsListener = typeof handler.addToolsChangedListener === 'function'
+      ? handler.addToolsChangedListener(() => {
+        try { this.transport.notify('notifications/tools/list_changed', {}); } catch { /* session may be closing */ }
+      })
+      : null;
   }
 
   /**
@@ -118,6 +126,8 @@ export class MCPSession {
   stop(): void {
     this.removeTierListener?.();
     this.removeTierListener = null;
+    this.removeToolsListener?.();
+    this.removeToolsListener = null;
     this.transport.stop();
   }
 

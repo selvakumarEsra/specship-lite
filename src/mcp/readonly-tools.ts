@@ -97,3 +97,11 @@ export const ReadOnlySpecShipTools: readonly string[] = Object.freeze([
   ...YoloBuildReadTools,
   ...YoloServiceReadTools,
 ]);
+
+/**
+ * The tool that runs commands the developer declared (CMD-DOC, REQ-CMD-007).
+ * Not read-only; both trust policies allow it because only the developer can
+ * declare a command (specship.config.json is a guard file, and `specship
+ * tools add` is refused in an agent's shell).
+ */
+export const YoloCommandTools: readonly string[] = Object.freeze(['specship_yolo_cmd_run']);

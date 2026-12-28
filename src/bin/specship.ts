@@ -3309,6 +3309,80 @@ program
  * (REQ-SVC-020, REQ-SVC-021). `save` writes a guard file, so it is refused
  * inside a coding agent's shell, like `specship approve`.
  */
+/**
+ * CMD-DOC (REQ-CMD-004): declare, list and remove command tools. `add` and
+ * `remove` write specship.config.json, a guard file, and let the agent run the
+ * command without a prompt, so they are refused inside an agent's shell.
+ */
+program
+  .command('tools <action> [name] [run...]')
+  .description('Commands the agent may run as specship_yolo_cmd_run: `add <name> -- <program> <args…>` (use {param} for values the agent fills), `list`, or `remove <name>`.')
+  .option('--description <text>', 'What the command does, shown to the model')
+  .option('--folder <path>', 'Where it runs, relative to the project root (default the root)')
+  .option('--timeout <seconds>', 'Time limit, 5 to 3600 seconds (default 120)')
+  .option('--force', 'Replace a command with the same name')
+  .action(async (action: string, name: string | undefined, run: string[], opts: { description?: string; folder?: string; timeout?: string; force?: boolean }) => {
+    const { projectRootFor } = await import('../activation/shell-log');
+    const root = projectRootFor(process.cwd()) ?? process.cwd();
+    const tools = await import('../mcp/command-tools');
+    if (action === 'list') {
+      const { commands, warnings } = tools.loadCommandTools(root);
+      if (commands.length === 0) info(`No commands declared in ${path.join(root, 'specship.config.json')}.`);
+      for (const c of commands) {
+        const params = Object.keys(c.params);
+        console.log(`${c.name}  ${c.run.join(' ')}${params.length ? `  (params: ${params.join(', ')})` : ''}${c.description ? `\n    ${c.description}` : ''}`);
+      }
+      for (const w of warnings) warn(w);
+      process.exit(warnings.length ? 1 : 0);
+    }
+    if (action !== 'add' && action !== 'remove') {
+      error(`Unknown action "${action}". Use: specship tools add <name> -- <program> <args…> | specship tools list | specship tools remove <name>`);
+      process.exit(2);
+    }
+    const { isAgentShell } = await import('../activation/hook-output');
+    if (isAgentShell()) {
+      error(`specship tools ${action} refused: it is running inside a coding agent's shell. Declared commands run without a prompt, so only the developer declares them, from their own terminal (SpecShip guard G8).`);
+      process.exit(1);
+    }
+    if (!name) { error(`specship tools ${action} needs a command name.`); process.exit(2); }
+    if (action === 'remove') {
+      const r = tools.removeCommandTool(root, name);
+      if (r !== true) { error(r); process.exit(1); }
+      success(`Removed ${name} from ${path.join(root, 'specship.config.json')}.`);
+      process.exit(0);
+    }
+    if (!run || run.length === 0) { error('specship tools add needs the command after --, e.g. specship tools add pods -- kubectl get pods -n {namespace}'); process.exit(2); }
+    const timeout = opts.timeout === undefined ? undefined : Number(opts.timeout);
+    if (timeout !== undefined && !Number.isInteger(timeout)) { error('--timeout must be a whole number of seconds.'); process.exit(2); }
+    const r = tools.addCommandTool(root, name, run, { description: opts.description, folder: opts.folder, timeoutSeconds: timeout, force: opts.force === true });
+    if (typeof r === 'string') { error(r); process.exit(1); }
+    const params = Object.keys(r.params);
+    success(`Declared ${name}: ${r.run.join(' ')} in ${path.join(root, 'specship.config.json')}.`);
+    info(`The agent runs it with specship_yolo_cmd_run {name: "${name}"${params.length ? `, params: {${params.map((p) => `${p}: …`).join(', ')}}` : ''}}; running ${hostTraitsFor('gemini').displayName} sessions pick it up within a few seconds.`);
+    process.exit(0);
+  });
+
+/**
+ * CMD-DOC (REQ-CMD-002): the shell commands approved in Gemini CLI that no
+ * SpecShip tool covers, with how to declare them.
+ */
+program
+  .command('shell <action>')
+  .description('`report`: the shell commands you approved that no SpecShip tool covers, most frequent first, with a `specship tools add` line for each.')
+  .option('--json', 'Print the records as JSON')
+  .option('--clear', 'Empty the record')
+  .action(async (action: string, opts: { json?: boolean; clear?: boolean }) => {
+    if (action !== 'report') { error(`Unknown action "${action}". Use: specship shell report [--json] [--clear]`); process.exit(2); }
+    const { projectRootFor } = await import('../activation/shell-log');
+    const root = projectRootFor(process.cwd()) ?? process.cwd();
+    const log = await import('../activation/shell-log');
+    if (opts.clear) { log.clearShellLog(root); success('Cleared the record of shell commands.'); process.exit(0); }
+    const { records, lines } = log.shellReport(root);
+    if (opts.json) console.log(JSON.stringify({ commands: records }, null, 2));
+    else for (const l of lines) console.log(l);
+    process.exit(0);
+  });
+
 program
   .command('services <action> [path]')
   .description('Local services: `check` the detected services and write .specship/services-plan.json, or `save` their plans into specship.config.json.')
@@ -3609,6 +3683,23 @@ program
         strict,
         searchPattern,
       });
+
+      // CMD-DOC: a shell command the developer approved. Record it when no tool
+      // covers it (REQ-CMD-001), or point at its declared tool (REQ-CMD-007).
+      let commandHint: string | null = null;
+      if (traits.shellTool !== null && toolName === traits.shellTool && typeof toolInput.command === 'string') {
+        try {
+          const { recordShellCommand, declaredCommandHint, projectRootFor } = await import('../activation/shell-log');
+          const root = projectRootFor(cwd);
+          if (root) {
+            commandHint = declaredCommandHint(root, toolInput.command as string);
+            if (!commandHint) recordShellCommand(root, toolInput.command as string);
+          }
+        } catch { /* advisory only */ }
+      }
+      if (!result && commandHint) {
+        process.stdout.write(buildHookAdditionalContext(commandHint, payload.hookEventName, traits.fallbackToolEvent));
+      }
 
       if (result) {
         if ('decision' in result) {

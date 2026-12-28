@@ -12,7 +12,7 @@ import * as path from 'path';
 import * as net from 'net';
 import { execFileSync } from 'child_process';
 import { ToolHandler, tools } from '../src/mcp/tools';
-import { SHELL_REDIRECTS, PUSH_DENY_MESSAGE } from '../src/mcp/shell-redirects';
+import { SHELL_REDIRECTS, PUSH_DENY_MESSAGE, geminiRuleMatches, redirectFor } from '../src/mcp/shell-redirects';
 import { SERVER_INSTRUCTIONS, LITE_SERVER_INSTRUCTIONS } from '../src/mcp/server-instructions';
 import { renderGeminiPolicyToml, renderGeminiAdminPolicyToml } from '../src/installer/targets/gemini';
 import { decideRawArgs } from '../src/git/policy';
@@ -69,24 +69,8 @@ async function call(name: string, args: Record<string, unknown> = {}): Promise<{
 
 // ------------------------------------------------------------------ Gemini's matcher, as a model
 
-/** Gemini CLI 0.74.1 policy/utils.js: prefix and regex rules against the serialized arguments. */
-function geminiMatches(command: string, rule: { prefix?: string; regex?: string }): boolean {
-  const args = `\x00"command":${JSON.stringify(command)}}`;
-  const esc = (t: string) => t.replace(/[-[\]{}()*+?.,\\^$|#"\t\n\v\f\r ]/g, '\\$&');
-  if (rule.prefix !== undefined) {
-    const enc = JSON.stringify(rule.prefix).slice(0, -1);
-    return new RegExp(`\\x00${esc(`"command":${enc}`)}(?:[\\s"]|\\\\")`).test(args);
-  }
-  return new RegExp(`\\x00"command":"(?:${rule.regex})`).test(args);
-}
 /** The tool a command is redirected to, or null. */
-function redirectOf(command: string): string | null {
-  for (const r of SHELL_REDIRECTS) {
-    if ((r.prefixes ?? []).some((p) => geminiMatches(command, { prefix: p }))) return r.tool;
-    if ((r.regexes ?? []).some((re) => geminiMatches(command, { regex: re }))) return r.tool;
-  }
-  return null;
-}
+const redirectOf = (command: string): string | null => redirectFor(command)?.tool ?? null;
 /** Gemini refuses a pattern with a quantified group inside a quantified group (its ReDoS check). */
 const NESTED = new RegExp(String.raw`\([^)]*[*+?{][^\n\r\u2028\u2029]*\)[*+?{]`);
 
@@ -532,7 +516,8 @@ async function reqShell013A1(): Promise<void> {
   const cg = await SpecShip.init(project);
   try {
     await cg.indexAll();
-    const yolo = tools.map((t) => t.name).filter((n) => n.startsWith('specship_yolo_'));
+    // The declared-command tool is listed only when commands are declared (REQ-CMD-006).
+    const yolo = tools.map((t) => t.name).filter((n) => n.startsWith('specship_yolo_') && n !== 'specship_yolo_cmd_run');
     expect(yolo.length).toBeGreaterThanOrEqual(36);
     for (const model of [undefined, 'claude-haiku-4-5']) {
       if (model) process.env.SPECSHIP_MODEL = model; else delete process.env.SPECSHIP_MODEL;

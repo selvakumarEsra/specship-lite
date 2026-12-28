@@ -41,6 +41,8 @@ description: Every SpecShip command and the flags it accepts.
 | `specship impact <symbol>` | Analyze what code is affected by changing a symbol |
 | `specship affected [files...]` | Find test files affected by changed source files |
 | `specship doctor [path]` | Diagnose a SpecShip install (runtime · FTS5 · MCP boot · index). Exits non-zero on a usage-blocking failure. |
+| `specship tools <action> [name] [run...]` | Commands the agent may run as specship_yolo_cmd_run: `add <name> -- <program> <args…>` (use {param} for values the ag… |
+| `specship shell <action>` | `report`: the shell commands you approved that no SpecShip tool covers, most frequent first, with a `specship tools a… |
 | `specship services <action> [path]` | Local services: `check` the detected services and write .specship/services-plan.json, or `save` their plans into spec… |
 | `specship starter-prompt [path]` | Print a suggested first flow/impact prompt for this project (used by the /specship:explore door). |
 | `specship cheatsheet` | Print the SpecShip session cheat-sheet (used by the SessionStart hook). |
@@ -370,6 +372,7 @@ Every `SPECSHIP_*` variable the shipped code reads:
 - `SPECSHIP_NO_DAEMON`
 - `SPECSHIP_NO_PULSE`
 - `SPECSHIP_NO_RELAUNCH`
+- `SPECSHIP_NO_SHELL_LOG`
 - `SPECSHIP_NO_STATUSLINE_TIPS`
 - `SPECSHIP_NO_STEERING`
 - `SPECSHIP_NO_WATCH`

@@ -603,6 +603,7 @@ import {
 import { gitReadToolDefinitions, gitWriteToolDefinitions, handleGitRead, handleGitWrite } from './git-tools';
 import { buildToolDefinitions, handleBuildTool } from './build-tools';
 import { serviceToolDefinitions, handleServiceTool } from './service-tools';
+import { commandToolDefinition, handleCommandRun, watchCommandTools, withCommandTools, COMMAND_TOOL_NAME } from './command-tools';
 import {
   jiraToolDefinitions,
   handleSpecshipJiraIssues,
@@ -817,6 +818,9 @@ export const tools: ToolDefinition[] = [
   ...buildToolDefinitions,
   // Yolo service tools (SVC-DOC): run, call and inspect local services.
   ...serviceToolDefinitions,
+  // Commands the developer declared (CMD-DOC): one tool whose definition
+  // follows specship.config.json; listed only when commands are declared.
+  commandToolDefinition,
   // JIRA tools (REQ-JIRA-002/003): list issues assigned to the authenticated
   // user + fetch one issue by key. See ./jira-tools.ts for handlers.
   // Independent of the code graph.
@@ -911,7 +915,10 @@ export function getStaticTools(projectRootHint?: string | null): ToolDefinition[
     const allow = new Set(raw.split(',').map(s => s.trim().replace(/^specship_/, '')).filter(Boolean));
     if (allow.size) visible = base.filter(t => allow.has(t.name.replace(/^specship_/, '')));
   }
-  return applyLiteTierTrim(visible, projectRootHint ?? null);
+  const trimmed = applyLiteTierTrim(visible, projectRootHint ?? null);
+  // REQ-CMD-006: the declared commands of the project, read at listing time.
+  const root = projectRootHint ? findNearestSpecShipRoot(projectRootHint) ?? projectRootHint : null;
+  return withCommandTools(trimmed, root);
 }
 
 /**
@@ -1023,7 +1030,39 @@ export class ToolHandler {
    * scaled to the number of indexed files. Honors the SPECSHIP_MCP_TOOLS
    * allowlist so a trimmed surface is reflected in ListTools.
    */
+  /**
+   * The listed tools, with the command tool rendered for this project's
+   * declared commands (REQ-CMD-006). Listing also starts the watch that tells
+   * sessions when those commands change.
+   */
   getTools(): ToolDefinition[] {
+    let root: string | null = null;
+    try { root = this.cg?.getProjectRoot() ?? null; } catch { root = null; }
+    if (root) this.ensureCommandWatch(root);
+    return withCommandTools(this.listTools(), root);
+  }
+
+  private toolsChangedListeners = new Set<() => void>();
+  private commandWatch: { root: string; stop: () => void } | null = null;
+
+  /** Called when the listed tools change because the declared commands did (REQ-CMD-006). */
+  addToolsChangedListener(cb: () => void): () => void {
+    this.toolsChangedListeners.add(cb);
+    return () => this.toolsChangedListeners.delete(cb);
+  }
+
+  private ensureCommandWatch(root: string): void {
+    if (this.commandWatch?.root === root) return;
+    this.commandWatch?.stop();
+    const stop = watchCommandTools(root, () => {
+      for (const cb of this.toolsChangedListeners) {
+        try { cb(); } catch { /* a listener never breaks the server */ }
+      }
+    });
+    this.commandWatch = { root, stop };
+  }
+
+  private listTools(): ToolDefinition[] {
     // Integration tier first (INTEG-TIER-DOC): jira/designer tools exist only
     // when explicitly enabled, before any allowlist/size gating applies.
     const base = filterIntegrationTools(tools);
@@ -1577,6 +1616,9 @@ export class ToolHandler {
         case 'specship_yolo_visual_diff':
         case 'specship_yolo_port_info':
           return await handleServiceTool(toolName, args, this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd());
+        // Declared commands (REQ-CMD-005): the config is read on each call.
+        case COMMAND_TOOL_NAME:
+          return await handleCommandRun(args, this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd());
         case 'specship_jira_issues':
           return await handleSpecshipJiraIssues(args);
         case 'specship_jira_issue':

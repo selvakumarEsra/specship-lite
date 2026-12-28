@@ -136,8 +136,10 @@ describe('REQ-DOMAIN-005 — no new MCP tool; instructions pointer present', () 
     // + 12 yolo build tools (node, npx, npm and Maven — BUILD-DOC)
     // + 13 yolo service tools (start, stop and call local services — SVC-DOC)
     // + 8 tools that replace shell commands (git branch / sync / stash / unstage,
-    //   gradle_run, npm_install, toolchain, port_info — SHELL-DOC) = 72.
-    expect(tools.length).toBe(72);
+    //   gradle_run, npm_install, toolchain, port_info — SHELL-DOC)
+    // + 1 tool for commands the developer declared (specship_yolo_cmd_run,
+    //   listed only when some are declared — CMD-DOC) = 73.
+    expect(tools.length).toBe(73);
     expect(tools.some((t) => /design/i.test(t.name))).toBe(false);
     expect(tools.some((t) => /domain/i.test(t.name))).toBe(false);
   });

@@ -27,6 +27,8 @@ import { SERVER_INFO, PROTOCOL_VERSION } from './session';
 import { resolveServerInstructions } from './server-instructions';
 import { agentFromMcpClient } from '../agents/detect';
 import { getStaticTools } from './tools';
+import { watchCommandTools } from './command-tools';
+import { findNearestSpecShipRoot } from '../directory';
 import type { MCPEngine } from './engine';
 
 /** Default poll cadence for the PPID watchdog (same as the direct server). */
@@ -187,8 +189,17 @@ export async function runLocalHandshakeProxy(deps: LocalHandshakeDeps): Promise<
   const writeClient = (obj: JsonRpc | string): void => {
     try { process.stdout.write((typeof obj === 'string' ? obj : JSON.stringify(obj)) + '\n'); } catch { /* host gone */ }
   };
+  // REQ-CMD-006: this process answers tools/list itself, so it also says when
+  // the declared commands change. Only after the client's initialize.
+  let stopCommandWatch: (() => void) | null = null;
+  try {
+    stopCommandWatch = watchCommandTools(findNearestSpecShipRoot(deps.root) ?? deps.root, () => {
+      if (initLine) writeClient({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' });
+    });
+  } catch { /* no watch: the list is still read fresh on each tools/list */ }
   const shutdown = (): void => {
     if (shuttingDown) return; shuttingDown = true;
+    try { stopCommandWatch?.(); } catch { /* ignore */ }
     try { daemonSocket?.destroy(); } catch { /* ignore */ }
     try { engine?.stop(); } catch { /* ignore */ }
     process.exit(0);
