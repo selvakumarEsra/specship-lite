@@ -4,7 +4,7 @@ criteria:
   A2: "EXAMPLE — a worktree made by git worktree add"
   A3: "COVERED BY P1 — outside paths, siblings, parents and `..` forms; the symlink case is an example"
 targets:
-  src/git/scope.ts:resolveRepoPath:
+  src/git/policy.ts:resolveRepoPath:
     round-trip: "DOES NOT APPLY — a path check with no inverse, quantity or order"
     idempotence: "DOES NOT APPLY — a path check with no inverse, quantity or order"
     conservation: "DOES NOT APPLY — a path check with no inverse, quantity or order"
@@ -15,6 +15,17 @@ targets:
     total: "COVERED BY P1 — every generated path shape gets a decision"
     authorization: "APPLIES P1"
     stateful: "DOES NOT APPLY — a path check with no inverse, quantity or order"
+  src/git/policy.ts:scopeRepo:
+    round-trip: "DOES NOT APPLY — resolves symlinks and lists worktrees with git, then defers to resolveRepoPath, which P1 covers"
+    idempotence: "DOES NOT APPLY — resolves symlinks and lists worktrees with git, then defers to resolveRepoPath, which P1 covers"
+    conservation: "DOES NOT APPLY — resolves symlinks and lists worktrees with git, then defers to resolveRepoPath, which P1 covers"
+    invariant: "DOES NOT APPLY — resolves symlinks and lists worktrees with git, then defers to resolveRepoPath, which P1 covers"
+    metamorphic: "DOES NOT APPLY — resolves symlinks and lists worktrees with git, then defers to resolveRepoPath, which P1 covers"
+    model: "DOES NOT APPLY — resolves symlinks and lists worktrees with git, then defers to resolveRepoPath, which P1 covers"
+    monotonic: "DOES NOT APPLY — resolves symlinks and lists worktrees with git, then defers to resolveRepoPath, which P1 covers"
+    total: "DOES NOT APPLY — resolves symlinks and lists worktrees with git, then defers to resolveRepoPath, which P1 covers"
+    authorization: "EXAMPLE — A2 accepts a real worktree; A3 refuses an outside repository, a symlink out and a subfolder"
+    stateful: "DOES NOT APPLY — resolves symlinks and lists worktrees with git, then defers to resolveRepoPath, which P1 covers"
 signals:
   spec:word:REQ-GIT-002:every: "COVERED BY P1"
   spec:word:REQ-GIT-002:only: "COVERED BY P1"

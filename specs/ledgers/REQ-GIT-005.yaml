@@ -28,7 +28,7 @@ targets:
     total: "DOES NOT APPLY — existing guard decision covered by REQ-GUARD-012"
     authorization: "COVERED BY P1 — the oracle composes it; its own cases are REQ-GUARD-012"
     stateful: "DOES NOT APPLY — existing guard decision covered by REQ-GUARD-012"
-  src/git/gate.ts:decideCommit:
+  src/git/policy.ts:decideCommit:
     round-trip: "DOES NOT APPLY — a yes/no gate with no inverse, quantity or order"
     idempotence: "DOES NOT APPLY — a yes/no gate with no inverse, quantity or order"
     conservation: "DOES NOT APPLY — a yes/no gate with no inverse, quantity or order"

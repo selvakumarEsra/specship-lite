@@ -4,7 +4,7 @@ criteria:
   A2: "COVERED BY P1 — an explicit refused path empties the plan"
   A3: "COVERED BY P1 — paths escaping the repository"
 targets:
-  src/git/stage.ts:planStaging:
+  src/git/policy.ts:planStaging:
     round-trip: "DOES NOT APPLY — a path filter with no inverse, quantity or order"
     idempotence: "DOES NOT APPLY — a path filter with no inverse, quantity or order"
     conservation: "DOES NOT APPLY — a path filter with no inverse, quantity or order"

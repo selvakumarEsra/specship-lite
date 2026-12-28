@@ -27,7 +27,7 @@ targets:
     total: "DOES NOT APPLY — an existing one-line lookup"
     authorization: "COVERED BY P1 — the oracle uses it"
     stateful: "DOES NOT APPLY — an existing one-line lookup"
-  src/git/gate.ts:decidePush:
+  src/git/policy.ts:decidePush:
     round-trip: "DOES NOT APPLY — a yes/no gate with no inverse, quantity or order"
     idempotence: "DOES NOT APPLY — a yes/no gate with no inverse, quantity or order"
     conservation: "DOES NOT APPLY — a yes/no gate with no inverse, quantity or order"

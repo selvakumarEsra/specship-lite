@@ -1515,13 +1515,14 @@ export class ToolHandler {
         // JIRA tools are independent of the code graph — talk to the
         // configured JIRA host and return directly, bypassing the
         // worktree/staleness wrappers.
-        // Yolo git read tools (REQ-GIT-001): independent of the index; they
-        // act on the git top level of the project this server serves.
+        // Yolo git tools (REQ-GIT-001..003): independent of the index; they act on
+        // the project's git top level or one of its worktrees (repoPath).
         case 'specship_yolo_git_status':
         case 'specship_yolo_git_diff':
         case 'specship_yolo_git_log':
         case 'specship_yolo_git_show':
         case 'specship_yolo_git_blame':
+        case 'specship_yolo_git_raw':
           return await handleGitRead(toolName, args, this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd());
         case 'specship_jira_issues':
           return await handleSpecshipJiraIssues(args);
