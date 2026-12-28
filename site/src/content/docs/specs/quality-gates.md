@@ -61,7 +61,6 @@ specs/auth.md
 | `spec_stranded_id` | An ID marker isn't followed by a heading or bullet. |
 | `spec_acceptance_parent_mismatch` | A criterion sits under one requirement but its ID names another. |
 | `prop_duplicate` | Two properties share target, kind and oracle. |
-| `prop_excess` | A requirement declares more than five properties — split the requirement rather than drop properties. |
 
 The `prop_*` rules are the property contract: see the spec-author skill's `references/properties.md` for the `## Properties` format, the ten kinds and the ledger, and `specship properties harvest|ledger|prompt` for the discovery tools.
 

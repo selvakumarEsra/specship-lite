@@ -154,7 +154,7 @@ verifies:
 - A missing `oracle` is the error `prop_oracle_tautology`, never a silent pass.
 
 <!-- id: REQ-PROP-004 -->
-## The lint MUST check that properties cover the requirement without excess
+## The lint MUST check that properties cover the requirement
 
 implementations:
   - src/properties/lint.ts:lintProperties
@@ -170,7 +170,7 @@ verifies:
 <!-- id: REQ-PROP-004.A2 -->
 - Two properties of one requirement with the same target, kind and oracle are the warning `prop_duplicate`, never an error.
 <!-- id: REQ-PROP-004.A3 -->
-- A requirement with more than five properties is the warning `prop_excess`, whose hint is to split the requirement, not to drop properties.
+- No lint rule limits how many properties a requirement declares: a requirement with twelve distinct properties draws no finding about their number, and the rule set has no `prop_excess` code. Discovery walks every criterion and target through the full catalog and keeps every relevant property it finds.
 
 <!-- id: REQ-PROP-005 -->
 ## The lint MUST check each property's target against the code graph
@@ -342,6 +342,7 @@ verifies:
   - __tests__/properties-prompts.test.ts:reqProp010A3
   - __tests__/properties-prompts.test.ts:reqProp010A4
   - __tests__/properties-prompts.test.ts:reqProp010A5
+  - __tests__/properties-prompts.test.ts:reqProp010A6
 
 ## Acceptance
 <!-- id: REQ-PROP-010.A1 -->
@@ -349,11 +350,13 @@ verifies:
 <!-- id: REQ-PROP-010.A2 -->
 - The critic prompt asks for each disputed "does not apply", three defects per target with a property drafted for each, and carries the ledger when one exists.
 <!-- id: REQ-PROP-010.A3 -->
-- `skills/spec-author/references/properties.md` holds the property format, the ten-kind catalog, both prompts word for word as the CLI prints them, the ledger format and the eleven lint rules.
+- `skills/spec-author/references/properties.md` holds the property format, the ten-kind catalog, both prompts word for word as the CLI prints them, the ledger format and the ten lint rules.
 <!-- id: REQ-PROP-010.A4 -->
 - The skill's loop has a step that walks each criterion against the catalog, harvests, derives, writes the ledger and runs the critic before review, and its reference table lists `references/properties.md`.
 <!-- id: REQ-PROP-010.A5 -->
 - The `spec-author` workflow has `properties_derive` and `properties_critic` steps before `quality_review`, and the critic step does not depend on the derive step's reasoning, only its output.
+<!-- id: REQ-PROP-010.A6 -->
+- The skill's catalog-walk step, and the discovery section of `references/properties.md`, say to keep every relevant property the walk finds and that there is no limit on their number; neither tells the author to cap, trim or split requirements to reduce the count.
 
 <!-- id: REQ-PROP-011 -->
 ## The lint MUST block the three exit cases on an indexed project

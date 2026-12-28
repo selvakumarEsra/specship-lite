@@ -6,7 +6,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { lintSpecSource, type LintFinding } from '../src/spec-lint/lint';
-import type { PropertyLintContext } from '../src/properties/lint';
+import { PROPERTY_RULES, type PropertyLintContext } from '../src/properties/lint';
 import { doc, fakeCodeView, goodProp, prop, req } from './helpers/property-fixtures';
 
 const lint = (source: string, ctx: PropertyLintContext = {}) => lintSpecSource('specs/pay.md', source, ctx);
@@ -144,14 +144,13 @@ function reqProp004A2(): void {
 }
 
 function reqProp004A3(): void {
-  const six = Array.from({ length: 6 }, (_, i) =>
+  const twelve = Array.from({ length: 12 }, (_, i) =>
     goodProp(`REQ-PAY-001.P${i + 1}`, { oracle: `sum(debits) == sum(credits) + fee * ${i + 1}` })
   );
-  const excess = byCode(lint(doc(req({ properties: six }))), 'prop_excess');
-  expect(excess).toHaveLength(1);
-  expect(excess[0]!.severity).toBe('warning');
-  expect(excess[0]!.message).toMatch(/split the requirement/);
-  expect(byCode(lint(doc(req({ properties: six.slice(0, 5) }))), 'prop_excess')).toEqual([]);
+  const findings = lint(doc(req({ properties: twelve })));
+  expect(byCode(findings, 'prop_excess')).toEqual([]);
+  expect(findings.filter((f) => /more than \d+ properties|split the requirement/i.test(f.message))).toEqual([]);
+  expect(PROPERTY_RULES as readonly string[]).not.toContain('prop_excess');
 }
 
 // ---------------------------------------------------------------- REQ-PROP-005
@@ -256,7 +255,7 @@ describe('property lint — kind, inputs, oracle (REQ-PROP-003)', () => {
 describe('property lint — coverage and count (REQ-PROP-004)', () => {
   it('REQ-PROP-004.A1: an invariant criterion no property covers is prop_uncovered_invariant', reqProp004A1);
   it('REQ-PROP-004.A2: two properties with the same target, kind and oracle warn prop_duplicate', reqProp004A2);
-  it('REQ-PROP-004.A3: more than five properties warns prop_excess', reqProp004A3);
+  it('REQ-PROP-004.A3: no lint rule caps the number of properties', reqProp004A3);
 });
 
 describe('property lint — targets against the graph (REQ-PROP-005)', () => {

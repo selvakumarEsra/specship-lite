@@ -62,7 +62,6 @@ export type LintCode =
   | 'prop_kind_unknown'
   | 'prop_uncovered_invariant'
   | 'prop_duplicate'
-  | 'prop_excess'
   // warnings
   | 'spec_no_negative_case'
   | 'spec_missing_non_goals'

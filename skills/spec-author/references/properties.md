@@ -70,6 +70,11 @@ lists each property with its framework, a suggested test name and a generator.
 
 ## Discovery, in five steps
 
+Walk every criterion and every target through all ten kinds and keep every
+relevant property the walk finds. There is no limit on their number: never
+trim properties to shorten the list. Merge only true duplicates (same target,
+kind and oracle).
+
 1. **Harvest.** `specship properties harvest <REQ-ID>` lists numbered signals
    S1..Sn from the spec, the linked domain facts and (with an index) the code
    of the targets. Deterministic; no model.
@@ -220,7 +225,7 @@ critic:
 
 Code signals are required rows only when the project is indexed.
 
-## The eleven lint rules
+## The ten lint rules
 
 `specship lint` and the readiness gate run them. An error blocks approval.
 
@@ -236,7 +241,6 @@ Code signals are required rows only when the project is indexed.
 | `prop_kind_unknown` | `kind` is outside the catalog, or `stateful` lacks `model` and `commands` | Error |
 | `prop_uncovered_invariant` | A criterion classified as an invariant has no property covering it | Error |
 | `prop_duplicate` | Two properties share target, kind and oracle | Warning |
-| `prop_excess` | A requirement declares more than five properties; split the requirement, do not drop properties | Warning |
 
 Without an index, the graph rules shrink: a target only has to name a file that
 exists, the two-hop check is skipped, and `prop_business_missing` cannot fire.

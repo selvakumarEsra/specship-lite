@@ -11,6 +11,8 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### SpecShip-lite
 
+- Property lint no longer caps a requirement at five properties: the `prop_excess` warning is gone, and the spec-author skill keeps every relevant property its catalog walk finds (REQ-PROP-004.A3, REQ-PROP-010.A6).
+
 This build is SpecShip-lite, the enterprise edition cut from SpecShip 0.31.0 for Gemini CLI on Gemini 3.8 Flash.
 
 - The interactive install now offers to set up Nexus, Bitbucket, Jenkins and SonarQube. Every question is optional and defaults to no; a system that is already configured is not asked about again. Answers are saved where `specship nexus connect` and `specship connect` save them, each connector gets one connection test, and a failed test never fails the install. `--yes` asks nothing.

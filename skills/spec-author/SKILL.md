@@ -113,7 +113,8 @@ waiver with a reason. Read `references/properties.md` first. Then, per requireme
 1. **Walk the catalog.** Take each acceptance criterion and each target
    (`implementations:` symbol) through all ten kinds — round-trip, idempotence,
    conservation, invariant, metamorphic, model, monotonic, total, authorization,
-   stateful. Do not wait for the word "never" to appear.
+   stateful. Do not wait for the word "never" to appear. Keep every relevant
+   property the walk finds; there is no limit on their number.
 2. **Harvest.** Write the draft to `specs/<slug>.md` so the tools can read it,
    then run `specship properties harvest <REQ-ID>` for the numbered signals.
 3. **Derive.** Run the discovery prompt (`specship properties prompt <REQ-ID>`
@@ -183,7 +184,7 @@ The references/ directory is organized by stage:
 | `references/format.md` | Step 3 (draft) | Exact markdown the parser accepts |
 | `references/quality-rubric.md` | Step 3 (draft) | What makes a "good" spec |
 | `references/gap-questions.md` | Step 4 (gap-fill) | Catalog of questions to walk, plus the project invariants |
-| `references/properties.md` | Step 4b (properties) | Property format, the ten-kind catalog, discovery and critic prompts, the ledger, the eleven lint rules |
+| `references/properties.md` | Step 4b (properties) | Property format, the ten-kind catalog, discovery and critic prompts, the ledger, the ten lint rules |
 | `references/review-checklist.md` | Step 5 (review) | What to scan for before finalizing |
 
 Read the relevant reference before each step. Don't paraphrase from memory — the format file in particular is the parser's contract.

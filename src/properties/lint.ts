@@ -1,5 +1,6 @@
 /**
- * Property lint — the eleven rules (PROP-DOC, REQ-PROP-002 … REQ-PROP-008).
+ * Property lint — the ten rules (PROP-DOC, REQ-PROP-002 … REQ-PROP-008).
+ * No rule caps how many properties a requirement declares (REQ-PROP-004.A3).
  *
  * | Rule                       | Fails when                                                        | Severity |
  * | prop_missing               | no property and no waiver (with a reason)                         | error    |
@@ -12,7 +13,6 @@
  * | prop_kind_unknown          | kind outside the catalog, or stateful without model and commands  | error    |
  * | prop_uncovered_invariant   | an invariant-classified criterion no property covers              | error    |
  * | prop_duplicate             | two properties share target, kind and oracle                      | warning  |
- * | prop_excess                | more than five properties                                         | warning  |
  *
  * Pure over (spec source, context): rules that need the graph run only when a
  * code view is given, and the ledger / file-existence checks only when a
@@ -49,7 +49,6 @@ export const PROPERTY_RULES = [
   'prop_kind_unknown',
   'prop_uncovered_invariant',
   'prop_duplicate',
-  'prop_excess',
 ] as const;
 
 export type PropertyRule = (typeof PROPERTY_RULES)[number];
@@ -68,9 +67,6 @@ export interface PropertyLintContext {
   /** The index-backed view; enables target resolution, the hop check and code signals. */
   codeView?: PropertyCodeView | null;
 }
-
-/** The most properties a requirement should declare before it is split (prop_excess). */
-export const MAX_PROPERTIES = 5;
 
 /** Words that classify a criterion as an invariant (prop_uncovered_invariant). */
 const INVARIANT_WORDS =
@@ -295,11 +291,6 @@ export function lintProperties(
       const first = seen.get(key);
       if (first) add('prop_duplicate', 'warning', `${p.id} has the same target, kind and oracle as ${first} — merge them and keep the stronger statement.`, p.startLine, p.id);
       else seen.set(key, p.id);
-    }
-
-    // prop_excess
-    if (properties.length > MAX_PROPERTIES) {
-      add('prop_excess', 'warning', `${req.id} declares ${properties.length} properties (more than ${MAX_PROPERTIES}) — split the requirement; do not drop properties.`);
     }
 
     // Harvest-backed rules: ledger and business.
