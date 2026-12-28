@@ -39,6 +39,17 @@ targets:
     total: "COVERED BY P2 — negative, zero, fractional and absent counts are generated"
     authorization: "DOES NOT APPLY — an argument-list builder; P2 states the count bound"
     stateful: "DOES NOT APPLY — an argument-list builder; P2 states the count bound"
+  src/git/read.ts:parseStatus:
+    round-trip: "DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files"
+    idempotence: "DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files"
+    conservation: "DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files"
+    invariant: "DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files"
+    metamorphic: "DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files"
+    model: "DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files"
+    monotonic: "DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files"
+    total: "EXAMPLE — A1 and A4 parse real status output including renames; unknown entry types are skipped, never thrown"
+    authorization: "DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files"
+    stateful: "DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files"
 signals:
   spec:number:REQ-GIT-001:10: "COVERED BY P2"
   spec:number:REQ-GIT-001:at most 200: "COVERED BY P2"

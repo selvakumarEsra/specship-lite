@@ -128,8 +128,10 @@ describe('REQ-DOMAIN-005 — no new MCP tool; instructions pointer present', () 
     //   specship_jira_regression_pack — REQ-JIRAREG-001;
     //   specship_jira_regression_record — REQ-JIRAREG-005)
     // + 2 confluence, opt-in (specship_confluence_preview / _publish — CONFL-DOC,
-    //   REQ-CONFL-005) = 29.
-    expect(tools.length).toBe(29);
+    //   REQ-CONFL-005)
+    // + 5 yolo git read tools (specship_yolo_git_status / _diff / _log / _show /
+    //   _blame — GIT-DOC, REQ-GIT-001) = 34.
+    expect(tools.length).toBe(34);
     expect(tools.some((t) => /design/i.test(t.name))).toBe(false);
     expect(tools.some((t) => /domain/i.test(t.name))).toBe(false);
   });

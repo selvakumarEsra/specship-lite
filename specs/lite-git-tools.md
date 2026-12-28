@@ -59,6 +59,17 @@ implementations:
   - src/mcp/git-tools.ts:handleGitRead
   - src/git/read.ts:buildDiffArgs
   - src/git/read.ts:buildLogArgs
+  - src/git/read.ts:parseStatus
+
+verifies:
+  - __tests__/git-read-tools.test.ts:reqGit001A1
+  - __tests__/git-read-tools.test.ts:reqGit001A2
+  - __tests__/git-read-tools.test.ts:reqGit001A3
+  - __tests__/git-read-tools.test.ts:reqGit001A4
+  - __tests__/git-read-tools.test.ts:reqGit001A5
+  - __tests__/git-read-tools.test.ts:reqGit001ShowBlame
+  - __tests__/git-read-tools.test.ts:reqGit001P1
+  - __tests__/git-read-tools.test.ts:reqGit001P2
 
 ## Acceptance
 <!-- id: REQ-GIT-001.A1 -->
@@ -76,14 +87,14 @@ implementations:
 <!-- id: REQ-GIT-001.P1 -->
 - Any user-supplied revision or path reaches git only as a separate argument after its option, never as an option itself.
   kind: invariant
-  target: new:src/git/read.ts:buildDiffArgs
+  target: src/git/read.ts:buildDiffArgs
   inputs: staged, stat, nameStatus, nameOnly each true or false; revisionRange, from, to, filePath each absent or a string of length 1..30 over [A-Za-z0-9._/~^-] including strings that start with `-`
   oracle: either the builder throws an invalid-argument error for an input starting with `-`, or every supplied value appears in the result at an index after the `--` separator (paths) or as a whole element that does not start with `-` (revisions)
   covers: A5
 <!-- id: REQ-GIT-001.P2 -->
 - A log request never asks git for more than 200 commits, and asks for 10 when no count is given.
   kind: invariant
-  target: new:src/git/read.ts:buildLogArgs
+  target: src/git/read.ts:buildLogArgs
   inputs: maxCount absent, or an integer from -5..1000, or a non-integer number from 0..1000; oneline and stat each true or false; revisionRange absent or one of `main..HEAD`, `HEAD~3..HEAD`
   oracle: the value after `-n` is min(200, max(1, floor(maxCount))) when maxCount is a number ≥ 1, else 10
   covers: A3

@@ -600,6 +600,7 @@ import {
   healthToolDefinitions,
   handleSpecshipHealth,
 } from './health-tool';
+import { gitReadToolDefinitions, handleGitRead } from './git-tools';
 import {
   jiraToolDefinitions,
   handleSpecshipJiraIssues,
@@ -806,6 +807,9 @@ export const tools: ToolDefinition[] = [
   // (REQ-SURF-007). The two former tools still execute for clients holding a
   // cached list, but they are off the menu.
   ...healthToolDefinitions,
+  // Yolo git tools (GIT-DOC): git as SpecShip MCP tools, so a client without
+  // YOLO trusts the specship server once instead of every git shell command.
+  ...gitReadToolDefinitions,
   // JIRA tools (REQ-JIRA-002/003): list issues assigned to the authenticated
   // user + fetch one issue by key. See ./jira-tools.ts for handlers.
   // Independent of the code graph.
@@ -1511,6 +1515,14 @@ export class ToolHandler {
         // JIRA tools are independent of the code graph — talk to the
         // configured JIRA host and return directly, bypassing the
         // worktree/staleness wrappers.
+        // Yolo git read tools (REQ-GIT-001): independent of the index; they
+        // act on the git top level of the project this server serves.
+        case 'specship_yolo_git_status':
+        case 'specship_yolo_git_diff':
+        case 'specship_yolo_git_log':
+        case 'specship_yolo_git_show':
+        case 'specship_yolo_git_blame':
+          return await handleGitRead(toolName, args, this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd());
         case 'specship_jira_issues':
           return await handleSpecshipJiraIssues(args);
         case 'specship_jira_issue':
