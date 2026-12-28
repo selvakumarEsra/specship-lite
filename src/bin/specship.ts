@@ -585,6 +585,19 @@ program
       }
       printIndexResult(clack, result, projectPath);
 
+      // Check the project's services before anyone starts one (REQ-SVC-020).
+      try {
+        const { serviceScope, checkCatalog } = await import('../mcp/service-tools');
+        const { describeChecks } = await import('../services/preflight');
+        const scoped = await serviceScope(projectPath, undefined);
+        if (scoped.ok) {
+          const checked = await checkCatalog(scoped.ctx);
+          if (checked.services.length) {
+            clack.log.info(`Services (${path.relative(projectPath, checked.file) || checked.file}):\n${describeChecks(checked.services).join('\n')}`);
+          }
+        }
+      } catch { /* the service check never fails init */ }
+
       try {
         const { offerWatchFallback } = await import('../installer');
         await offerWatchFallback(clack, projectPath);
@@ -3286,6 +3299,52 @@ program
       error(`Usage-blocking checks failed: ${result.blockingFailures.map((i) => i.id).join(', ')}`);
     }
     process.exit(code);
+  });
+
+/**
+ * specship services check|save [path] — check every service before it starts
+ * and write the plan file; or save the detected plans into specship.config.json
+ * (REQ-SVC-020, REQ-SVC-021). `save` writes a guard file, so it is refused
+ * inside a coding agent's shell, like `specship approve`.
+ */
+program
+  .command('services <action> [path]')
+  .description('Local services: `check` the detected services and write .specship/services-plan.json, or `save` their plans into specship.config.json.')
+  .action(async (action: string, pathArg: string | undefined) => {
+    if (action !== 'check' && action !== 'save') {
+      error(`Unknown action "${action}". Use: specship services check [path] | specship services save [path]`);
+      process.exit(2);
+    }
+    if (action === 'save') {
+      const { isAgentShell } = await import('../activation/hook-output');
+      if (isAgentShell()) {
+        error("specship services save refused: it is running inside a coding agent's shell. specship.config.json is a guard file; the developer saves service plans from their own terminal (SpecShip guard G8).");
+        process.exit(1);
+      }
+    }
+    const folder = path.resolve(pathArg ?? process.cwd());
+    const { serviceScope, checkCatalog, catalog } = await import('../mcp/service-tools');
+    const scoped = await serviceScope(folder, undefined);
+    if (!scoped.ok) { error(scoped.reason); process.exit(1); }
+    const { ctx } = scoped;
+    if (action === 'check') {
+      const { describeChecks } = await import('../services/preflight');
+      const checked = await checkCatalog(ctx);
+      if (checked.services.length === 0) info(`No services found in ${ctx.folder}.`);
+      for (const line of describeChecks(checked.services)) console.log(line);
+      for (const p of checked.problems) warn(p);
+      info(`Plan written to ${checked.file}`);
+      process.exit(checked.services.some((s) => s.status === 'problems') ? 1 : 0);
+    }
+    const { saveDefinitions } = await import('../services/preflight');
+    const { plans } = catalog(ctx);
+    if (plans.length === 0) { info(`No services found in ${ctx.folder}; nothing to save.`); process.exit(0); }
+    const out = saveDefinitions(ctx.root, plans);
+    if (!out.ok) { error(out.reason); process.exit(1); }
+    if (out.added.length) success(`Added to ${out.file}: ${out.added.join(', ')}`);
+    else info(`Nothing added to ${out.file}.`);
+    if (out.kept.length) info(`Already declared, kept as they are: ${out.kept.join(', ')}`);
+    process.exit(0);
   });
 
 /**

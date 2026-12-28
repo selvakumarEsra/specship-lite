@@ -9,6 +9,14 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.32.2] - 2026-12-28
+
+### SpecShip-lite
+
+- SpecShip checks each local service before it starts: is the program installed, is there a Java runtime, are `node_modules` installed, is the port free, and are a Maven module's sibling modules in the local repository? It names each problem with its fix, for example `run mvn install -DskipTests in infra-service first`. `specship init`, `specship services check` and `specship_yolo_service_detect` write the result to `.specship/services-plan.json`, and a failed start ends with the problems found. The service tools now read the configuration of the repository holding the service folder, also when the project folder holds several repositories (REQ-SVC-020).
+- `specship services save` writes the detected service plans into `services.define` in `specship.config.json`, without machine-specific paths, so a team can correct them once and commit them. Ids that are already declared are kept. It runs in the developer's terminal only, because the agent's tools never write that guard file (REQ-SVC-021).
+- `specship_yolo_service_start` finds a service's program itself before starting it: on Windows `mvn` is looked up on `PATH` with the `PATHEXT` extensions and run as the full path of `mvn.cmd`, and a program that cannot be found is refused by name instead of exiting with code 1. Every service log now begins with the command, its folder and the program launched, so a start that fails silently still shows what ran (REQ-SVC-011, REQ-SVC-007).
+
 ## [0.32.1] - 2026-12-28
 
 ### SpecShip-lite

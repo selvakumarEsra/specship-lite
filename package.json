@@ -1,6 +1,6 @@
 {
   "name": "@specship/specship",
-  "version": "0.32.1",
+  "version": "0.32.2",
   "description": "Supercharge Claude Code with semantic code intelligence. 94% fewer tool calls \u2022 77% faster exploration \u2022 100% local.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

@@ -70,7 +70,9 @@ Non-goals:
 
 The seven new modules add fourteen files to the published package, so the file
 budget of REQ-SLIM-001.A2 is raised once from 746 to 760, with the reason
-recorded beside the limit as for earlier raises.
+recorded beside the limit as for earlier raises. REQ-SVC-020 and REQ-SVC-021 add one more
+module, `dist/services/preflight`, so the budget is raised once more, from
+760 to 762.
 
 <!-- id: REQ-SVC-001 -->
 ## Every service tool MUST act only inside the project or one of its worktrees
@@ -317,7 +319,9 @@ implementations:
 
 The service starts detached from the server with no shell and no terminal; its
 output and errors go to `.specship/services/<id>.log`, which is replaced at each
-start. The tool then waits until the service is ready: an HTTP request to its
+start. The log begins with the command line, the folder it runs in, and the
+program actually launched, so a service that fails before printing anything
+still leaves a log that says what was run. The tool then waits until the service is ready: an HTTP request to its
 health address on `127.0.0.1` answers with a status from 200 to 399, or, when
 that answers otherwise or not at all, its port accepts a TCP connection. The
 result says which of the two was seen. If the process exits first, the tool
@@ -340,6 +344,8 @@ properties: none — starts real processes and waits on real ports; the examples
 - A service that prints `boom` and exits with code 3 during start returns an error naming exit code 3 and including `boom`.
 <!-- id: REQ-SVC-007.A4 -->
 - A service that never listens, with a start limit of 5 seconds, returns an error naming the 5-second limit after about 5 seconds, and its process is gone.
+<!-- id: REQ-SVC-007.A5 -->
+- A service that exits with code 1 without printing anything returns an error whose log lines name the command line and the folder.
 
 <!-- id: REQ-SVC-008 -->
 ## Stop, restart, status and logs MUST work on one service or on the whole stack
@@ -429,14 +435,26 @@ properties: none — builds one environment from fixed rules; the examples read 
 <!-- id: REQ-SVC-011 -->
 ## Services MUST start without a shell on every platform
 
-The service command runs from an argument list with no shell. On Windows, a
-project wrapper that is a `.cmd` or `.bat` file (`mvnw.cmd`, `gradlew.bat`)
-runs through `cmd.exe` only when every argument passes the safe-character check
-of REQ-BUILD-002, or the start is refused; stopping uses the operating system's
-process-tree kill. On macOS and Linux each service runs in its own process
-group so that it and every process it started can be stopped together.
+The service command runs from an argument list with no shell. SpecShip finds
+the program before anything starts. A path, absolute or relative to the
+service's folder, is used as given. A bare name is looked up in the folders of
+the service's `PATH`; on Windows each name is tried with the extensions in
+`PATHEXT` (`.COM;.EXE;.BAT;.CMD` when unset), so `mvn` is Maven's `mvn.cmd`,
+never the extensionless shell script Maven ships beside it. When the program
+is not found, the start is refused with a message naming the program, and
+nothing is started. Before 2026-12-28 a bare `mvn` was handed to `cmd.exe` to
+find, and on a client's Windows machine a Spring Boot service exited with code
+1 and an empty log; the program is now found by SpecShip and named in full.
+
+On Windows, a program that is a `.cmd` or `.bat` file (`mvn.cmd`, `mvnw.cmd`,
+`gradlew.bat`) runs through `cmd.exe` by its full path, only when every
+argument passes the safe-character check of REQ-BUILD-002, or the start is
+refused; stopping uses the operating system's process-tree kill. On macOS and
+Linux each service runs in its own process group so that it and every process
+it started can be stopped together.
 
 implementations:
+  - src/services/manager.ts:findProgram
   - src/services/manager.ts:launchCommand
   - src/build/policy.ts:cmdSafeArgs
 
@@ -447,6 +465,10 @@ properties: none — the argument check is REQ-BUILD-002.P2; the examples cover 
 - A declared command with the argument `x; echo injected` passes it to the program as one argument, and nothing named `injected` is printed by a shell.
 <!-- id: REQ-SVC-011.A2 -->
 - On Windows, a `.cmd` wrapper with an argument containing `&` is refused before `cmd.exe` starts.
+<!-- id: REQ-SVC-011.A3 -->
+- On Windows, with `PATH` holding a folder that has both `mvn` and `mvn.cmd`, the command `mvn` launches `cmd.exe` with the full path of `mvn.cmd`.
+<!-- id: REQ-SVC-011.A4 -->
+- A command whose program is on neither `PATH` nor in the service folder is refused with a message naming the program, and no process starts.
 
 <!-- id: REQ-SVC-012 -->
 ## `specship_yolo_http_request` MUST call only allowed hosts and return a bounded answer
@@ -755,6 +777,7 @@ verifies:
   - __tests__/services-tools.test.ts:reqSvc007A2
   - __tests__/services-tools.test.ts:reqSvc007A3
   - __tests__/services-tools.test.ts:reqSvc007A4
+  - __tests__/services-tools.test.ts:reqSvc007A5
 
 verifies:
   - __tests__/services-policy.test.ts:reqSvc008P1
@@ -773,6 +796,8 @@ verifies:
 
 verifies:
   - __tests__/services-tools.test.ts:reqSvc011A1
+  - __tests__/services-tools.test.ts:reqSvc011A3
+  - __tests__/services-tools.test.ts:reqSvc011A4
 
 verifies:
   - __tests__/services-policy.test.ts:reqSvc012P1
@@ -819,3 +844,120 @@ verifies:
 verifies:
   - __tests__/services-tools.test.ts:reqSvc019A1
   - __tests__/services-tools.test.ts:reqSvc019A2
+
+<!-- id: REQ-SVC-020 -->
+## SpecShip MUST check every service before it is started and keep the result in a plan file
+
+Found on 2026-12-28 at a client: a Spring Boot module started with
+`specship_yolo_service_start` exited with code 1, and nothing said why. What
+fails is seldom detection. It is the machine and the build: a program that
+is not installed, no Java, dependencies not installed, a port already taken,
+or a Maven module whose sibling modules were never installed.
+
+Before any service is started, SpecShip checks each planned service:
+
+- its program is found (REQ-SVC-011);
+- a Java service (Spring Boot or Quarkus, Maven or Gradle) has a Java
+  runtime, from `JAVA_HOME` or on `PATH`;
+- a Node service started with an npm script has its `node_modules`, and a
+  frontend has its tool installed;
+- its port is free, unless SpecShip itself runs that service on it;
+- a Maven module inside a multi-module project finds, in the local Maven
+  repository, every sibling module it depends on. A sibling that is missing
+  is named, with the advice to run `mvn install -DskipTests` in the parent
+  project first, which `specship_yolo_mvn_run` can do. The local repository
+  is `localRepository` from `~/.m2/settings.xml`, else `~/.m2/repository`; a
+  version SpecShip cannot work out is not checked.
+
+The result goes to `.specship/services-plan.json` in the folder that holds
+the service records, replacing the previous one. For each service it lists
+the id, kind, folder, the program found, the arguments, port, health
+address, start order and the problems found. A service with problems is
+`problems`, one SpecShip runs is `running`, any other is `ready`.
+`specship init` writes it after indexing and prints one line per service
+with its problems. `specship_yolo_service_detect` writes it again and
+returns the same checks. When `specship_yolo_service_start` fails, its
+error ends with the problems found for that service. A problem is advice:
+only a missing program, or a frontend tool that is not installed, stops a
+start.
+
+The tools read `specship.config.json` and keep their records in the top
+folder of the repository that holds the folder they act on. When that
+folder is in no repository, they use the folder itself. A service folder
+inside one of several repositories under the project folder therefore uses
+that repository's configuration (REQ-GIT-002).
+
+implementations:
+  - src/services/preflight.ts:checkService
+  - src/services/preflight.ts:missingMavenSiblings
+  - src/services/preflight.ts:writePlanFile
+  - src/mcp/service-tools.ts:serviceScope
+
+properties: none — every check reads the real machine (files, PATH, ports, the Maven repository); the examples build each failing case
+
+verifies:
+  - __tests__/services-preflight.test.ts:reqSvc020A1
+  - __tests__/services-preflight.test.ts:reqSvc020A2
+  - __tests__/services-preflight.test.ts:reqSvc020A3
+  - __tests__/services-preflight.test.ts:reqSvc020A4
+  - __tests__/services-preflight.test.ts:reqSvc020A5
+  - __tests__/services-preflight.test.ts:reqSvc020A6
+
+## Acceptance
+<!-- id: REQ-SVC-020.A1 -->
+- In a multi-module Maven project whose module `staticdata` depends on its sibling `common`, with `common` missing from the local repository, the plan file lists `staticdata` as `problems`, names `common` and the parent folder, and says to run `mvn install -DskipTests` there; once the sibling's `.pom` is in the local repository the problem is gone.
+<!-- id: REQ-SVC-020.A2 -->
+- A service whose program is not installed, and a Java service with no Java runtime, are listed with a problem naming what is missing.
+<!-- id: REQ-SVC-020.A3 -->
+- A service whose port another program holds is listed with a problem naming the port; a service SpecShip runs is listed as `running` with no port problem.
+<!-- id: REQ-SVC-020.A4 -->
+- A Node service with an npm script and no `node_modules` is listed with a problem saying to run `npm install` in its folder.
+<!-- id: REQ-SVC-020.A5 -->
+- `specship init` in a project with one detected service writes `.specship/services-plan.json` and prints the service's id and its problems.
+<!-- id: REQ-SVC-020.A6 -->
+- When `specship_yolo_service_start` fails for a service that has problems, the error ends with those problems.
+
+<!-- id: REQ-SVC-021 -->
+## `specship services save` MUST record the detected plans in the configuration, run by the developer only
+
+Detection guesses; a team knows. `specship services save [path]` writes each
+detected service's plan into `services.define` in the `specship.config.json`
+the service tools read for that folder (REQ-SVC-020). The developer can then
+correct it — a profile, a port, an extra argument — and commit it, so every
+machine starts the service the same way. The written plan holds no path
+specific to one machine: the program is a name on `PATH`, `node`, or the
+project's wrapper relative to the service folder without its Windows
+extension (`./mvnw`, `./gradlew`), and arguments inside the project are
+relative to the service folder. An id that is already declared is never
+changed, other settings in the file are kept, and the command prints which
+ids it added and which it kept. A file that is not valid JSON is refused and
+left as it was. `specship services check [path]` runs the checks of
+REQ-SVC-020, writes the plan file and prints the result without changing the
+configuration.
+
+`specship.config.json` is a guard file (REQ-GUARD-002), which the agent's
+tools never write. So saving is a command for the developer's terminal: like
+`specship approve`, it is refused inside a coding agent's shell, and no MCP
+tool writes the file. `specship_yolo_service_detect` says the command to run.
+
+implementations:
+  - src/services/preflight.ts:portableDefinition
+  - src/services/preflight.ts:saveDefinitions
+
+properties: none — one merge into one JSON file; the examples check what is added, what is kept and what is refused
+
+verifies:
+  - __tests__/services-preflight.test.ts:reqSvc021A1
+  - __tests__/services-preflight.test.ts:reqSvc021A2
+  - __tests__/services-preflight.test.ts:reqSvc021A3
+  - __tests__/services-preflight.test.ts:reqSvc021A4
+
+## Acceptance
+<!-- id: REQ-SVC-021.A1 -->
+- In a project with a detected Maven service that has a `mvnw` wrapper and a detected Vite frontend, `specship services save` adds both under `services.define`, with the command `./mvnw …` for one and `node` with a project-relative tool path for the other, and no absolute path anywhere in the file.
+<!-- id: REQ-SVC-021.A2 -->
+- An id already under `services.define` is left exactly as it was, other keys of the file are kept, and the command names it as kept.
+<!-- id: REQ-SVC-021.A3 -->
+- A `specship.config.json` that is not valid JSON is refused and its contents are unchanged.
+<!-- id: REQ-SVC-021.A4 -->
+- With `SPECSHIP_AGENT_TOOL=1` in the environment, `specship services save` is refused and the file is not written.

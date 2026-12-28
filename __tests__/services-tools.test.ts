@@ -12,7 +12,7 @@ import * as net from 'net';
 import { execFileSync, spawn, spawnSync, type ChildProcess } from 'child_process';
 import { ToolHandler, tools } from '../src/mcp/tools';
 import { loadServiceRules } from '../src/services/policy';
-import { readRecords, writeRecords, isAlive } from '../src/services/manager';
+import { readRecords, writeRecords, isAlive, findProgram, launchCommand } from '../src/services/manager';
 import { encodePng, decodePng, type Image } from '../src/services/png';
 import { ReadOnlySpecShipTools, YoloServiceReadTools, YoloServiceRunTools } from '../src/mcp/readonly-tools';
 import { renderGeminiPolicyToml, renderGeminiAdminPolicyToml } from '../src/installer/targets/gemini';
@@ -282,6 +282,17 @@ async function reqSvc007A3(): Promise<void> {
   expect(r.text).toContain('boom');
 }
 
+async function reqSvc007A5(): Promise<void> {
+  write('silent.js', 'process.exit(1);\n');
+  await declare({ api: { command: ['node', 'silent.js'] } });
+  const r = await call('service_start', { id: 'api' });
+  expect(r.isError).toBe(true);
+  expect(r.text).toMatch(/exited with code 1 before it was ready/);
+  expect(r.text).toContain('$ node silent.js');
+  expect(r.text).toContain(`in ${repo}`);
+  expect(r.text).toMatch(/launched as \S*node\S* silent\.js/);
+}
+
 async function reqSvc007A4(): Promise<void> {
   const pidFile = path.join(base, 'never.pid');
   await declare({ api: { command: ['node', 'never.js'], env: { PID_FILE: pidFile } } });
@@ -442,6 +453,40 @@ async function reqSvc011A1(): Promise<void> {
   const env = (await call('http_request', { url: `http://127.0.0.1:${api}/env` })).json().body;
   expect(env.argv).toEqual(['x; echo injected']);
   expect(fs.readFileSync(path.join(repo, '.specship', 'services', 'api.log'), 'utf8')).not.toMatch(/^injected$/m);
+}
+
+/** Windows lookup and launch, decided without Windows: a fake file system. */
+async function reqSvc011A3(): Promise<void> {
+  const W = path.win32;
+  const bin = 'C:\\Program Files\\apache-maven\\bin';
+  const files = new Set([W.join(bin, 'mvn'), W.join(bin, 'mvn.cmd'), 'C:\\Windows\\System32\\cmd.exe', 'C:\\svc\\app\\mvnw.cmd']);
+  const has = (p: string): boolean => files.has(p);
+  const env = { Path: `C:\\Windows\\System32;"${bin}"`, PATHEXT: '.COM;.EXE;.BAT;.CMD' };
+  const mvn = findProgram('mvn', 'C:\\svc\\app', env, 'win32', has);
+  expect(mvn).toBe(W.join(bin, 'mvn.cmd'));
+  expect(findProgram('mvn.cmd', 'C:\\svc\\app', env, 'win32', has)).toBe(W.join(bin, 'mvn.cmd'));
+  expect(findProgram('mvnw', 'C:\\svc\\app', env, 'win32', has)).toBeNull();
+  expect(findProgram('.\\mvnw', 'C:\\svc\\app', env, 'win32', has)).toBe('C:\\svc\\app\\mvnw.cmd');
+  expect(findProgram('mvn', 'C:\\svc\\app', { PATH: `C:\\Windows\\System32;${bin}` }, 'win32', has)).toBe(W.join(bin, 'mvn.cmd'));
+  const args = ['-B', 'spring-boot:run', '-Dspring-boot.run.arguments=--server.port=8080'];
+  expect(launchCommand(mvn!, args, 'win32')).toEqual({
+    command: 'cmd.exe',
+    args: ['/d', '/s', '/c', `""${bin}\\mvn.cmd" -B spring-boot:run -Dspring-boot.run.arguments=--server.port=8080"`],
+    windowsVerbatimArguments: true,
+  });
+  // REQ-SVC-011.A2: an argument cmd.exe would read as syntax is refused.
+  expect(launchCommand(mvn!, ['-Dx=a&b'], 'win32')).toMatch(/^Refused/);
+  // An .exe starts directly.
+  expect(launchCommand('C:\\Go\\bin\\go.exe', ['run', '.'], 'win32')).toEqual({ command: 'C:\\Go\\bin\\go.exe', args: ['run', '.'] });
+}
+
+async function reqSvc011A4(): Promise<void> {
+  await declare({ api: { command: ['no-such-program-xyz', 'run'] } });
+  const r = await call('service_start', { id: 'api' });
+  expect(r.isError).toBe(true);
+  expect(r.text).toContain('the program "no-such-program-xyz" was not found');
+  expect(fs.existsSync(path.join(repo, '.specship', 'services', 'api.log'))).toBe(false);
+  expect(readRecords(repo)).toEqual([]);
 }
 
 // ------------------------------------------------------------------ REQ-SVC-012
@@ -731,6 +776,7 @@ describe.skipIf(!POSIX)('yolo service tools: running services (REQ-SVC-005..011)
   it.skipIf(!HAS_PYTHON)('REQ-SVC-007.A2: a service without a health address is ready by TCP', reqSvc007A2, T);
   it('REQ-SVC-007.A3: a crash during start returns the exit code and the log', reqSvc007A3, T);
   it('REQ-SVC-007.A4: a service that never listens is stopped at the start limit', reqSvc007A4, T);
+  it('REQ-SVC-007.A5: a silent failure still logs what was run', reqSvc007A5, T);
   it('REQ-SVC-008.A1: stopping ends the service, its children and its port', reqSvc008A1, T);
   it('REQ-SVC-008.A2: the stack stops at the first service that fails', reqSvc008A2, T);
   it('REQ-SVC-008.A3: logs are clamped to 2000 lines; no log is an error', reqSvc008A3, T);
@@ -740,6 +786,8 @@ describe.skipIf(!POSIX)('yolo service tools: running services (REQ-SVC-005..011)
   it('REQ-SVC-010.A1: services carry the marker, CI, no browser and a memory bound', reqSvc010A1, T);
   it('REQ-SVC-010.A2: the marker cannot be removed and approval is refused', reqSvc010A2, T);
   it('REQ-SVC-011.A1: arguments never reach a shell', reqSvc011A1, T);
+  it('REQ-SVC-011.A3: on Windows mvn is found as mvn.cmd and run by its full path', reqSvc011A3, T);
+  it('REQ-SVC-011.A4: a program that is not found is refused before anything starts', reqSvc011A4, T);
 });
 
 describe.skipIf(!POSIX)('yolo service tools: calling and inspecting (REQ-SVC-012..017)', () => {

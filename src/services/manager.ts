@@ -159,25 +159,76 @@ export function serviceEnv(extra: Record<string, string>, memoryMb: number, base
 
 export interface Launch { command: string; args: string[]; windowsVerbatimArguments?: boolean }
 
-const WINDOWS_CMD_TOOLS = ['mvn', 'gradle', 'yarn', 'pnpm'];
+/** A file that can be run: on Windows any file (PATHEXT decides), elsewhere one with an execute bit. */
+const isFileOnDisk = (p: string): boolean => {
+  try {
+    if (!fs.statSync(p).isFile()) return false;
+    if (!isWindows) fs.accessSync(p, fs.constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 /**
- * How to start a command without a shell (REQ-SVC-011). On Windows, npm and
- * npx run as node with npm's own script, and a `.cmd`/`.bat` file runs
- * through cmd.exe only when every argument is inert there.
+ * The full path of a service's program (REQ-SVC-011), or null when it is not
+ * found. A path, absolute or relative to `folder`, is used as given; a bare
+ * name is looked up in `env`'s PATH. On Windows each candidate is tried with
+ * the PATHEXT extensions, so `mvn` is `mvn.cmd`, never Maven's extensionless
+ * shell script beside it.
  */
-export function launchCommand(command: string, args: readonly string[], platform: NodeJS.Platform = process.platform): Launch | string {
-  if (platform !== 'win32') return { command, args: [...args] };
-  if (command === 'npm' || command === 'npx') {
-    const cli = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', `${command}-cli.js`);
+export function findProgram(
+  command: string,
+  folder: string,
+  env: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform = process.platform,
+  isFile: (p: string) => boolean = isFileOnDisk,
+): string | null {
+  const win = platform === 'win32';
+  const P = win ? path.win32 : path.posix;
+  const get = (name: string): string | undefined => {
+    if (!win) return env[name];
+    const key = Object.keys(env).find((k) => k.toUpperCase() === name);
+    return key === undefined ? undefined : env[key];
+  };
+  const exts = win
+    ? (get('PATHEXT') || '.COM;.EXE;.BAT;.CMD').split(';').map((e) => e.trim().toLowerCase()).filter((e) => e.startsWith('.'))
+    : [];
+  const variants = (base: string): string[] => {
+    if (!win) return [base];
+    // A name that already ends in a PATHEXT extension is tried as given first.
+    const own = exts.includes(P.extname(base).toLowerCase()) ? [base] : [];
+    return [...own, ...exts.map((e) => base + e)];
+  };
+  const first = (bases: string[]): string | null => {
+    for (const b of bases) for (const c of variants(b)) if (isFile(c)) return c;
+    return null;
+  };
+  if (command === '') return null;
+  if (P.isAbsolute(command) || /[\\/]/.test(command)) return first([P.resolve(folder, command)]);
+  const dirs = (get('PATH') ?? '').split(win ? ';' : ':').map((d) => d.trim().replace(/^"(.*)"$/, '$1')).filter(Boolean);
+  return first(dirs.map((d) => P.join(d, command)));
+}
+
+/**
+ * How to start a program without a shell (REQ-SVC-011). `program` is the full
+ * path from findProgram. On Windows, npm and npx run as node with npm's own
+ * script, and a `.cmd`/`.bat` file runs through cmd.exe by its full path, only
+ * when every argument is inert there.
+ */
+export function launchCommand(program: string, args: readonly string[], platform: NodeJS.Platform = process.platform): Launch | string {
+  if (platform !== 'win32') return { command: program, args: [...args] };
+  const name = path.win32.basename(program).toLowerCase();
+  if (/^(npm|npx)(\.cmd)?$/.test(name)) {
+    const tool = name.replace(/\.cmd$/, '');
+    const cli = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', `${tool}-cli.js`);
     return { command: process.execPath, args: [cli, ...args] };
   }
-  const viaCmd = /\.(cmd|bat)$/i.test(command) || WINDOWS_CMD_TOOLS.includes(command);
-  if (!viaCmd) return { command, args: [...args] };
-  if (!cmdSafeArgs(args) || /["%^&|<>]/.test(command)) {
+  if (!/\.(cmd|bat)$/i.test(program)) return { command: program, args: [...args] };
+  if (!cmdSafeArgs(args) || /["%^&|<>]/.test(program)) {
     return 'Refused: an argument contains a character cmd.exe would read as syntax (& | < > ^ % " space or a line break).';
   }
-  return { command: 'cmd.exe', args: ['/d', '/s', '/c', `""${command}" ${args.join(' ')}"`], windowsVerbatimArguments: true };
+  return { command: 'cmd.exe', args: ['/d', '/s', '/c', `""${program}" ${args.join(' ')}"`], windowsVerbatimArguments: true };
 }
 
 /** The last `n` lines of a file ('' when it is missing). */
@@ -281,18 +332,31 @@ async function startUnlocked(plan: ServicePlan, opts: StartOptions): Promise<Sta
   if (plan.problem) return { ok: false, message: `${plan.id} cannot start: ${plan.problem}` };
   const busy = await preflightPort(plan.port);
   if (busy) return { ok: false, message: busy };
-  const launch = launchCommand(plan.command, plan.args);
+  const env = serviceEnv({ ...plan.env, ...(opts.env ?? {}) }, opts.memoryMb);
+  const program = findProgram(plan.command, plan.folder, env);
+  if (!program) {
+    const where = isWindows ? 'PATH (with the PATHEXT extensions)' : 'PATH';
+    return { ok: false, message: `${plan.id} cannot start: the program "${plan.command}" was not found on ${where} or in ${plan.folder}. Install it, add it to PATH, or set services.define.${plan.id}.command in specship.config.json.` };
+  }
+  const launch = launchCommand(program, plan.args);
   if (typeof launch === 'string') return { ok: false, message: launch };
 
   const log = logFile(opts.root, plan.id);
   fs.mkdirSync(path.dirname(log), { recursive: true });
-  const fd = fs.openSync(log, 'w');
+  // The log starts with what is run, so a start that fails silently still says what it ran (REQ-SVC-007).
+  fs.writeFileSync(log, [
+    `$ ${[plan.command, ...plan.args].join(' ')}`,
+    `  in ${plan.folder}`,
+    `  launched as ${[launch.command, ...launch.args].join(' ')}`,
+    '',
+  ].join('\n'));
+  const fd = fs.openSync(log, 'a');
   const started = Date.now();
   let child: ChildProcess;
   try {
     child = spawn(launch.command, launch.args, {
       cwd: plan.folder,
-      env: serviceEnv({ ...plan.env, ...(opts.env ?? {}) }, opts.memoryMb),
+      env,
       shell: false,
       detached: !isWindows,
       windowsHide: true,

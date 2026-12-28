@@ -15,7 +15,8 @@ import * as path from 'path';
 import * as zlib from 'zlib';
 import type { ToolDefinition, ToolResult } from './tools';
 import { isInside, scopeBuildPath } from '../build/policy';
-import { projectRepos } from '../git/policy';
+import { projectRepos, repoOf } from '../git/policy';
+import { checkService, writePlanFile, type CheckedService } from '../services/preflight';
 import { runProgram, type RunResult } from '../exec/run';
 import { detectServices, fsTree, planService, type ServicePlan } from '../services/detect';
 import {
@@ -39,7 +40,7 @@ const ID = { type: 'string', description: 'A service id from specship_yolo_servi
 export const serviceToolDefinitions: ToolDefinition[] = [
   {
     name: 'specship_yolo_service_detect',
-    description: `List the runnable services in the project — Spring Boot, Quarkus, Go, Rust, Django, FastAPI, Flask, ASP.NET Core, Node backends, Angular, Next.js, Vite, Create React App — and those declared in specship.config.json, with how each would start: command, port, health address and dependencies. Reads files only. ${PREFER}`,
+    description: `List the runnable services in the project — Spring Boot, Quarkus, Go, Rust, Django, FastAPI, Flask, ASP.NET Core, Node backends, Angular, Next.js, Vite, Create React App — and those declared in specship.config.json, with how each would start: command, port, health address and dependencies. Also checks each one on this machine before you start it (program installed, Java runtime, node_modules, port free, Maven sibling modules installed) and lists the problems with their fix; call it first when a start fails. Writes only SpecShip's own .specship/services-plan.json. ${PREFER}`,
     inputSchema: { type: 'object', properties: { projectPath: PROJECT_PATH } },
   },
   {
@@ -172,7 +173,7 @@ const text = (t: string): ToolResult => ({ content: [{ type: 'text', text: t }] 
 const fail = (t: string): ToolResult => ({ content: [{ type: 'text', text: t }], isError: true });
 const json = (v: unknown): ToolResult => text(JSON.stringify(v, null, 2));
 
-interface Ctx {
+export interface Ctx {
   /** The folder the tool acts in (projectPath). */
   folder: string;
   /** The project root or worktree holding it: config and records live here. */
@@ -180,16 +181,42 @@ interface Ctx {
   rules: ServiceRules;
 }
 
-/** Handle one service tool. `projectRoot` is the project the server serves. */
-export async function handleServiceTool(toolName: string, args: Record<string, unknown>, projectRoot: string): Promise<ToolResult> {
-  const scope = await scopeBuildPath(projectRoot, args.projectPath);
-  if (!scope.ok) return fail(scope.reason);
+/**
+ * The folder a service tool acts in and the root holding its configuration
+ * and records (REQ-SVC-020): the project's repository or worktree holding the
+ * folder, else the repository inside the project that holds it, else the
+ * folder itself.
+ */
+export async function serviceScope(projectRoot: string, projectPath: unknown): Promise<{ ok: true; ctx: Ctx } | { ok: false; reason: string }> {
+  const scope = await scopeBuildPath(projectRoot, projectPath);
+  if (!scope.ok) return { ok: false, reason: scope.reason };
   const folder = scope.path;
   const repos = await projectRepos(projectRoot);
   const roots = [repos?.root, ...(repos?.worktrees ?? [])].filter((r): r is string => !!r).sort((a, b) => b.length - a.length);
-  const root = roots.find((r) => isInside(folder, r)) ?? folder;
-  const rules = loadServiceRules(root);
-  const ctx: Ctx = { folder, root, rules };
+  let root = roots.find((r) => isInside(folder, r));
+  if (!root) {
+    const own = await repoOf(folder);
+    root = own && isInside(own.top, projectRoot) ? own.top : folder;
+  }
+  return { ok: true, ctx: { folder, root, rules: loadServiceRules(root) } };
+}
+
+/** Check every planned service and write the plan file (REQ-SVC-020). */
+export async function checkCatalog(ctx: Ctx): Promise<{ services: CheckedService[]; startOrder: string[] | string; problems: string[]; file: string }> {
+  const { plans, problems } = catalog(ctx);
+  const services: CheckedService[] = [];
+  for (const p of plans) services.push(await checkService(p, ctx.root));
+  const order = startOrder(plans);
+  const so = order.allow ? order.value : order.reason;
+  return { services, startOrder: so, problems, file: writePlanFile(ctx.root, ctx.folder, services, so) };
+}
+
+/** Handle one service tool. `projectRoot` is the project the server serves. */
+export async function handleServiceTool(toolName: string, args: Record<string, unknown>, projectRoot: string): Promise<ToolResult> {
+  const scoped = await serviceScope(projectRoot, args.projectPath);
+  if (!scoped.ok) return fail(scoped.reason);
+  const { ctx } = scoped;
+  const { rules } = ctx;
   const result = await dispatch(toolName, args, ctx);
   if (rules.warnings.length) {
     const note = `Configuration warning: ${rules.warnings.join(' ')}`;
@@ -216,7 +243,7 @@ function insidePath(folder: string, p: unknown, what: string): { ok: true; path:
 }
 
 /** Detected services merged with declared ones, with the implicit frontend-after-backend order. */
-function catalog(ctx: Ctx, portFor?: { id: string; port: number }): { plans: ServicePlan[]; problems: string[] } {
+export function catalog(ctx: Ctx, portFor?: { id: string; port: number }): { plans: ServicePlan[]; problems: string[] } {
   const tree = fsTree(ctx.folder);
   const problems: string[] = [];
   const define = ctx.rules.define;
@@ -270,9 +297,19 @@ const startResult = ({ ok, ...rest }: Extract<StartOutcome, { ok: true }>) => re
 async function dispatch(toolName: string, args: Record<string, unknown>, ctx: Ctx): Promise<ToolResult> {
   switch (toolName) {
     case 'specship_yolo_service_detect': {
-      const { plans, problems } = catalog(ctx);
-      const order = startOrder(plans);
-      return json({ folder: ctx.folder, services: plans.map(describePlan), startOrder: order.allow ? order.value : order.reason, ...(problems.length ? { problems } : {}) });
+      const { plans } = catalog(ctx);
+      const checked = await checkCatalog(ctx);
+      return json({
+        folder: ctx.folder,
+        services: plans.map((p) => {
+          const c = checked.services.find((x) => x.id === p.id)!;
+          return { ...describePlan(p), program: c.program, status: c.status, problems: c.problems };
+        }),
+        startOrder: checked.startOrder,
+        ...(checked.problems.length ? { configProblems: checked.problems } : {}),
+        planFile: checked.file,
+        save: `To keep these plans in specship.config.json for the team, the developer runs \`specship services save ${ctx.folder}\` in their own terminal (the agent's tools never write that file).`,
+      });
     }
     case 'specship_yolo_service_start':
       return start(args, ctx);
@@ -388,7 +425,7 @@ async function start(args: Record<string, unknown>, ctx: Ctx): Promise<ToolResul
     const plan = plans.find((p) => p.id === id);
     if (!plan) return fail(`There is no service "${id}". Known services: ${plans.map((p) => p.id).join(', ') || 'none'}.${problems.length ? ` ${problems.join(' ')}` : ''}`);
     const o = await startService(plan, opts(plan));
-    return o.ok ? json(startResult(o)) : fail(o.message);
+    return o.ok ? json(startResult(o)) : fail(o.message + (await preflightNote(plan, ctx)));
   }
   if (args.port !== undefined) return fail('Refused: port needs an id; the stack starts each service on its own port.');
   if (plans.length === 0) return fail(`No services were found in ${ctx.folder}. Declare one under services.define in specship.config.json, or start a command with an id and a port.`);
@@ -399,11 +436,23 @@ async function start(args: Record<string, unknown>, ctx: Ctx): Promise<ToolResul
     const plan = plans.find((p) => p.id === sid)!;
     const o = await startService(plan, opts(plan));
     if (!o.ok) {
-      return fail(`${sid} failed to start, so the stack stopped there.${started.length ? ` Already running: ${started.map((s) => (s as { id: string }).id).join(', ')}.` : ''}\n${o.message}`);
+      return fail(`${sid} failed to start, so the stack stopped there.${started.length ? ` Already running: ${started.map((s) => (s as { id: string }).id).join(', ')}.` : ''}\n${o.message}${await preflightNote(plan, ctx)}`);
     }
     started.push(o);
   }
   return json({ started });
+}
+
+/** The checks' problems for a service that failed to start (REQ-SVC-020.A6), or ''. */
+async function preflightNote(plan: ServicePlan, ctx: Ctx): Promise<string> {
+  try {
+    const c = await checkService(plan, ctx.root);
+    // The port is free again once the failed process is gone; only the other problems explain the failure.
+    const problems = c.problems.filter((p) => !p.startsWith(`port ${plan.port} `));
+    return problems.length ? `\nChecks before start found:\n${problems.map((p) => `- ${p}`).join('\n')}` : '';
+  } catch {
+    return '';
+  }
 }
 
 async function stop(id: unknown, ctx: Ctx): Promise<ToolResult> {

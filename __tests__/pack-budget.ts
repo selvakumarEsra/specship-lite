@@ -99,7 +99,10 @@ export const MAX_UNPACKED_BYTES = 6_900_000;
 // modules — dist/services/{detect,policy,manager,http,proxy,png} and
 // dist/mcp/service-tools, each a .js and a .d.ts. Decided with the spec (one
 // raise for the whole feature).
-export const MAX_FILE_COUNT = 760;
+// Raised 760 → 762 (2026-12-28, REQ-SVC-020/021): service checks before start
+// and saving plans add one module, dist/services/preflight, a .js and a .d.ts.
+// Decided with the spec.
+export const MAX_FILE_COUNT = 762;
 
 /** REQ-SLIM-002.A4's own ceiling, independent of the ratchet above. */
 export const SLIM_A4_UNPACKED_CEILING = 7_000_000;
