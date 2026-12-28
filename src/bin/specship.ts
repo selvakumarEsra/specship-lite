@@ -4262,6 +4262,16 @@ program
             error('workflow approve requires a runId');
             process.exit(1);
           }
+          {
+            // G8 (REQ-GUARD-007, REQ-BUILD-013): never from an agent's shell or
+            // from a program a yolo tool started.
+            const { refuseInsideAgent } = await import('../lifecycle/approve');
+            const refusal = refuseInsideAgent('workflow approve');
+            if (refusal) {
+              error(refusal);
+              process.exit(1);
+            }
+          }
           executor.approve(arg, options.comment);
           // Milestone: plan_approved (REQ-JIRATEAM-003.A1). Only fires for a
           // JIRA-tracked run (metadata.jira present) — a non-JIRA run is a

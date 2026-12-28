@@ -601,6 +601,7 @@ import {
   handleSpecshipHealth,
 } from './health-tool';
 import { gitReadToolDefinitions, handleGitRead } from './git-tools';
+import { buildToolDefinitions, handleBuildTool } from './build-tools';
 import {
   jiraToolDefinitions,
   handleSpecshipJiraIssues,
@@ -810,6 +811,8 @@ export const tools: ToolDefinition[] = [
   // Yolo git tools (GIT-DOC): git as SpecShip MCP tools, so a client without
   // YOLO trusts the specship server once instead of every git shell command.
   ...gitReadToolDefinitions,
+  // Yolo build tools (BUILD-DOC): node, npx, npm and Maven as SpecShip tools.
+  ...buildToolDefinitions,
   // JIRA tools (REQ-JIRA-002/003): list issues assigned to the authenticated
   // user + fetch one issue by key. See ./jira-tools.ts for handlers.
   // Independent of the code graph.
@@ -1524,6 +1527,21 @@ export class ToolHandler {
         case 'specship_yolo_git_blame':
         case 'specship_yolo_git_raw':
           return await handleGitRead(toolName, args, this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd());
+        // Yolo build tools (BUILD-DOC): independent of the index; they act in
+        // the project, its worktrees, or a folder inside either (projectPath).
+        case 'specship_yolo_node_run':
+        case 'specship_yolo_npx_run':
+        case 'specship_yolo_npm_run':
+        case 'specship_yolo_npm_test':
+        case 'specship_yolo_npm_scripts':
+        case 'specship_yolo_mvn_run':
+        case 'specship_yolo_npm_view':
+        case 'specship_yolo_npm_config_get':
+        case 'specship_yolo_npm_explain':
+        case 'specship_yolo_npm_ls':
+        case 'specship_yolo_npm_outdated':
+        case 'specship_yolo_npm_audit':
+          return await handleBuildTool(toolName, args, this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd());
         case 'specship_jira_issues':
           return await handleSpecshipJiraIssues(args);
         case 'specship_jira_issue':

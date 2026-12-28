@@ -24,6 +24,29 @@ export const YoloGitWriteTools: readonly string[] = Object.freeze([
   'specship_yolo_git_push',
 ]);
 
+/** The yolo build tools that only read (BUILD-DOC, REQ-BUILD-015.A2). */
+export const YoloBuildReadTools: readonly string[] = Object.freeze([
+  'specship_yolo_npm_scripts',
+  'specship_yolo_npm_view',
+  'specship_yolo_npm_config_get',
+  'specship_yolo_npm_explain',
+  'specship_yolo_npm_ls',
+  'specship_yolo_npm_outdated',
+  'specship_yolo_npm_audit',
+]);
+
+/**
+ * The yolo build tools that run project code. Not read-only, but both trust
+ * policies allow them (REQ-BUILD-015): decided 2026-12-28, see BUILD-DOC.
+ */
+export const YoloBuildRunTools: readonly string[] = Object.freeze([
+  'specship_yolo_node_run',
+  'specship_yolo_npx_run',
+  'specship_yolo_npm_run',
+  'specship_yolo_npm_test',
+  'specship_yolo_mvn_run',
+]);
+
 export const ReadOnlySpecShipTools: readonly string[] = Object.freeze([
   'specship_explore',
   'specship_search',
@@ -37,4 +60,5 @@ export const ReadOnlySpecShipTools: readonly string[] = Object.freeze([
   'specship_spec',
   'specship_drifted',
   ...YoloGitReadTools,
+  ...YoloBuildReadTools,
 ]);

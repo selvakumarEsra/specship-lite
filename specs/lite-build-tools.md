@@ -91,7 +91,7 @@ implementations:
 <!-- id: REQ-BUILD-001.P1 -->
 - A path is accepted exactly when it is one of the roots or lies inside one, by whole path segments.
   kind: authorization
-  target: new:src/build/policy.ts:resolveBuildPath
+  target: src/build/policy.ts:resolveBuildPath
   inputs: roots a list of 1..3 absolute POSIX paths of 1..3 segments from [a-z0-9]{1,6}; candidate built from a random root by appending 0..2 segments, by appending `..` segments, by taking its parent, or by appending a suffix to its last segment without a separator (`/a/b` → `/a/bc`)
   oracle: result.ok == roots.some(r => normalize(candidate) == r || normalize(candidate).startsWith(r + "/"))
   covers: A2, A3
@@ -133,14 +133,14 @@ implementations:
 <!-- id: REQ-BUILD-002.P1 -->
 - The kept output is at most the limit, is the end of the full output, and is the whole output when that fits.
   kind: invariant
-  target: new:src/exec/run.ts:keepTail
+  target: src/exec/run.ts:keepTail
   inputs: text a string of 0..5000 characters including multi-byte characters; limit an integer 1..4000 bytes
   oracle: byteLength(result) <= limit and text.endsWith(result) and (byteLength(text) <= limit implies result == text)
   covers: A3
 <!-- id: REQ-BUILD-002.P2 -->
 - An argument list is accepted for `cmd.exe` exactly when every character of every argument is in the safe set.
   kind: authorization
-  target: new:src/build/policy.ts:cmdSafeArgs
+  target: src/build/policy.ts:cmdSafeArgs
   inputs: a list of 0..5 strings of 0..12 characters drawn from the safe set plus `& | > < ^ % " ' ( ) ! space newline tab`
   oracle: result == args.every(a => /^[A-Za-z0-9._:=,\/@+#*-]*$/.test(a))
   covers: A4
@@ -201,7 +201,7 @@ implementations:
 <!-- id: REQ-BUILD-004.P1 -->
 - An argument list is allowed exactly when it is zero or more listed options followed by an existing script inside the folder.
   kind: authorization
-  target: new:src/build/policy.ts:decideNodeArgs
+  target: src/build/policy.ts:decideNodeArgs
   inputs: a list of 0..5 elements drawn from the listed options, refused options (`-e`, `-p`, `--eval`, `--print`, `-r`, `--require`, `--import`, `--loader`, `--inspect`, `--inspect-brk`, `-i`, `--watch`, `--watch-path=x`), existing script paths inside the folder, missing paths, paths outside the folder and plain words; the folder and its files are fixed
   oracle: allowed == (the first element that does not start with "-" exists, is inside the folder, and every element before it is a listed option)
   covers: A1, A2, A3
@@ -236,7 +236,7 @@ implementations:
 <!-- id: REQ-BUILD-005.P1 -->
 - An argument list is allowed exactly when it names an installed binary first, is not a long-running use, and starts with no option.
   kind: authorization
-  target: new:src/build/policy.ts:decideNpxArgs
+  target: src/build/policy.ts:decideNpxArgs
   inputs: installed a set of 0..4 binary names; args a list of 0..4 elements drawn from installed names, other names, options before the binary (`-c`, `--call`, `-p`, `--package`), watch flags, the refused subcommands and refused binaries, and benign arguments (`--noEmit`, `src/`, `--check`)
   oracle: allowed == (args[0] in installed and args[0] not a refused binary and not (args[0] runs a server bare and args.length == 1) and no element is `--watch` or `-w` and args[1] not in {dev, serve, start, preview, watch})
   covers: A1, A2, A3
@@ -267,7 +267,7 @@ implementations:
 <!-- id: REQ-BUILD-006.P1 -->
 - A script is allowed exactly when it is defined, its first word is not a server or watcher name, and no argument is a watch flag.
   kind: authorization
-  target: new:src/build/policy.ts:decideNpmScript
+  target: src/build/policy.ts:decideNpmScript
   inputs: defined a set of 0..5 script names built from {build, test, lint, dev, start, serve, watch, preview, format, typecheck} optionally followed by one of `:` `-` `.` and a word; script a name built the same way (one of the ten words, optionally followed by a separator and a word of 1..4 letters); args a list of 0..3 drawn from {--watch, -w, --mode, prod, src/}
   oracle: allowed == (script in defined and firstWord(script) not in {dev, start, serve, watch, preview} and no arg in {--watch, -w})
   covers: A1, A2, A3
@@ -345,7 +345,7 @@ implementations:
 <!-- id: REQ-BUILD-009.P1 -->
 - A goal list is allowed exactly when no element is a refused goal and every POM named by `-f` lies inside the folder.
   kind: authorization
-  target: new:src/build/policy.ts:decideMvnGoals
+  target: src/build/policy.ts:decideMvnGoals
   inputs: a list of 0..5 elements drawn from benign goals (`clean`, `compile`, `test`, `package`, `verify`, `install`, `-DskipTests`, `-Dtest=UserServiceTest`, `dependency:tree`), refused goals (`deploy`, `site-deploy`, `release:prepare`, `release:perform`, `spring-boot:run`, `jetty:run`, `quarkus:dev`, `tomcat7:run`, `wagon:upload`, `dependency:purge-local-repository`, `build-helper:remove-project-artifact`, `archetype:generate`), `help:evaluate` with and without `-DforceStdout`, `-Dinteractive=true`, `-DinteractiveMode=true`, and `-f`/`--file` pairs with a POM inside or outside the folder
   oracle: allowed == (no element is a refused goal and no element is `-Dinteractive=true` or `-DinteractiveMode=true` and (`help:evaluate` absent or `-DforceStdout` present) and every `-f`/`--file` value resolves inside the folder)
   covers: A1, A2, A4
@@ -377,14 +377,14 @@ implementations:
 <!-- id: REQ-BUILD-010.P1 -->
 - The version limit is the requested number clamped to 1..100, or 15.
   kind: model
-  target: new:src/build/policy.ts:clampVersionLimit
+  target: src/build/policy.ts:clampVersionLimit
   inputs: limit undefined, a string, NaN, or a number in -10..1000 including fractions
   oracle: result == (typeof limit == "number" and limit >= 1 ? min(100, floor(limit)) : 15)
   covers: A1, A2
 <!-- id: REQ-BUILD-010.P2 -->
 - A package spec is accepted exactly when it is a valid name, optionally scoped, optionally with an `@` version part made of safe characters.
   kind: authorization
-  target: new:src/build/policy.ts:isNpmPackageSpec
+  target: src/build/policy.ts:isNpmPackageSpec
   inputs: strings built from an optional `@scope/` prefix, a name of 1..10 characters from lowercase letters, digits, `-`, `.`, `_` and unsafe characters (space, `/`, `-` first, `.` first, uppercase, `=`, `:`), and an optional `@` version from `1.2.3`, `^1.0.0`, `latest`, `>=1 <2`
   oracle: result == /^(@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*(@[A-Za-z0-9.^~<>=| *-]+)?$/.test(spec)
   covers: A3
@@ -397,7 +397,10 @@ implementations:
 `noproxy`, `strict-ssl`, `cafile`, `prefix`, `cache`, `fetch-timeout` or
 `fetch-retries`. Every other key is refused, including any key containing
 `auth`, `token`, `password`, `username`, `email` or `_`. A returned value that
-is a URL has any user name and password removed.
+is a URL has any user name and password removed. When npm itself declines to
+show a setting because it holds credentials (npm 11 does this for a URL with a
+user name or password), the tool reports the setting as protected, with no
+value, rather than as an error.
 
 implementations:
   - src/build/policy.ts:decideConfigKey
@@ -409,13 +412,13 @@ implementations:
 <!-- id: REQ-BUILD-011.A2 -->
 - `_authToken`, `//registry.example.com/:_authToken`, `_auth`, `password` and `email` are refused before npm runs.
 <!-- id: REQ-BUILD-011.A3 -->
-- A proxy set to `http://user:secret@proxy:8080` is returned as `http://proxy:8080`.
+- A proxy set to `http://user:secret@proxy:8080` is returned as `http://proxy:8080`, or as protected with no value where npm declines to show it; `secret` never appears.
 
 ## Properties
 <!-- id: REQ-BUILD-011.P1 -->
 - A key is allowed exactly when it is in the list or is a scoped registry key.
   kind: authorization
-  target: new:src/build/policy.ts:decideConfigKey
+  target: src/build/policy.ts:decideConfigKey
   inputs: the listed keys, `@scope:registry` keys with valid and invalid scopes, and credential keys (`_auth`, `_authToken`, `//host/:_authToken`, `//host/:_password`, `password`, `username`, `email`, `always-auth`, `certfile`, `keyfile`)
   oracle: allowed == (key in the list or /^@[a-z0-9][a-z0-9._-]*:registry$/.test(key))
   covers: A2
@@ -423,7 +426,7 @@ implementations:
 <!-- id: REQ-BUILD-011.P2 -->
 - A redacted value never contains the user name or password of a URL, and a value with no credentials is unchanged.
   kind: invariant
-  target: new:src/build/policy.ts:redactConfigValue
+  target: src/build/policy.ts:redactConfigValue
   inputs: values that are plain words, `true`/`false`, file paths, and http/https URLs with and without `user:password@` of 1..8 characters from [A-Za-z0-9]
   oracle: for a URL with credentials, the result contains neither the user name nor the password followed by `@`; for any other value, result == value
   covers: A3
@@ -461,7 +464,7 @@ implementations:
 <!-- id: REQ-BUILD-012.P1 -->
 - The depth is the requested whole number clamped to 0..3, or 0.
   kind: model
-  target: new:src/build/policy.ts:clampDepth
+  target: src/build/policy.ts:clampDepth
   inputs: depth undefined, a string, NaN, or a number in -5..20 including fractions
   oracle: result == (typeof depth == "number" and depth >= 0 ? min(3, floor(depth)) : 0)
   covers: A3
@@ -504,7 +507,7 @@ properties: none — reads one config section with fixed fallbacks; the examples
 
 ## Acceptance
 <!-- id: REQ-BUILD-014.A1 -->
-- With `build.runSeconds: 600`, a script running for 200 seconds is not stopped.
+- With `build.runSeconds: 10`, a script that runs for 6 seconds finishes; with `build.runSeconds: 5`, the same script is stopped after 5 seconds.
 <!-- id: REQ-BUILD-014.A2 -->
 - With no `build` section, the defaults apply.
 <!-- id: REQ-BUILD-014.A3 -->
@@ -568,8 +571,110 @@ implementations:
 <!-- id: REQ-BUILD-016.P1 -->
 - A script is allowed exactly when no command reachable from it, through `pre`/`post` scripts and npm script calls, is refused.
   kind: authorization
-  target: new:src/build/policy.ts:decideScriptCommands
+  target: src/build/policy.ts:decideScriptCommands
   inputs: scripts a map of 1..6 names from {build, prebuild, postbuild, a, b, release, ci} to commands, each 1..3 parts joined by ` && ` drawn from {tsc, vite build, vite, vite dev, nodemon x.js, npm publish, yarn publish, eslint ., tsc --watch, npm start, npm run <a name from the set>}; name one of the map's keys
   oracle: allowed == not reach(scripts, name).some(isRefusedCommand), where reach follows pre<name>, post<name> and every `npm run <n>` part to a fixed point and isRefusedCommand matches the parts listed in the requirement
   covers: A1, A2, A3, A5
   tags: security
+
+verifies:
+  - __tests__/build-policy.test.ts:reqBuild001P1
+  - __tests__/build-tools.test.ts:reqBuild001A1
+  - __tests__/build-tools.test.ts:reqBuild001A2
+  - __tests__/build-tools.test.ts:reqBuild001A3
+  - __tests__/build-tools.test.ts:reqBuild001A4
+
+verifies:
+  - __tests__/build-policy.test.ts:reqBuild002P1
+  - __tests__/build-policy.test.ts:reqBuild002P2
+  - __tests__/build-policy.test.ts:reqBuild002A4
+  - __tests__/build-tools.test.ts:reqBuild002A1
+  - __tests__/build-tools.test.ts:reqBuild002A2
+  - __tests__/build-tools.test.ts:reqBuild002A3
+  - __tests__/build-tools.test.ts:reqBuild002A5
+
+verifies:
+  - __tests__/build-tools.test.ts:reqBuild003A1
+  - __tests__/build-tools.test.ts:reqBuild003A2
+  - __tests__/build-tools.test.ts:reqBuild003A3
+  - __tests__/build-tools.test.ts:reqBuild003A4
+
+verifies:
+  - __tests__/build-policy.test.ts:reqBuild004P1
+  - __tests__/build-policy.test.ts:reqBuild004A2
+  - __tests__/build-tools.test.ts:reqBuild004A1
+  - __tests__/build-tools.test.ts:reqBuild004A3
+
+verifies:
+  - __tests__/build-policy.test.ts:reqBuild005P1
+  - __tests__/build-tools.test.ts:reqBuild005A1
+  - __tests__/build-tools.test.ts:reqBuild005A2
+  - __tests__/build-tools.test.ts:reqBuild005A3
+
+verifies:
+  - __tests__/build-policy.test.ts:reqBuild006P1
+  - __tests__/build-tools.test.ts:reqBuild006A1
+  - __tests__/build-tools.test.ts:reqBuild006A2
+  - __tests__/build-tools.test.ts:reqBuild006A3
+
+verifies:
+  - __tests__/build-tools.test.ts:reqBuild007A1
+  - __tests__/build-tools.test.ts:reqBuild007A2
+  - __tests__/build-tools.test.ts:reqBuild007A3
+  - __tests__/build-tools.test.ts:reqBuild016A4
+
+verifies:
+  - __tests__/build-tools.test.ts:reqBuild008A1
+  - __tests__/build-tools.test.ts:reqBuild008A2
+
+verifies:
+  - __tests__/build-policy.test.ts:reqBuild009P1
+  - __tests__/build-tools.test.ts:reqBuild009A1
+  - __tests__/build-tools.test.ts:reqBuild009A2
+  - __tests__/build-tools.test.ts:reqBuild009A3
+  - __tests__/build-tools.test.ts:reqBuild009A4
+
+verifies:
+  - __tests__/build-policy.test.ts:reqBuild010P1
+  - __tests__/build-policy.test.ts:reqBuild010P2
+  - __tests__/build-tools.test.ts:reqBuild010A1
+  - __tests__/build-tools.test.ts:reqBuild010A2
+  - __tests__/build-tools.test.ts:reqBuild010A3
+
+verifies:
+  - __tests__/build-policy.test.ts:reqBuild011P1
+  - __tests__/build-policy.test.ts:reqBuild011P2
+  - __tests__/build-tools.test.ts:reqBuild011A1
+  - __tests__/build-tools.test.ts:reqBuild011A2
+  - __tests__/build-tools.test.ts:reqBuild011A3
+
+verifies:
+  - __tests__/build-policy.test.ts:reqBuild012P1
+  - __tests__/build-tools.test.ts:reqBuild012A1
+  - __tests__/build-tools.test.ts:reqBuild012A2
+  - __tests__/build-tools.test.ts:reqBuild012A3
+  - __tests__/build-tools.test.ts:reqBuild012A4
+  - __tests__/build-tools.test.ts:reqBuild012A5
+
+verifies:
+  - __tests__/build-tools.test.ts:reqBuild013A1
+  - __tests__/build-tools.test.ts:reqBuild013A2
+
+verifies:
+  - __tests__/build-tools.test.ts:reqBuild014A1
+  - __tests__/build-tools.test.ts:reqBuild014A2
+  - __tests__/build-tools.test.ts:reqBuild014A3
+
+verifies:
+  - __tests__/build-tools.test.ts:reqBuild015A1
+  - __tests__/build-tools.test.ts:reqBuild015A2
+  - __tests__/installer-targets.test.ts:geminiPlainInstallWritesNoPolicyFile
+
+verifies:
+  - __tests__/build-policy.test.ts:reqBuild016P1
+  - __tests__/build-policy.test.ts:reqBuild016A5
+  - __tests__/build-tools.test.ts:reqBuild016A1
+  - __tests__/build-tools.test.ts:reqBuild016A2
+  - __tests__/build-tools.test.ts:reqBuild016A3
+  - __tests__/build-tools.test.ts:reqBuild016A4
+  - __tests__/build-tools.test.ts:reqBuild016A5

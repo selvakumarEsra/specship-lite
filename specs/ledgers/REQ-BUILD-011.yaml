@@ -30,3 +30,5 @@ signals:
   spec:word:REQ-BUILD-011:never: "COVERED BY P1"
   spec:word:REQ-BUILD-011:every: "COVERED BY P1"
   spec:number:REQ-BUILD-011.A3:8080: "EXAMPLE — checked in A3"
+  "spec:number:REQ-BUILD-011:11": "EXAMPLE — npm 11 declining to show a credential URL is checked in A3"
+  "spec:word:REQ-BUILD-011.A3:never": "COVERED BY P2 — the password never survives redaction; A3 also checks the protected answer"

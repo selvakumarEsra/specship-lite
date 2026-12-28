@@ -130,8 +130,9 @@ describe('REQ-DOMAIN-005 — no new MCP tool; instructions pointer present', () 
     // + 2 confluence, opt-in (specship_confluence_preview / _publish — CONFL-DOC,
     //   REQ-CONFL-005)
     // + 6 yolo git tools (specship_yolo_git_status / _diff / _log / _show /
-    //   _blame — GIT-DOC, REQ-GIT-001; specship_yolo_git_raw — REQ-GIT-003) = 35.
-    expect(tools.length).toBe(35);
+    //   _blame — GIT-DOC, REQ-GIT-001; specship_yolo_git_raw — REQ-GIT-003)
+    // + 12 yolo build tools (node, npx, npm and Maven — BUILD-DOC) = 47.
+    expect(tools.length).toBe(47);
     expect(tools.some((t) => /design/i.test(t.name))).toBe(false);
     expect(tools.some((t) => /domain/i.test(t.name))).toBe(false);
   });

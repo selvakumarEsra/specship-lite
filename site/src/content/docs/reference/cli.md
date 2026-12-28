@@ -314,6 +314,7 @@ Every `SPECSHIP_*` variable the shipped code reads:
 
 <!-- GENERATED:env-vars START — derived from source by scripts/generate-reference-docs.mjs; do not edit by hand -->
 - `SPECSHIP_ADAPTIVE_EXPLORE`
+- `SPECSHIP_AGENT_TOOL`
 - `SPECSHIP_AGY_BIN`
 - `SPECSHIP_AGY_MCP`
 - `SPECSHIP_AGY_MODEL`

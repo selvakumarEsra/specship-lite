@@ -87,7 +87,10 @@ export function buildHookDenyDecision(reason: string): string {
  * commands refuse to run when one is present, so an agent cannot record an
  * approval even through a shell the hook did not see.
  */
-export const AGENT_SHELL_ENV_MARKERS: readonly string[] = ['GEMINI_CLI'];
+// SPECSHIP_AGENT_TOOL marks programs started by the yolo tools
+// (src/exec/run.ts, REQ-BUILD-013), so a script run through them cannot
+// record an approval either.
+export const AGENT_SHELL_ENV_MARKERS: readonly string[] = ['GEMINI_CLI', 'SPECSHIP_AGENT_TOOL'];
 
 /** True when the environment says an agent's shell is running this process. */
 export function isAgentShell(env: NodeJS.ProcessEnv = process.env): boolean {
