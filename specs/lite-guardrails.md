@@ -263,7 +263,7 @@ verifies:
 
 The agent-shell markers are `GEMINI_CLI`, which Gemini CLI sets on its shell
 commands, and `SPECSHIP_AGENT_TOOL`, which every program started by a yolo
-build or git tool carries (REQ-BUILD-013). `specship workflow approve` checks
+build, git or service tool carries (REQ-BUILD-013, REQ-SVC-010). `specship workflow approve` checks
 them as well.
 
 properties: none — two fixed lists are checked: the MCP tool names and the agent-shell environment markers

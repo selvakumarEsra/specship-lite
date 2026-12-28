@@ -1,0 +1,21 @@
+requirement: REQ-SVC-002
+criteria:
+  A1: "COVERED BY P1"
+  A2: "EXAMPLE — an example test drives this criterion"
+  A3: "EXAMPLE — an example test drives this criterion"
+  A4: "COVERED BY P1"
+targets:
+  src/services/detect.ts:detectServices:
+    round-trip: "DOES NOT APPLY — P1 states this target's contract as a metamorphic property"
+    idempotence: "DOES NOT APPLY — P1 states this target's contract as a metamorphic property"
+    conservation: "DOES NOT APPLY — P1 states this target's contract as a metamorphic property"
+    invariant: "DOES NOT APPLY — P1 states this target's contract as a metamorphic property"
+    metamorphic: "APPLIES P1"
+    model: "DOES NOT APPLY — P1 states this target's contract as a metamorphic property"
+    monotonic: "DOES NOT APPLY — P1 states this target's contract as a metamorphic property"
+    total: "COVERED BY P1"
+    authorization: "DOES NOT APPLY — P1 states this target's contract as a metamorphic property"
+    stateful: "DOES NOT APPLY — P1 states this target's contract as a metamorphic property"
+signals:
+  spec:word:REQ-SVC-002:every: "COVERED BY P1"
+  spec:word:REQ-SVC-002.A4:only: "COVERED BY P1"

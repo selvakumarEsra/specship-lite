@@ -47,6 +47,30 @@ export const YoloBuildRunTools: readonly string[] = Object.freeze([
   'specship_yolo_mvn_run',
 ]);
 
+/** The yolo service tools that only read (SVC-DOC, REQ-SVC-019.A2). */
+export const YoloServiceReadTools: readonly string[] = Object.freeze([
+  'specship_yolo_service_detect',
+  'specship_yolo_service_status',
+  'specship_yolo_service_logs',
+  'specship_yolo_docker_status',
+  'specship_yolo_docker_logs',
+  'specship_yolo_bundle_size',
+]);
+
+/**
+ * The yolo service tools that start, stop, call or write. Not read-only, but
+ * both trust policies allow them (REQ-SVC-019): decided 2026-12-28, see SVC-DOC.
+ */
+export const YoloServiceRunTools: readonly string[] = Object.freeze([
+  'specship_yolo_service_start',
+  'specship_yolo_service_stop',
+  'specship_yolo_service_restart',
+  'specship_yolo_http_request',
+  'specship_yolo_proxy_check',
+  'specship_yolo_docker_compose',
+  'specship_yolo_visual_diff',
+]);
+
 export const ReadOnlySpecShipTools: readonly string[] = Object.freeze([
   'specship_explore',
   'specship_search',
@@ -61,4 +85,5 @@ export const ReadOnlySpecShipTools: readonly string[] = Object.freeze([
   'specship_drifted',
   ...YoloGitReadTools,
   ...YoloBuildReadTools,
+  ...YoloServiceReadTools,
 ]);

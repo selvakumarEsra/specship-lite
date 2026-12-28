@@ -383,7 +383,8 @@ SpecShip's read-only MCP tools — `specship_explore`, `specship_search`,
 `specship_drifted` — so those calls never raise Gemini's per-tool
 confirmation. The exceptions are the ten `specship_yolo_git_*` tools, which
 this policy also allows because they enforce their own gates (REQ-GIT-010), and
-the twelve yolo build tools, which it allows by decision (REQ-BUILD-015). Tools that write state or reach an external service
+the twelve yolo build tools and the thirteen yolo service tools, which it
+allows by decision (REQ-BUILD-015, REQ-SVC-019). Tools that write state or reach an external service
 (`specship_link_assert`, `specship_link_verify`, every `specship_jira_*`,
 the designer tools) MUST NOT be allowed by this policy and keep Gemini's
 normal confirmation. The installer MUST NOT set `trust: true` on the server
@@ -422,8 +423,8 @@ verifies:
 - With `--trust`, the written TOML parses under Gemini CLI's policy schema
   (`mcpName = "specship"`, `toolName` list, `decision = "allow"`, integer
   `priority` in 0–999) and lists exactly the read-only tool set above plus
-  the `specship_yolo_git_*` tools (REQ-GIT-010) and the yolo build tools
-  (REQ-BUILD-015). Each
+  the `specship_yolo_git_*` tools (REQ-GIT-010), the yolo build tools
+  (REQ-BUILD-015) and the yolo service tools (REQ-SVC-019). Each
   `toolName` is the bare server tool name (`specship_explore`), never
   prefixed: Gemini's loader composes `specship__<tool>` from `mcpName`
   itself (verified in 0.28.0 `loadPoliciesFromToml`), so a prefixed name

@@ -1,0 +1,32 @@
+requirement: REQ-SVC-016
+criteria:
+  A1: "COVERED BY P1"
+  A2: "EXAMPLE — an example test drives this criterion"
+targets:
+  src/services/policy.ts:rankBundleFiles:
+    round-trip: "DOES NOT APPLY — P1 states this target's contract as a invariant property"
+    idempotence: "DOES NOT APPLY — P1 states this target's contract as a invariant property"
+    conservation: "DOES NOT APPLY — P1 states this target's contract as a invariant property"
+    invariant: "APPLIES P1"
+    metamorphic: "DOES NOT APPLY — P1 states this target's contract as a invariant property"
+    model: "DOES NOT APPLY — P1 states this target's contract as a invariant property"
+    monotonic: "DOES NOT APPLY — P1 states this target's contract as a invariant property"
+    total: "COVERED BY P1"
+    authorization: "DOES NOT APPLY — P1 states this target's contract as a invariant property"
+    stateful: "DOES NOT APPLY — P1 states this target's contract as a invariant property"
+  src/mcp/service-tools.ts:handleServiceTool:
+    round-trip: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
+    idempotence: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
+    conservation: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
+    invariant: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
+    metamorphic: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
+    model: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
+    monotonic: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
+    total: "EXAMPLE — the acceptance examples drive it end to end"
+    authorization: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
+    stateful: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
+signals:
+  spec:number:REQ-SVC-016:500: "COVERED BY P1"
+  spec:number:REQ-SVC-016:at most 20,000: "COVERED BY P1"
+  spec:word:REQ-SVC-016:every: "COVERED BY P1"
+  spec:word:REQ-SVC-016:at most: "COVERED BY P1"

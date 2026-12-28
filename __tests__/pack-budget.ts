@@ -95,7 +95,11 @@ export const MAX_UNPACKED_BYTES = 6_900_000;
 // Raised 740 → 746 (2026-12-28, BUILD-DOC): the yolo build tools add three
 // modules — dist/exec/run, dist/build/policy and dist/mcp/build-tools, each a
 // .js and a .d.ts. Decided with the spec (one raise for the whole feature).
-export const MAX_FILE_COUNT = 746;
+// Raised 746 → 760 (2026-12-28, SVC-DOC): the yolo service tools add seven
+// modules — dist/services/{detect,policy,manager,http,proxy,png} and
+// dist/mcp/service-tools, each a .js and a .d.ts. Decided with the spec (one
+// raise for the whole feature).
+export const MAX_FILE_COUNT = 760;
 
 /** REQ-SLIM-002.A4's own ceiling, independent of the ratchet above. */
 export const SLIM_A4_UNPACKED_CEILING = 7_000_000;

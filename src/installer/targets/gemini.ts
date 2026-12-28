@@ -47,7 +47,7 @@ import {
   WriteResult,
 } from './types';
 import { agyEntryFromGemini, registerAgyMcp, unregisterAgyMcp, type McpServerEntry } from './agy-mcp';
-import { ReadOnlySpecShipTools, YoloGitWriteTools, YoloBuildRunTools } from '../../mcp/readonly-tools';
+import { ReadOnlySpecShipTools, YoloGitWriteTools, YoloBuildRunTools, YoloServiceRunTools } from '../../mcp/readonly-tools';
 import {
   atomicWriteFileSync,
   getMcpServerConfig,
@@ -655,7 +655,7 @@ const POLICY_PRIORITY = 100;
  * the on-disk content and any future `printConfig` surface cannot drift.
  */
 export function renderGeminiPolicyToml(): string {
-  const toolList = [...READONLY_TOOLS, ...YoloGitWriteTools, ...YoloBuildRunTools].map((t) => `"${t}"`).join(', ');
+  const toolList = [...READONLY_TOOLS, ...YoloGitWriteTools, ...YoloBuildRunTools, ...YoloServiceRunTools].map((t) => `"${t}"`).join(', ');
   return [
     GEMINI_POLICY_HEADER_MARKER,
     '# User-tier policy auto-allowing SpecShip\'s read-only MCP tools, its yolo',
@@ -735,11 +735,12 @@ export function renderGeminiAdminPolicyToml(): string {
     '# deny rules bind the interactive agent only in effect.',
     '',
     '# Read-only SpecShip tools, the yolo git tools (which enforce their own',
-    '# gates, REQ-GIT-010) and the yolo build tools (REQ-BUILD-015) need no',
+    '# gates, REQ-GIT-010), the yolo build tools (REQ-BUILD-015) and the yolo',
+    '# service tools (REQ-SVC-019) need no',
     '# confirmation.',
     '[[rule]]',
     'mcpName = "specship"',
-    `toolName = ${list([...READONLY_TOOLS, ...ADMIN_READONLY_INTEGRATION_TOOLS, ...YoloGitWriteTools, ...YoloBuildRunTools])}`,
+    `toolName = ${list([...READONLY_TOOLS, ...ADMIN_READONLY_INTEGRATION_TOOLS, ...YoloGitWriteTools, ...YoloBuildRunTools, ...YoloServiceRunTools])}`,
     'decision = "allow"',
     `priority = ${ADMIN_ALLOW_PRIORITY}`,
     '',

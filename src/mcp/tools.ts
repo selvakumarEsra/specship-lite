@@ -602,6 +602,7 @@ import {
 } from './health-tool';
 import { gitReadToolDefinitions, handleGitRead } from './git-tools';
 import { buildToolDefinitions, handleBuildTool } from './build-tools';
+import { serviceToolDefinitions, handleServiceTool } from './service-tools';
 import {
   jiraToolDefinitions,
   handleSpecshipJiraIssues,
@@ -813,6 +814,8 @@ export const tools: ToolDefinition[] = [
   ...gitReadToolDefinitions,
   // Yolo build tools (BUILD-DOC): node, npx, npm and Maven as SpecShip tools.
   ...buildToolDefinitions,
+  // Yolo service tools (SVC-DOC): run, call and inspect local services.
+  ...serviceToolDefinitions,
   // JIRA tools (REQ-JIRA-002/003): list issues assigned to the authenticated
   // user + fetch one issue by key. See ./jira-tools.ts for handlers.
   // Independent of the code graph.
@@ -1542,6 +1545,21 @@ export class ToolHandler {
         case 'specship_yolo_npm_outdated':
         case 'specship_yolo_npm_audit':
           return await handleBuildTool(toolName, args, this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd());
+        // Yolo service tools (SVC-DOC): start, stop and call local services.
+        case 'specship_yolo_service_detect':
+        case 'specship_yolo_service_start':
+        case 'specship_yolo_service_stop':
+        case 'specship_yolo_service_restart':
+        case 'specship_yolo_service_status':
+        case 'specship_yolo_service_logs':
+        case 'specship_yolo_http_request':
+        case 'specship_yolo_proxy_check':
+        case 'specship_yolo_docker_status':
+        case 'specship_yolo_docker_logs':
+        case 'specship_yolo_docker_compose':
+        case 'specship_yolo_bundle_size':
+        case 'specship_yolo_visual_diff':
+          return await handleServiceTool(toolName, args, this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd());
         case 'specship_jira_issues':
           return await handleSpecshipJiraIssues(args);
         case 'specship_jira_issue':
