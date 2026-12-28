@@ -465,7 +465,7 @@ verifies:
 
 So that one trust decision covers git work, the `--trust` policy
 (REQ-GEMINI-009) and the managed administrator policy (REQ-GUARD-015) both allow
-all eleven `specship_yolo_git_*` tools: the seven read tools and the four write tools. The read tools also join the agy driver's
+all fifteen `specship_yolo_git_*` tools: the seven read tools and the eight write tools (the four of REQ-SHELL-004..007 included). The read tools also join the agy driver's
 per-step allow rule (REQ-AGY-002). The G9 shell denial of `git push` is
 unchanged. The G10 rule for connector writes does not apply to the git tools,
 because they enforce their own gates.
@@ -485,11 +485,11 @@ verifies:
 
 ## Acceptance
 <!-- id: REQ-GIT-010.A1 -->
-- The `--trust` policy and the administrator policy each list all eleven `specship_yolo_git_*` tools under a `decision = "allow"` rule for `mcpName = "specship"`.
+- The `--trust` policy and the administrator policy each list all fifteen `specship_yolo_git_*` tools under a `decision = "allow"` rule for `mcpName = "specship"`.
 <!-- id: REQ-GIT-010.A2 -->
 - The administrator policy still denies `run_shell_command` with the prefix `git push`.
 <!-- id: REQ-GIT-010.A3 -->
-- The seven read tools are in `ReadOnlySpecShipTools`; the four write tools are not.
+- The seven read tools are in `ReadOnlySpecShipTools`; the eight write tools are not.
 <!-- id: REQ-GIT-010.A4 -->
 - `specship install` without `--trust` writes no policy file, so the git tools are refused auto-approval and Gemini CLI asks before each one until the developer trusts the server or an administrator places the managed policy.
 

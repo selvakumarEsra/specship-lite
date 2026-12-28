@@ -184,6 +184,23 @@ const GLOBAL = ['-c', '-C', '--git-dir', '--work-tree', '--exec-path', '-p'];
 const BENIGN = ['--oneline', '--stat', '-n', '5', 'HEAD', 'main..HEAD'];
 const MUTATORS = ['-d', '-D', '-m', '-M', '--delete', '-f'];
 
+/** The read-only forms of REQ-SHELL-008, as a model for the property. */
+function readFormOk(first: string, rest: string[]): boolean {
+  if (first === 'reflog') return rest[0] === undefined || rest[0].startsWith('-') || ['show', 'exists'].includes(rest[0]);
+  if (first === 'remote') return rest.length === 0 || (rest.length === 1 && rest[0] === '-v') || ['show', 'get-url'].includes(rest[0]!);
+  if (first === 'worktree') return rest[0] === 'list';
+  if (first === 'tag') {
+    let listing = rest.includes('-l') || rest.includes('--list');
+    for (const a of rest) {
+      if (a.startsWith('-')) {
+        if (/^-n\d*$/.test(a)) { listing = true; continue; }
+        if (!['-l', '--list', '-i'].includes(a)) return false;
+      } else if (!listing) return false;
+    }
+  }
+  return true;
+}
+
 async function reqGit003P1(): Promise<void> {
   const refused = [...RAW_REFUSED_OPTIONS, ...RAW_REFUSED_OPTIONS.map((o) => `${o}=x`)];
   fc.assert(
@@ -197,7 +214,7 @@ async function reqGit003P1(): Promise<void> {
           rest.filter((a) => a.startsWith('-')).every((a) => (BRANCH_READ_OPTIONS as readonly string[]).includes(a))
           && (!rest.some((a) => !a.startsWith('-')) || rest.includes('--list'))
         );
-        const expected = (RAW_SUBCOMMANDS as readonly string[]).includes(first) && !args.some(isRefused) && branchOk;
+        const expected = (RAW_SUBCOMMANDS as readonly string[]).includes(first) && !args.some(isRefused) && branchOk && readFormOk(first, rest);
         expect(decideRawArgs(args).allow).toBe(expected);
       }),
     { numRuns: 2000 },

@@ -518,7 +518,7 @@ properties: none — reads one config section with fixed fallbacks; the examples
 
 So that one trust decision covers build work, the `--trust` policy
 (REQ-GEMINI-009) and the managed administrator policy (REQ-GUARD-015) both allow
-all twelve build tools. The seven read tools also join the read-only tool list
+all fifteen build tools (Gradle, npm install and the toolchain of REQ-SHELL-009..011 included). The eight read tools also join the read-only tool list
 used by the agy driver's per-step allow rule (REQ-AGY-002); the five tools that
 run code do not.
 
@@ -531,9 +531,9 @@ properties: none — the policies are fixed text; the examples check each render
 
 ## Acceptance
 <!-- id: REQ-BUILD-015.A1 -->
-- The `--trust` policy and the administrator policy each list all twelve build tools under a `decision = "allow"` rule for `mcpName = "specship"`.
+- The `--trust` policy and the administrator policy each list all fifteen build tools under a `decision = "allow"` rule for `mcpName = "specship"`.
 <!-- id: REQ-BUILD-015.A2 -->
-- The seven read tools are in `ReadOnlySpecShipTools`; the five tools that run code are not.
+- The eight read tools are in `ReadOnlySpecShipTools`; the seven tools that run code are not.
 <!-- id: REQ-BUILD-015.A3 -->
 - `specship install` without `--trust` writes no policy file, so Gemini CLI asks before each build tool until the developer trusts the server or an administrator places the managed policy.
 

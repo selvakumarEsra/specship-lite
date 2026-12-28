@@ -11,10 +11,10 @@
  */
 
 import type { ToolDefinition, ToolResult } from './tools';
-import { runGit, type GitRunResult } from '../git/run';
+import { runGit, GIT_PUSH_TIMEOUT_MS, type GitRunResult } from '../git/run';
 import {
   scopeRepo, decideRawArgs, loadGitRules, isProtectedBranch, findRepos, planStaging, decideCommit,
-  completeCommitMessage, MAX_REPOS, REPO_SEARCH_DEPTH,
+  completeCommitMessage, MAX_REPOS, REPO_SEARCH_DEPTH, decideBranchName, repoRelative,
 } from '../git/policy';
 import { guardAllowGlobs } from '../guard/hook';
 import { activeBypass, readWorkState, resolveWorkRoot, writeWorkState } from '../guard/work-state';
@@ -172,6 +172,65 @@ export const gitWriteToolDefinitions: ToolDefinition[] = [
     },
   },
 ];
+
+// REQ-SHELL-004..007: branches, fetch and pull, stash and unstage.
+gitWriteToolDefinitions.push(
+  {
+    name: 'specship_yolo_git_branch',
+    description: `List, create or switch branches in one repository of the project. action "list" (default): local branches with the current one, upstream and ahead/behind. "create": a new branch from "from" (default the current commit), switched to; protected and invalid names are refused. "switch": an existing branch, or a local branch tracking origin/<name>. Never forces, discards changes or deletes branches. ${PREFER}`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'create', 'switch'], description: 'list (default), create or switch.' },
+        name: { type: 'string', description: 'Branch name for create or switch, e.g. feature/PROJ-12-login.' },
+        from: { type: 'string', description: 'For create: the commit or branch to start from (default the current commit).' },
+        repoPath: REPO_PATH,
+      },
+    },
+  },
+  {
+    name: 'specship_yolo_git_sync',
+    description: `Fetch from the remote, or pull the current branch by fast-forward only, in one repository or several (repoPaths, or allRepos:true for every repository of the project). A diverged branch is left unchanged for the developer to merge or rebase. Git never prompts for credentials. ${PREFER}`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['fetch', 'pull'], description: 'fetch or pull (fast-forward only).' },
+        remote: { type: 'string', description: 'For fetch: one remote (default every remote).' },
+        repoPath: REPO_PATH,
+        repoPaths: STRINGS('Several repositories of the project, e.g. ["app-service", "gateway-service"].'),
+        allRepos: { type: 'boolean', description: 'Every repository of the project.' },
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'specship_yolo_git_stash',
+    description: `Save uncommitted changes aside and bring them back, in one repository of the project: action "push" (with message, includeUntracked), "list", "show" (index, stat or patch), "pop" or "apply" (index, default 0). Stashes are never dropped or cleared. ${PREFER}`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['push', 'list', 'show', 'pop', 'apply'], description: 'push, list, show, pop or apply.' },
+        message: { type: 'string', description: 'For push: a description of the stash.' },
+        includeUntracked: { type: 'boolean', description: 'For push: also stash untracked files.' },
+        index: { type: 'number', description: 'For show, pop and apply: which stash (0 is the newest).' },
+        patch: { type: 'boolean', description: 'For show: the full diff instead of a stat.' },
+        repoPath: REPO_PATH,
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'specship_yolo_git_unstage',
+    description: `Unstage files in one repository of the project (the opposite of specship_yolo_git_add), leaving their changes in the working tree: files ["."] (default, everything staged) or paths and folders. ${PREFER}`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        files: STRINGS('Paths or folders relative to the repository root, or ["."] for everything staged (default).'),
+        repoPath: REPO_PATH,
+      },
+    },
+  },
+);
 
 export const GIT_WRITE_TOOL_NAMES: readonly string[] = gitWriteToolDefinitions.map((t) => t.name);
 
@@ -463,6 +522,200 @@ export async function handleGitWrite(toolName: string, args: Record<string, unkn
     case 'specship_yolo_git_add': return handleGitAdd(args, projectRoot);
     case 'specship_yolo_git_commit': return handleGitCommit(args, projectRoot);
     case 'specship_yolo_git_smart_commit': return handleGitSmartCommit(args, projectRoot);
+    case 'specship_yolo_git_branch': return handleGitBranch(args, projectRoot);
+    case 'specship_yolo_git_sync': return handleGitSync(args, projectRoot);
+    case 'specship_yolo_git_stash': return handleGitStash(args, projectRoot);
+    case 'specship_yolo_git_unstage': return handleGitUnstage(args, projectRoot);
     default: return fail(`Unknown git tool: ${toolName}`);
   }
+}
+
+// ---------------------------------------------------------------- REQ-SHELL-004..007
+
+const gitText = (r: GitRunResult): string => `${r.stdout}\n${r.stderr}`.split(/\r?\n/).map((l) => l.trimEnd()).filter(Boolean).slice(0, 40).join('\n');
+const currentBranch = async (repo: string): Promise<string | null> => {
+  const r = await runGit(repo, ['symbolic-ref', '--quiet', '--short', 'HEAD']);
+  return r.code === 0 ? r.stdout.trim() || null : null;
+};
+const REF_ARG = /^[A-Za-z0-9._/@{}~^-]+$/;
+
+/** Branches: list, create, switch (REQ-SHELL-004). */
+export async function handleGitBranch(args: Record<string, unknown>, projectRoot: string): Promise<ToolResult> {
+  const scope = await scopeRepo(projectRoot, args.repoPath);
+  if (!scope.ok) return fail(scope.reason);
+  const repo = scope.path;
+  const action = args.action ?? 'list';
+  if (action === 'list') {
+    const r = await runGit(repo, ['for-each-ref', '--format=%(HEAD)%09%(refname:short)%09%(upstream:short)%09%(upstream:track)%09%(objectname:short)', 'refs/heads']);
+    if (r.code !== 0) return gitFailure('for-each-ref', r);
+    const branches = r.stdout.split('\n').filter(Boolean).map((line) => {
+      const [head = '', name = '', upstream = '', track = '', commit = ''] = line.split('\t');
+      return {
+        name, current: head.trim() === '*', commit, upstream: upstream || null,
+        ahead: Number(/ahead (\d+)/.exec(track)?.[1] ?? 0), behind: Number(/behind (\d+)/.exec(track)?.[1] ?? 0),
+        ...(track.includes('gone') ? { upstreamGone: true } : {}),
+      };
+    });
+    return text(JSON.stringify({ repo, current: await currentBranch(repo), branches }, null, 2));
+  }
+  if (action === 'create') {
+    const rules = loadGitRules(projectRoot);
+    const bad = decideBranchName(args.name, rules.protectedBranches);
+    if (bad) return fail(bad);
+    const name = (args.name as string).trim();
+    if ((await runGit(repo, ['check-ref-format', '--branch', name])).code !== 0) return fail(`Refused: git does not accept "${name}" as a branch name.`);
+    if ((await runGit(repo, ['rev-parse', '--verify', '--quiet', `refs/heads/${name}`])).code === 0) {
+      return fail(`Refused: the branch ${name} already exists; use action "switch".`);
+    }
+    const from = args.from;
+    if (from !== undefined && (typeof from !== 'string' || from.startsWith('-') || !REF_ARG.test(from))) return fail('Refused: from must be a branch, tag or commit.');
+    if (from !== undefined && (await runGit(repo, ['rev-parse', '--verify', '--quiet', `${from as string}^{commit}`])).code !== 0) {
+      return fail(`Refused: "${from as string}" is not a commit, branch or tag in ${repo}.`);
+    }
+    const r = await runGit(repo, ['switch', '-c', name, ...(from !== undefined ? [from as string] : [])]);
+    if (r.code !== 0) return fail(`git switch -c ${name} failed:\n${gitText(r)}`);
+    return text(JSON.stringify({ repo, created: name, from: from ?? 'the current commit', branch: await currentBranch(repo) }, null, 2));
+  }
+  if (action === 'switch') {
+    const name = args.name;
+    if (typeof name !== 'string' || name.trim() === '' || name.startsWith('-') || !REF_ARG.test(name)) return fail('Refused: name must be a branch name.');
+    const r = await runGit(repo, ['switch', name.trim()]);
+    if (r.code !== 0) {
+      const out = gitText(r);
+      const advice = /would be overwritten|commit your changes or stash them/i.test(out)
+        ? '\nCommit the changes (specship_yolo_git_smart_commit) or stash them (specship_yolo_git_stash action "push") first.'
+        : '';
+      return fail(`git switch ${name} failed:\n${out}${advice}`);
+    }
+    return text(JSON.stringify({ repo, branch: await currentBranch(repo), message: gitText(r) }, null, 2));
+  }
+  return fail('Refused: action must be list, create or switch.');
+}
+
+/** The repositories a multi-repo call acts on: repoPaths, allRepos, or repoPath. */
+async function targetRepos(args: Record<string, unknown>, projectRoot: string): Promise<{ ok: true; repos: string[]; many: boolean } | { ok: false; reason: string }> {
+  if (args.allRepos === true && args.repoPaths !== undefined) return { ok: false, reason: 'Pass repoPaths or allRepos, not both.' };
+  if (args.allRepos === true) {
+    const { repos } = await findRepos(projectRoot);
+    if (repos.length === 0) return { ok: false, reason: `No git repositories in ${projectRoot}.` };
+    return { ok: true, repos: repos.map((r) => r.absPath), many: true };
+  }
+  const list = args.repoPaths !== undefined ? args.repoPaths : [args.repoPath];
+  if (args.repoPaths !== undefined && (!Array.isArray(list) || list.length === 0)) return { ok: false, reason: 'repoPaths must be a non-empty list.' };
+  const repos: string[] = [];
+  for (const p of list as unknown[]) {
+    const scope = await scopeRepo(projectRoot, p);
+    if (!scope.ok) return { ok: false, reason: scope.reason };
+    if (!repos.includes(scope.path)) repos.push(scope.path);
+  }
+  return { ok: true, repos, many: args.repoPaths !== undefined };
+}
+
+const AUTH_HINT = /authentication failed|could not read (username|password)|terminal prompts disabled|permission denied \(publickey\)|403|401/i;
+
+async function syncOne(repo: string, action: 'fetch' | 'pull', remote: string | undefined): Promise<{ repo: string; ok: boolean; [k: string]: unknown }> {
+  const t = { timeoutMs: GIT_PUSH_TIMEOUT_MS };
+  const failed = (r: GitRunResult, what: string) => {
+    const out = r.timedOut ? `git ${what} stopped after ${GIT_PUSH_TIMEOUT_MS / 1000} s.` : gitText(r);
+    const hint = AUTH_HINT.test(out) ? ' The remote needs credentials git could not get without a prompt: the developer runs git fetch once in their own terminal to sign in.' : '';
+    return { repo, ok: false, error: `git ${what} failed:\n${out}${hint}` };
+  };
+  if (action === 'fetch') {
+    const r = await runGit(repo, ['fetch', remote ?? '--all'], t);
+    return r.code === 0 ? { repo, ok: true, fetched: remote ?? 'all remotes', output: gitText(r) || 'Up to date.' } : failed(r, 'fetch');
+  }
+  const branch = await currentBranch(repo);
+  if (!branch) return { repo, ok: false, error: 'HEAD is detached; switch to a branch before pulling.' };
+  const up = await runGit(repo, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}']);
+  if (up.code !== 0) return { repo, ok: false, error: `${branch} has no upstream branch, so there is nothing to pull.` };
+  const before = (await runGit(repo, ['rev-parse', 'HEAD'])).stdout.trim();
+  const r = await runGit(repo, ['pull', '--ff-only', '--no-rebase'], t);
+  if (r.code !== 0) {
+    const out = gitText(r);
+    if (/not possible to fast-forward|diverg/i.test(out)) {
+      return { repo, ok: false, diverged: true, error: `${branch} has diverged from ${up.stdout.trim()}: nothing was changed. Merging or rebasing is left to the developer.` };
+    }
+    return failed(r, 'pull');
+  }
+  const after = (await runGit(repo, ['rev-parse', 'HEAD'])).stdout.trim();
+  return { repo, ok: true, branch, upstream: up.stdout.trim(), updated: before !== after, from: before.slice(0, 12), to: after.slice(0, 12) };
+}
+
+/** Fetch, or pull by fast-forward (REQ-SHELL-005). */
+export async function handleGitSync(args: Record<string, unknown>, projectRoot: string): Promise<ToolResult> {
+  const action = args.action;
+  if (action !== 'fetch' && action !== 'pull') return fail('Refused: action must be fetch or pull.');
+  const remote = args.remote;
+  if (remote !== undefined && (typeof remote !== 'string' || !/^[A-Za-z0-9._-]+$/.test(remote) || remote.startsWith('-'))) return fail('Refused: remote must be a remote name, e.g. origin.');
+  const t = await targetRepos(args, projectRoot);
+  if (!t.ok) return fail(t.reason);
+  const entries = [];
+  for (const repo of t.repos) entries.push(await syncOne(repo, action, remote as string | undefined));
+  if (!t.many) {
+    const e = entries[0]!;
+    return e.ok ? text(JSON.stringify(e, null, 2)) : fail(String(e.error));
+  }
+  const body = text(JSON.stringify({ ok: entries.filter((e) => e.ok).length, failed: entries.filter((e) => !e.ok).length, repositories: entries }, null, 2));
+  return entries.some((e) => !e.ok) ? { ...body, isError: true } : body;
+}
+
+/** Stash push, list, show, pop and apply; never drop (REQ-SHELL-006). */
+export async function handleGitStash(args: Record<string, unknown>, projectRoot: string): Promise<ToolResult> {
+  const scope = await scopeRepo(projectRoot, args.repoPath);
+  if (!scope.ok) return fail(scope.reason);
+  const repo = scope.path;
+  const idx = args.index ?? 0;
+  if (!Number.isInteger(idx) || (idx as number) < 0 || (idx as number) > 1000) return fail('Refused: index must be a whole number from 0.');
+  const ref = `stash@{${idx as number}}`;
+  switch (args.action) {
+    case 'push': {
+      const msg = args.message;
+      if (msg !== undefined && (typeof msg !== 'string' || /[\0\r\n]/.test(msg) || msg.length > 500)) return fail('Refused: message must be one line of at most 500 characters.');
+      const r = await runGit(repo, ['stash', 'push', ...(args.includeUntracked === true ? ['--include-untracked'] : []), ...(msg ? ['-m', msg as string] : [])]);
+      if (r.code !== 0) return fail(`git stash push failed:\n${gitText(r)}`);
+      return text(JSON.stringify({ repo, saved: !/no local changes to save/i.test(r.stdout + r.stderr), message: gitText(r) }, null, 2));
+    }
+    case 'list': {
+      const r = await runGit(repo, ['stash', 'list', '--format=%gd%x09%cr%x09%gs']);
+      if (r.code !== 0) return gitFailure('stash list', r);
+      const stashes = r.stdout.split('\n').filter(Boolean).map((l) => { const [stash = '', when = '', subject = ''] = l.split('\t'); return { stash, when, subject }; });
+      return text(JSON.stringify({ repo, stashes }, null, 2));
+    }
+    case 'show': {
+      const r = await runGit(repo, ['stash', 'show', '--no-ext-diff', '--no-textconv', args.patch === true ? '-p' : '--stat', ref]);
+      if (r.code !== 0) return fail(`git stash show ${ref} failed:\n${gitText(r)}`);
+      return text(r.stdout.trimEnd() || '(empty)');
+    }
+    case 'pop':
+    case 'apply': {
+      const r = await runGit(repo, ['stash', args.action, ref]);
+      if (r.code !== 0) return fail(`git stash ${args.action} ${ref} did not finish cleanly:\n${gitText(r)}`);
+      return text(JSON.stringify({ repo, [args.action === 'pop' ? 'popped' : 'applied']: ref, message: gitText(r) }, null, 2));
+    }
+    default:
+      return fail('Refused: action must be push, list, show, pop or apply. Dropping stashes is left to the developer.');
+  }
+}
+
+/** Unstage files, keeping their changes (REQ-SHELL-007). */
+export async function handleGitUnstage(args: Record<string, unknown>, projectRoot: string): Promise<ToolResult> {
+  const files = stringList(args.files, 'files', ['.']);
+  if (!Array.isArray(files)) return files;
+  const scope = await scopeRepo(projectRoot, args.repoPath);
+  if (!scope.ok) return fail(scope.reason);
+  const repo = scope.path;
+  const rel: string[] = [];
+  for (const f of files) {
+    const r = repoRelative(f, repo);
+    if (r === null) return fail(`Refused: ${f} is outside the repository ${repo}. Nothing was unstaged.`);
+    rel.push(r);
+  }
+  const specs = rel.map((p) => (p === '.' ? '.' : `:(literal)${p}`));
+  const hasHead = (await runGit(repo, ['rev-parse', '--verify', '--quiet', 'HEAD'])).code === 0;
+  const r = hasHead
+    ? await runGit(repo, ['restore', '--staged', '--', ...specs])
+    : await runGit(repo, ['rm', '--cached', '-r', '-q', '--ignore-unmatch', '--', ...specs]);
+  if (r.code !== 0) return fail(`git ${hasHead ? 'restore --staged' : 'rm --cached'} failed:\n${gitText(r)}`);
+  const st = await runGit(repo, ['diff', '--cached', '--name-only', '-z']);
+  return text(JSON.stringify({ repo, unstaged: rel, stillStaged: st.stdout.split('\0').filter(Boolean) }, null, 2));
 }

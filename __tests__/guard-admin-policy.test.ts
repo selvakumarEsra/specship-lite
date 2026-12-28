@@ -68,8 +68,13 @@ function walk(dir: string): string[] {
 }
 
 function reqGuard015A1(): void {
-  const r = rules(renderGeminiAdminPolicyToml());
-  expect(r).toHaveLength(3);
+  const all = rules(renderGeminiAdminPolicyToml());
+  // The first three rules; the rest redirect covered shell commands to tools (REQ-SHELL-002).
+  const r = all.slice(0, 3);
+  for (const extra of all.slice(3)) {
+    expect(extra).toMatchObject({ toolName: '"run_shell_command"', decision: '"deny"' });
+    expect(extra.denyMessage).toBeDefined();
+  }
   const [allow, denyTools, denyShell] = r as [Record<string, string>, Record<string, string>, Record<string, string>];
   expect(allow).toMatchObject({ mcpName: '"specship"', decision: '"allow"' });
   expect(listOf(allow.toolName!)).toEqual(expect.arrayContaining(['specship_explore', 'specship_spec', 'specship_drifted', ...ADMIN_READONLY_INTEGRATION_TOOLS]));

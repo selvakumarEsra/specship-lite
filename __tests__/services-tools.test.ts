@@ -737,7 +737,7 @@ function allowedTools(toml: string): string[] {
 
 async function reqSvc019A1(): Promise<void> {
   const all = [...YoloServiceReadTools, ...YoloServiceRunTools];
-  expect(all).toHaveLength(13);
+  expect(all).toHaveLength(14);
   const served = new Set(tools.map((t) => t.name));
   for (const t of all) expect(served.has(t), t).toBe(true);
   for (const toml of [renderGeminiPolicyToml(), renderGeminiAdminPolicyToml()]) {
@@ -747,7 +747,7 @@ async function reqSvc019A1(): Promise<void> {
 }
 
 async function reqSvc019A2(): Promise<void> {
-  expect(YoloServiceReadTools).toHaveLength(6);
+  expect(YoloServiceReadTools).toHaveLength(7);
   for (const t of YoloServiceReadTools) expect(ReadOnlySpecShipTools).toContain(t);
   for (const t of YoloServiceRunTools) expect(ReadOnlySpecShipTools).not.toContain(t);
 }
@@ -762,8 +762,8 @@ describe('yolo service tools: scope and configuration (REQ-SVC-001, 004, 018, 01
   it('REQ-SVC-018.A1: no services section keeps the defaults', reqSvc018A1, T);
   it('REQ-SVC-018.A2: an invalid limit keeps the default with a warning', reqSvc018A2, T);
   it('REQ-SVC-018.A3: allowedHosts lets a matching host through', reqSvc018A3, T);
-  it('REQ-SVC-019.A1: both policies allow all thirteen service tools', reqSvc019A1, T);
-  it('REQ-SVC-019.A2: the six read tools are read-only, the seven others are not', reqSvc019A2, T);
+  it('REQ-SVC-019.A1: both policies allow all fourteen service tools', reqSvc019A1, T);
+  it('REQ-SVC-019.A2: the seven read tools are read-only, the seven others are not', reqSvc019A2, T);
 });
 
 describe.skipIf(!POSIX)('yolo service tools: running services (REQ-SVC-005..011)', () => {

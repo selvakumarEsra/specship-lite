@@ -188,7 +188,13 @@ export async function findRepos(projectRoot: string): Promise<{ repos: FoundRepo
 export const RAW_SUBCOMMANDS = [
   'log', 'show', 'diff', 'blame', 'status', 'rev-parse', 'ls-files',
   'merge-base', 'describe', 'shortlog', 'cat-file', 'branch',
+  // REQ-SHELL-008: read-only forms only, checked below.
+  'grep', 'reflog', 'remote', 'tag', 'worktree',
 ] as const;
+
+/** `tag` options that only list (REQ-SHELL-008); those in TAG_VALUE_OPTIONS take a value. */
+const TAG_LIST_OPTIONS = ['-l', '--list', '--contains', '--no-contains', '--points-at', '--merged', '--no-merged', '--sort', '--format', '--column', '--no-column', '-i', '--ignore-case'];
+const TAG_VALUE_OPTIONS = ['--contains', '--no-contains', '--points-at', '--merged', '--no-merged', '--sort', '--format'];
 
 /** Refused anywhere, alone or as `option=value`. */
 export const RAW_REFUSED_OPTIONS = [
@@ -232,8 +238,59 @@ export function decideRawArgs(input: unknown): RawDecision {
     }
   }
 
+  const sub = args.slice(1);
+  if (first === 'grep') {
+    const pager = sub.find((a) => a === '-O' || a.startsWith('-O') || a.startsWith('--open-files-in-pager') || a === '--textconv');
+    if (pager) return refuse(`"grep ${pager}" runs another program.`);
+  }
+  if (first === 'reflog' && sub[0] !== undefined && !sub[0].startsWith('-') && !['show', 'exists'].includes(sub[0])) {
+    return refuse(`"reflog ${sub[0]}" changes the reflog; only listing (reflog, reflog show) is allowed.`);
+  }
+  if (first === 'remote') {
+    const ok = sub.length === 0 || (sub.length === 1 && (sub[0] === '-v' || sub[0] === '--verbose')) || ['show', 'get-url'].includes(sub[0]!);
+    if (!ok) return refuse(`"remote ${sub.join(' ')}" changes remotes; only remote, remote -v, remote show and remote get-url are allowed.`);
+  }
+  if (first === 'tag') {
+    let listing = sub.includes('-l') || sub.includes('--list');
+    for (let i = 0; i < sub.length; i++) {
+      const a = sub[i]!;
+      if (a.startsWith('-')) {
+        const name = a.split('=')[0]!;
+        if (!TAG_LIST_OPTIONS.includes(name) && !/^-n\d*$/.test(a)) return refuse(`"tag ${a}" creates, deletes or signs tags; only listing options are allowed.`);
+        if (['--contains', '--points-at', '--merged', '--no-merged', '--no-contains'].includes(name)) listing = true;
+        if (TAG_VALUE_OPTIONS.includes(name) && !a.includes('=') && sub[i + 1] !== undefined && !sub[i + 1]!.startsWith('-')) i++;
+        if (/^-n\d*$/.test(a)) listing = true;
+      } else if (!listing) {
+        return refuse(`"tag ${a}" would create a tag; use "tag -l ${a}" to list matching tags.`);
+      }
+    }
+  }
+  if (first === 'worktree' && sub[0] !== 'list') {
+    return refuse(`"worktree ${sub[0] ?? ''}" changes worktrees; only "worktree list" is allowed.`);
+  }
+
   const final = NO_EXTERNAL.has(first) ? [first, '--no-ext-diff', '--no-textconv', ...args.slice(1)] : [...args];
   return { allow: true, args: final };
+}
+
+// ---------------------------------------------------------------- REQ-SHELL-004
+
+/**
+ * A branch name the git tools may create (REQ-SHELL-004): the shape
+ * `git check-ref-format --branch` accepts, kept to plain characters, and not a
+ * protected branch. Null when it may be created, else the reason.
+ */
+export function decideBranchName(name: unknown, protectedBranches: readonly string[]): string | null {
+  if (typeof name !== 'string' || name.trim() === '') return 'Refused: name must be a branch name.';
+  const n = name.trim();
+  if (n.length > 200 || !/^[A-Za-z0-9._/-]+$/.test(n) || n.startsWith('-') || n.startsWith('/') || n.endsWith('/')
+    || n.endsWith('.') || n.endsWith('.lock') || n.includes('..') || n.includes('//') || n.split('/').some((seg) => seg.startsWith('.'))) {
+    return `Refused: "${n}" is not a valid branch name; use letters, digits, ".", "_", "-" and "/" (e.g. feature/PROJ-12-login).`;
+  }
+  if (isProtectedBranch(n, protectedBranches)) {
+    return `Refused: ${n} is a protected branch (${protectedBranches.join(', ')}); create a feature branch instead.`;
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------- REQ-GIT-009

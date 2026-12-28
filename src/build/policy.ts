@@ -290,6 +290,78 @@ export function mavenCommand(folder: string): string {
   return isWindows ? 'mvn.cmd' : 'mvn';
 }
 
+// ---------------------------------------------------------------- REQ-SHELL-009
+
+/** Gradle build files that mark a Gradle project folder. */
+export const GRADLE_BUILD_FILES: readonly string[] = Object.freeze(['build.gradle', 'build.gradle.kts', 'settings.gradle', 'settings.gradle.kts']);
+
+/** Tasks that publish, start a server or keep running; matched on the task name after any `:project:` path. */
+const GRADLE_REFUSED_TASK = /^(publish\w*|upload\w*|artifactoryPublish|artifactoryDeploy|bootRun|run|quarkusDev|appRun|appStart|jettyRun|tomcatRun|wrapper|init)$/i;
+const GRADLE_REFUSED_OPTIONS = new Set(['-t', '--continuous', '--scan', '--no-daemon-forever', '-I', '--init-script', '--watch-fs']);
+
+export function decideGradleTasks(tasks: unknown): Decision {
+  if (!Array.isArray(tasks) || tasks.length === 0 || !tasks.every((t) => typeof t === 'string')) {
+    return refuse('tasks must be a non-empty list of strings.');
+  }
+  const list = (tasks as string[]).map((t) => t.trim()).filter(Boolean);
+  if (list.length === 0) return refuse('tasks must be a non-empty list of strings.');
+  for (const t of list) {
+    if (/[\0\r\n]/.test(t)) return refuse('a task contains a control character.');
+    const opt = t.split('=')[0]!;
+    if (GRADLE_REFUSED_OPTIONS.has(opt)) return refuse(`"${t}" keeps Gradle running, uploads a build scan or runs an init script.`);
+    if (!t.startsWith('-')) {
+      const name = t.split(':').filter(Boolean).pop() ?? t;
+      if (GRADLE_REFUSED_TASK.test(name)) return refuse(`"${t}" publishes, starts a server or changes the Gradle setup; start the app with specship_yolo_service_start.`);
+    }
+  }
+  const plain = list.some((t) => t.startsWith('--console'));
+  return allow(plain ? list : [...list, '--console=plain']);
+}
+
+/** True when the folder holds a Gradle build file. */
+export const isGradleFolder = (folder: string): boolean => GRADLE_BUILD_FILES.some((f) => fs.existsSync(path.join(folder, f)));
+
+/**
+ * The Gradle command for a folder: the wrapper in the folder or the nearest
+ * parent up to `scopeRoot`, else gradle on PATH.
+ */
+export function gradleCommand(folder: string, scopeRoot: string, platform: NodeJS.Platform = process.platform): string {
+  const name = platform === 'win32' ? 'gradlew.bat' : 'gradlew';
+  let dir = path.resolve(folder);
+  const stop = path.resolve(scopeRoot);
+  for (;;) {
+    const w = path.join(dir, name);
+    if (fs.existsSync(w)) return w;
+    if (samePath(dir, stop) || !isInside(dir, stop)) break;
+    const up = path.dirname(dir);
+    if (up === dir) break;
+    dir = up;
+  }
+  return platform === 'win32' ? 'gradle.bat' : 'gradle';
+}
+
+// ---------------------------------------------------------------- REQ-SHELL-010
+
+export const NPM_INSTALL_FLAGS: readonly string[] = Object.freeze([
+  '--ignore-scripts', '--legacy-peer-deps', '--no-audit', '--no-fund', '--prefer-offline', '--omit=dev', '--include=dev',
+]);
+
+/** `npm ci` or `npm install` with only allowed flags; never a package name (REQ-SHELL-010). */
+export function decideNpmInstall(mode: unknown, args: unknown, hasLockfile: boolean): Decision {
+  if (mode !== undefined && mode !== 'ci' && mode !== 'install') return refuse('mode must be "ci" or "install".');
+  const list = args === undefined ? [] : args;
+  if (!Array.isArray(list) || !list.every((a) => typeof a === 'string')) return refuse('args must be a list of flags.');
+  const bad = (list as string[]).find((a) => !NPM_INSTALL_FLAGS.includes(a));
+  if (bad !== undefined) {
+    return refuse(bad.startsWith('-')
+      ? `"${bad}" is not allowed; allowed flags: ${NPM_INSTALL_FLAGS.join(', ')}.`
+      : `"${bad}" looks like a package; adding or upgrading a dependency is left to the developer.`);
+  }
+  const m = mode ?? (hasLockfile ? 'ci' : 'install');
+  if (m === 'ci' && !hasLockfile) return refuse('npm ci needs a package-lock.json or npm-shrinkwrap.json; use mode "install".');
+  return allow([m as string, ...(list as string[])]);
+}
+
 // ---------------------------------------------------------------- REQ-BUILD-010
 
 export const VERSION_LIMIT_DEFAULT = 15;

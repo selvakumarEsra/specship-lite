@@ -9,6 +9,27 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.32.3] - 2026-12-28
+
+### SpecShip-lite
+
+- **Gemini uses SpecShip's tools instead of the shell (SHELL-DOC, REQ-SHELL-001..013).**
+  - One table maps each shell command a tool fully covers to that tool. Covered commands include `git log`, `mvn clean install`, `./mvnw test`, `npm ci`, `java -version`, `where java`, `netstat -ano` and `curl http://localhost:8080`.
+  - The `--trust` and administrator policies deny those commands before Gemini asks for confirmation. Each deny returns a message naming the tool to call; 105 patterns, checked against Gemini CLI 0.74.1's policy loader.
+  - `git push` is denied with a message that pushing is done by the developer or the ship stage.
+  - The MCP server's instructions now list the shell commands and their tools, and say never to retry a denied command.
+- **Eight new tools:**
+  - `specship_yolo_git_branch`: list, create and switch branches. It never deletes or forces.
+  - `specship_yolo_git_sync`: fetch, and pull by fast-forward only, in one repository or all of them.
+  - `specship_yolo_git_stash`: push, list, show, pop and apply stashes. It never drops them.
+  - `specship_yolo_git_unstage`: unstage files and keep their changes.
+  - `specship_yolo_gradle_run`: like `mvn_run`, using the project's wrapper.
+  - `specship_yolo_npm_install`: `npm ci`, or `npm install` without package names.
+  - `specship_yolo_toolchain`: versions and paths of java, mvn, gradle, node, npm, git, docker and others, plus `JAVA_HOME` and `PATH`.
+  - `specship_yolo_port_info`: which process holds a port.
+- **`specship_yolo_git_raw` also runs read-only commands:** `grep`, `reflog`, `remote -v`, `tag -l` and `worktree list`.
+- **Fix:** projects with fewer than 500 indexed files no longer hide every `specship_yolo_*` tool. The small-project trim now hides only code-graph tools.
+
 ## [0.32.2] - 2026-12-28
 
 ### SpecShip-lite

@@ -23,7 +23,7 @@ import {
   clampDockerTail, clampInt, clampLogLines, COMPOSE_FILES, decideComposeArgs, decideServiceCommand, isContainerName,
   loadServiceRules, rankBundleFiles, SERVICE_ID, startOrder, type BundleFile, type ServiceRules,
 } from '../services/policy';
-import { logFile, readRecords, runningRecord, serviceStatus, startService, stopService, tailLines, type StartOutcome } from '../services/manager';
+import { findPortOwner, portAccepts, processCommandLine, logFile, readRecords, runningRecord, serviceStatus, startService, stopService, tailLines, type StartOutcome } from '../services/manager';
 import { decideHttpTarget, HTTP_METHODS, sendRequest } from '../services/http';
 import { alignProxyPorts, findProxyConfig, findProxyTargets } from '../services/proxy';
 import { comparePixels, decodePng, differenceImage, encodePng, PngError, type Image } from '../services/png';
@@ -166,6 +166,13 @@ export const serviceToolDefinitions: ToolDefinition[] = [
     },
   },
 ];
+
+// REQ-SHELL-011: which program holds a port.
+serviceToolDefinitions.push({
+  name: 'specship_yolo_port_info',
+  description: 'Report whether a local port is in use and by which process: its process id, command line, and the service id when SpecShip started it. Replaces netstat -ano | findstr, lsof -i and Get-NetTCPConnection. Read-only; it never stops anything. Use this instead of running it in the shell — it needs no confirmation once SpecShip is trusted.',
+  inputSchema: { type: 'object', properties: { port: { type: 'number', description: 'The port, e.g. 8080.' } }, required: ['port'] },
+});
 
 export const SERVICE_TOOL_NAMES: readonly string[] = serviceToolDefinitions.map((t) => t.name);
 
@@ -374,6 +381,8 @@ async function dispatch(toolName: string, args: Record<string, unknown>, ctx: Ct
       if ('error' in r) return fail(r.error);
       return text(r.stdout.trimEnd() || `docker compose ${args.action as string} finished.`);
     }
+    case 'specship_yolo_port_info':
+      return handlePortInfo(args, ctx);
     case 'specship_yolo_bundle_size':
       return bundleSize(args, ctx);
     case 'specship_yolo_visual_diff':
@@ -660,4 +669,21 @@ async function visualDiff(args: Record<string, unknown>, ctx: Ctx): Promise<Tool
     result.diffPath = diff.path;
   }
   return json(result);
+}
+
+// ---------------------------------------------------------------- REQ-SHELL-011
+
+/** Whether a port is in use, and by which process (REQ-SHELL-011). */
+export async function handlePortInfo(args: Record<string, unknown>, ctx: Ctx): Promise<ToolResult> {
+  const port = args.port;
+  if (typeof port !== 'number' || !Number.isInteger(port) || port < 1 || port > 65535) return fail('Refused: port must be a whole number from 1 to 65535.');
+  if (!(await portAccepts(port))) return text(JSON.stringify({ port, inUse: false }, null, 2));
+  const pid = await findPortOwner(port);
+  const commandLine = pid ? await processCommandLine(pid) : null;
+  const rec = readRecords(ctx.root).find((r) => r.port === port && (pid === null || r.pid === pid));
+  return text(JSON.stringify({
+    port, inUse: true, pid, commandLine,
+    startedBySpecShip: rec ? { id: rec.id, startedAt: rec.startedAt, logFile: rec.logFile } : null,
+    ...(rec ? {} : { note: 'SpecShip did not start this program, so it will not stop it; ask the developer, or use another port.' }),
+  }, null, 2));
 }

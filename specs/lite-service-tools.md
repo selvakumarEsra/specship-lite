@@ -715,7 +715,7 @@ properties: none — reads one config section with fixed fallbacks; the examples
 ## The trust policies MUST cover every service tool
 
 As decided, the `--trust` policy (REQ-GEMINI-009) and the managed administrator
-policy (REQ-GUARD-015) both allow all thirteen service tools. The six read
+policy (REQ-GUARD-015) both allow all fourteen service tools (port_info of REQ-SHELL-011 included). The seven read
 tools — `service_detect`, `service_status`, `service_logs`, `docker_status`,
 `docker_logs` and `bundle_size` — also join the read-only tool list used by the
 agy driver (REQ-AGY-002); the seven that start, stop, call or write do not.
@@ -729,9 +729,9 @@ properties: none — the policies are fixed text; the examples check each render
 
 ## Acceptance
 <!-- id: REQ-SVC-019.A1 -->
-- The `--trust` policy and the administrator policy each list all thirteen service tools under a `decision = "allow"` rule for `mcpName = "specship"`.
+- The `--trust` policy and the administrator policy each list all fourteen service tools under a `decision = "allow"` rule for `mcpName = "specship"`.
 <!-- id: REQ-SVC-019.A2 -->
-- The six read tools are in `ReadOnlySpecShipTools`; the other seven are not, and `specship install` without `--trust` writes no policy file.
+- The seven read tools are in `ReadOnlySpecShipTools`; the other seven are not, and `specship install` without `--trust` writes no policy file.
 
 verifies:
   - __tests__/services-tools.test.ts:reqSvc001A1

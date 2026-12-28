@@ -32,6 +32,7 @@
  *     project `<cwd>/.gemini/settings.json` (Storage.getWorkspaceSettingsPath).
  */
 
+import { renderShellRedirectRules } from '../../mcp/shell-redirects';
 import type { RecentProject } from './types';
 import { geminiRecentProjects } from './gemini-projects';
 import * as fs from 'fs';
@@ -649,6 +650,8 @@ const GEMINI_POLICY_HEADER_MARKER =
 const READONLY_TOOLS: readonly string[] = ReadOnlySpecShipTools;
 /** Mid of Gemini's 0–999 priority range: well below admin tiers. */
 const POLICY_PRIORITY = 100;
+/** User-tier deny rules for shell commands a SpecShip tool covers (REQ-SHELL-002). */
+const SHELL_DENY_PRIORITY = 950;
 
 /**
  * Pure string builder for `specship.toml`. Single source for the writer so
@@ -672,6 +675,9 @@ export function renderGeminiPolicyToml(): string {
     'decision = "allow"',
     `priority = ${POLICY_PRIORITY}`,
     '',
+    '# Shell commands a SpecShip tool covers are denied with a message naming',
+    '# the tool, before Gemini asks for confirmation (REQ-SHELL-002).',
+    ...renderShellRedirectRules(SHELL_DENY_PRIORITY),
   ].join('\n');
 }
 
@@ -758,6 +764,9 @@ export function renderGeminiAdminPolicyToml(): string {
     'decision = "deny"',
     `priority = ${ADMIN_DENY_PRIORITY}`,
     '',
+    '# Shell commands a SpecShip tool covers are denied with a message naming',
+    '# the tool, before Gemini asks for confirmation (REQ-SHELL-002).',
+    ...renderShellRedirectRules(ADMIN_DENY_PRIORITY),
   ].join('\n');
 }
 

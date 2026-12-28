@@ -23,6 +23,11 @@ export const YoloGitWriteTools: readonly string[] = Object.freeze([
   'specship_yolo_git_commit',
   'specship_yolo_git_smart_commit',
   'specship_yolo_git_push',
+  // REQ-SHELL-004..007
+  'specship_yolo_git_branch',
+  'specship_yolo_git_sync',
+  'specship_yolo_git_stash',
+  'specship_yolo_git_unstage',
 ]);
 
 /** The yolo build tools that only read (BUILD-DOC, REQ-BUILD-015.A2). */
@@ -34,6 +39,7 @@ export const YoloBuildReadTools: readonly string[] = Object.freeze([
   'specship_yolo_npm_ls',
   'specship_yolo_npm_outdated',
   'specship_yolo_npm_audit',
+  'specship_yolo_toolchain', // REQ-SHELL-011
 ]);
 
 /**
@@ -46,6 +52,8 @@ export const YoloBuildRunTools: readonly string[] = Object.freeze([
   'specship_yolo_npm_run',
   'specship_yolo_npm_test',
   'specship_yolo_mvn_run',
+  'specship_yolo_gradle_run', // REQ-SHELL-009
+  'specship_yolo_npm_install', // REQ-SHELL-010
 ]);
 
 /** The yolo service tools that only read (SVC-DOC, REQ-SVC-019.A2). */
@@ -56,6 +64,7 @@ export const YoloServiceReadTools: readonly string[] = Object.freeze([
   'specship_yolo_docker_status',
   'specship_yolo_docker_logs',
   'specship_yolo_bundle_size',
+  'specship_yolo_port_info', // REQ-SHELL-011
 ]);
 
 /**

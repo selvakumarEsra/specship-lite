@@ -1076,8 +1076,11 @@ export class ToolHandler {
         // `visible` is post-integration-filter) survive too (REQ-AUDFIX-009).
         // With no specs the list is exactly today's trim (A2).
         const keepSpecLayer = this.hasIndexedSpecs();
+        // The yolo tools replace shell commands, not code-graph lookups: hiding
+        // them sends the model to the shell (REQ-SHELL-013).
         visible = visible.filter(
           t => TINY_REPO_CORE_TOOLS.has(t.name)
+            || t.name.startsWith('specship_yolo_')
             || (keepSpecLayer && (SPEC_LAYER_TOOLS.has(t.name) || t.name.startsWith('specship_jira_')))
         );
       }
@@ -1527,6 +1530,10 @@ export class ToolHandler {
         case 'specship_yolo_git_add':
         case 'specship_yolo_git_commit':
         case 'specship_yolo_git_smart_commit':
+        case 'specship_yolo_git_branch':
+        case 'specship_yolo_git_sync':
+        case 'specship_yolo_git_stash':
+        case 'specship_yolo_git_unstage':
           return await handleGitWrite(toolName, args, this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd());
         case 'specship_yolo_git_repos':
         case 'specship_yolo_git_status':
@@ -1550,6 +1557,9 @@ export class ToolHandler {
         case 'specship_yolo_npm_ls':
         case 'specship_yolo_npm_outdated':
         case 'specship_yolo_npm_audit':
+        case 'specship_yolo_gradle_run':
+        case 'specship_yolo_npm_install':
+        case 'specship_yolo_toolchain':
           return await handleBuildTool(toolName, args, this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd());
         // Yolo service tools (SVC-DOC): start, stop and call local services.
         case 'specship_yolo_service_detect':
@@ -1565,6 +1575,7 @@ export class ToolHandler {
         case 'specship_yolo_docker_compose':
         case 'specship_yolo_bundle_size':
         case 'specship_yolo_visual_diff':
+        case 'specship_yolo_port_info':
           return await handleServiceTool(toolName, args, this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd());
         case 'specship_jira_issues':
           return await handleSpecshipJiraIssues(args);

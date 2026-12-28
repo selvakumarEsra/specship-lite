@@ -19,6 +19,7 @@
  * served to `lite`-tier sessions. Pick between them with
  * `serverInstructionsFor(tier)` / `resolveServerInstructions(hint)`.
  */
+import { shellInstructionsSection } from './shell-redirects';
 import { findNearestSpecShipRoot } from '../directory';
 import { detectModelTier, type ModelTier } from './model-context';
 import { DEFAULT_HOST_TRAITS, hostTraitsFor, type HostTraits } from '../activation/hook-output';
@@ -90,6 +91,9 @@ function vocabForHost(traits: HostTraits): InstructionVocab {
  * so a client that names no host is told about Gemini's tools and GEMINI.md.
  */
 const DEFAULT_HOST_VOCAB: InstructionVocab = vocabForHost(DEFAULT_HOST_TRAITS);
+
+/** Shell commands and the tools that replace them (REQ-SHELL-003). */
+const SHELL_SECTION = shellInstructionsSection();
 
 const fullInstructions = (v: InstructionVocab): string => `# Specship — code intelligence over an indexed knowledge graph
 
@@ -166,6 +170,8 @@ Any request about the user's JIRA issues/tasks/tickets goes to these tools by de
 - Index lags file writes by ~1 second.
 - Cross-file resolution is best-effort name matching; ambiguous calls may return multiple candidates.
 - No live correctness validation — that's still the TypeScript compiler / test suite / linter's job. Specship supplements those with structural context they don't have.
+
+${SHELL_SECTION}
 `;
 
 /**
@@ -206,6 +212,8 @@ ${v.sweepTools} sweep. One call is usually the whole answer.
 - Don't chain \`specship_search\` + \`specship_node\` to understand an area — one \`specship_explore\` covers it.
 - If a response opens with a ⚠️ staleness banner, ${v.readOnlyListed} it lists; everything else is fresh.
 - If a tool says the project isn't initialized, offer to run \`specship init -i\`.
+
+${SHELL_SECTION}
 `;
 
 /** The full instruction text the default host receives. */

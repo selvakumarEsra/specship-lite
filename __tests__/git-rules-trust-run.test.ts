@@ -115,6 +115,7 @@ const ALL_GIT = [
   'specship_yolo_git_repos', 'specship_yolo_git_status', 'specship_yolo_git_diff', 'specship_yolo_git_log', 'specship_yolo_git_show',
   'specship_yolo_git_blame', 'specship_yolo_git_raw', 'specship_yolo_git_add', 'specship_yolo_git_commit',
   'specship_yolo_git_smart_commit', 'specship_yolo_git_push',
+  'specship_yolo_git_branch', 'specship_yolo_git_sync', 'specship_yolo_git_stash', 'specship_yolo_git_unstage',
 ];
 
 /** The tool names of every `decision = "allow"` rule for mcpName specship. */
@@ -227,9 +228,9 @@ describe('yolo git branch rules (REQ-GIT-009)', () => {
 });
 
 describe('yolo git trust policies (REQ-GIT-010)', () => {
-  it('REQ-GIT-010.A1: both policies allow all eleven git tools', reqGit010A1);
+  it('REQ-GIT-010.A1: both policies allow all fifteen git tools', reqGit010A1);
   it('REQ-GIT-010.A2: the admin policy still denies git push in the shell', reqGit010A2);
-  it('REQ-GIT-010.A3: the seven read tools are read-only, the four write tools are not', reqGit010A3);
+  it('REQ-GIT-010.A3: the seven read tools are read-only, the eight write tools are not', reqGit010A3);
 });
 
 describe('yolo git runner (REQ-GIT-011)', () => {

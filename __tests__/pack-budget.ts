@@ -102,7 +102,10 @@ export const MAX_UNPACKED_BYTES = 6_900_000;
 // Raised 760 → 762 (2026-12-28, REQ-SVC-020/021): service checks before start
 // and saving plans add one module, dist/services/preflight, a .js and a .d.ts.
 // Decided with the spec.
-export const MAX_FILE_COUNT = 762;
+// Raised 762 → 764 (2026-12-28, REQ-SHELL-001): the table of shell commands
+// and the tools that replace them adds dist/mcp/shell-redirects, a .js and a
+// .d.ts. Decided with SHELL-DOC.
+export const MAX_FILE_COUNT = 764;
 
 /** REQ-SLIM-002.A4's own ceiling, independent of the ratchet above. */
 export const SLIM_A4_UNPACKED_CEILING = 7_000_000;

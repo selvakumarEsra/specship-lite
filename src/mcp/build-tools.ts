@@ -14,9 +14,11 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import type { ToolDefinition, ToolResult } from './tools';
-import { cmdSafeArgs, clampDepth, clampVersionLimit, decideConfigKey, decideMvnGoals, decideNodeArgs, decideNpmScript, decideNpxArgs, decideScriptCommands, findInstalledBin, isNpmPackageSpec, isNpmViewField, loadBuildRules, mavenCommand, redactConfigValue, scopeBuildPath, AUDIT_LEVELS, SCRIPT_REFUSED_WORDS, firstWord, type BuildRules, type Decision } from '../build/policy';
+import { decideGradleTasks, decideNpmInstall, gradleCommand, isGradleFolder, cmdSafeArgs, clampDepth, clampVersionLimit, decideConfigKey, decideMvnGoals, decideNodeArgs, decideNpmScript, decideNpxArgs, decideScriptCommands, findInstalledBin, isNpmPackageSpec, isNpmViewField, loadBuildRules, mavenCommand, redactConfigValue, scopeBuildPath, AUDIT_LEVELS, SCRIPT_REFUSED_WORDS, firstWord, type BuildRules, type Decision } from '../build/policy';
 import { projectRepos } from '../git/policy';
-import { runProgram, type RunResult } from '../exec/run';
+import { runProgram, programEnv, type RunResult } from '../exec/run';
+import { findProgram, launchCommand } from '../services/manager';
+import * as os from 'os';
 
 const PREFER = 'Use this instead of running it in the shell — it needs no confirmation once SpecShip is trusted.';
 const RUNS_CODE = 'Runs project code without a prompt once SpecShip is trusted.';
@@ -102,6 +104,38 @@ export const buildToolDefinitions: ToolDefinition[] = [
   },
 ];
 
+// REQ-SHELL-009..011: Gradle, installing locked dependencies, and the toolchain.
+buildToolDefinitions.push(
+  {
+    name: 'specship_yolo_gradle_run',
+    description: `Run Gradle tasks in a folder with a Gradle build, using the project's wrapper (gradlew / gradlew.bat) when present, e.g. ["clean", "build"], ["test", "--tests", "com.acme.UserServiceTest"], [":api:test"], ["dependencies"]. Publishing (publish*, upload*), servers (bootRun, run, quarkusDev), continuous builds and build scans are refused; start the app with specship_yolo_service_start. ${RUNS_CODE} ${PREFER}`,
+    inputSchema: { type: 'object', properties: { tasks: STRINGS('Gradle tasks and flags.'), projectPath: PROJECT_PATH }, required: ['tasks'] },
+  },
+  {
+    name: 'specship_yolo_npm_install',
+    description: `Install exactly the dependencies package.json and the lockfile name: mode "ci" (npm ci, the default when a lockfile exists) or "install" (npm install with no package names). Allowed flags: --ignore-scripts, --legacy-peer-deps, --no-audit, --no-fund, --prefer-offline, --omit=dev, --include=dev. Adding or upgrading a package is refused. Uses the registry configured for the folder. ${RUNS_CODE} ${PREFER}`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        mode: { type: 'string', enum: ['ci', 'install'], description: 'ci or install (default: ci with a lockfile, else install).' },
+        args: STRINGS('Allowed flags only, e.g. ["--legacy-peer-deps"].'),
+        projectPath: PROJECT_PATH,
+      },
+    },
+  },
+  {
+    name: 'specship_yolo_toolchain',
+    description: `Report which developer tools are installed and where, in one call: for java, javac, mvn, gradle, node, npm, git, docker, python, go and dotnet the full path and version, plus the project's Maven and Gradle wrappers, JAVA_HOME, MAVEN_HOME, M2_HOME, GRADLE_HOME, the OS and the PATH folders. Replaces java -version, mvn -v, node -v, where/which and echo %JAVA_HOME%. Read-only. ${PREFER}`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        tools: STRINGS('Only these tools, e.g. ["java", "mvn"] (default all).'),
+        projectPath: PROJECT_PATH,
+      },
+    },
+  },
+);
+
 export const BUILD_TOOL_NAMES: readonly string[] = buildToolDefinitions.map((t) => t.name);
 
 const text = (t: string): ToolResult => ({ content: [{ type: 'text', text: t }] });
@@ -172,6 +206,7 @@ function parseJson(r: RunResult): unknown {
 const NEEDS_PACKAGE_JSON = new Set([
   'specship_yolo_npx_run', 'specship_yolo_npm_run', 'specship_yolo_npm_test', 'specship_yolo_npm_scripts',
   'specship_yolo_npm_explain', 'specship_yolo_npm_ls', 'specship_yolo_npm_outdated', 'specship_yolo_npm_audit',
+  'specship_yolo_npm_install',
 ]);
 
 /** Handle one build tool. `projectRoot` is the project the server serves. */
@@ -268,6 +303,27 @@ async function dispatch(toolName: string, args: Record<string, unknown>, ctx: Ct
       }
       return finished(`mvn ${d.value.join(' ')}`, r, 'Maven finished with no output.');
     }
+    case 'specship_yolo_gradle_run': {
+      if (!isGradleFolder(folder)) return fail(`There is no Gradle build (build.gradle, build.gradle.kts, settings.gradle) in ${folder}.`);
+      const d = decideGradleTasks(args.tasks);
+      if (!d.allow) return fail(d.reason);
+      const gradle = gradleCommand(folder, ctx.scopeRoot);
+      const launch = launchCommand(gradle, d.value);
+      if (typeof launch === 'string') return fail(launch);
+      const r = await runProgram(launch.command, launch.args, {
+        cwd: folder, timeoutMs: rules.mavenMs, keep: 'tail', mergeStderr: true, windowsVerbatimArguments: launch.windowsVerbatimArguments,
+      });
+      return finished(`gradle ${d.value.join(' ')}`, r, 'Gradle finished with no output.');
+    }
+    case 'specship_yolo_npm_install': {
+      const hasLock = ['package-lock.json', 'npm-shrinkwrap.json'].some((f) => fs.existsSync(path.join(folder, f)));
+      const d = decideNpmInstall(args.mode, args.args, hasLock);
+      if (!d.allow) return fail(d.reason);
+      const r = await runNpm('npm', d.value, ctx, rules.mavenMs);
+      return finished(`npm ${d.value.join(' ')}`, r, `npm ${d.value[0]} finished.`);
+    }
+    case 'specship_yolo_toolchain':
+      return handleToolchain(args, ctx);
     case 'specship_yolo_npm_view': {
       if (!isNpmPackageSpec(args.packageName)) return fail(`Refused: "${String(args.packageName)}" is not a valid npm package name.`);
       if (args.field !== undefined && !isNpmViewField(args.field)) return fail(`Refused: "${String(args.field)}" is not a package field name.`);
@@ -346,4 +402,75 @@ export function filterAudit(report: Record<string, unknown>, level: string): Rec
     Object.entries(vulns as Record<string, { severity?: string }>).filter(([, v]) => AUDIT_LEVELS.indexOf(v?.severity ?? 'info') >= min),
   );
   return { ...report, vulnerabilities: kept, level };
+}
+
+// ---------------------------------------------------------------- REQ-SHELL-011
+
+/** Each tool the toolchain report covers: the programs to look for and the version arguments. */
+export const TOOLCHAIN: Readonly<Record<string, { programs: string[]; args: string[] }>> = Object.freeze({
+  java: { programs: ['java'], args: ['-version'] },
+  javac: { programs: ['javac'], args: ['-version'] },
+  mvn: { programs: ['mvn'], args: ['-v'] },
+  gradle: { programs: ['gradle'], args: ['-v'] },
+  node: { programs: ['node'], args: ['-v'] },
+  npm: { programs: ['npm'], args: ['-v'] },
+  git: { programs: ['git'], args: ['--version'] },
+  docker: { programs: ['docker'], args: ['--version'] },
+  python: { programs: ['python3', 'python', 'py'], args: ['--version'] },
+  go: { programs: ['go'], args: ['version'] },
+  dotnet: { programs: ['dotnet'], args: ['--version'] },
+});
+const TOOLCHAIN_TIMEOUT_MS = 10_000;
+const HOME_VARS = ['JAVA_HOME', 'MAVEN_HOME', 'M2_HOME', 'GRADLE_HOME'];
+
+/** The first non-empty output line that is not a JVM notice. */
+const firstLine = (out: string): string =>
+  out.split(/\r?\n/).map((l) => l.trim()).find((l) => l && !/^Picked up (_JAVA_OPTIONS|JAVA_TOOL_OPTIONS)/.test(l)) ?? '';
+
+async function probeTool(name: string, folder: string, env: NodeJS.ProcessEnv): Promise<Record<string, unknown>> {
+  const spec = TOOLCHAIN[name]!;
+  for (const prog of spec.programs) {
+    const found = findProgram(prog, folder, env);
+    if (!found) continue;
+    const launch = launchCommand(found, spec.args);
+    if (typeof launch === 'string') return { tool: name, found: true, path: found, error: launch };
+    const r = await runProgram(launch.command, launch.args, {
+      cwd: folder, timeoutMs: TOOLCHAIN_TIMEOUT_MS, keep: 'head', mergeStderr: true, maxBytes: 64 * 1024,
+      windowsVerbatimArguments: launch.windowsVerbatimArguments,
+    });
+    const version = firstLine(r.stdout);
+    if (r.timedOut) return { tool: name, found: true, path: found, error: `${prog} ${spec.args.join(' ')} did not answer within ${TOOLCHAIN_TIMEOUT_MS / 1000} s.` };
+    if (r.code !== 0) return { tool: name, found: true, path: found, version: version || null, error: `${prog} ${spec.args.join(' ')} exited with code ${r.code}.` };
+    return { tool: name, found: true, path: found, version };
+  }
+  return { tool: name, found: false };
+}
+
+/** Versions, paths and home variables of the developer tools (REQ-SHELL-011). */
+export async function handleToolchain(args: Record<string, unknown>, ctx: Ctx): Promise<ToolResult> {
+  const all = Object.keys(TOOLCHAIN);
+  let names = all;
+  if (args.tools !== undefined) {
+    if (!Array.isArray(args.tools) || !args.tools.every((t) => typeof t === 'string')) return fail('Refused: tools must be a list of tool names.');
+    const unknown = (args.tools as string[]).filter((t) => !all.includes(t));
+    if (unknown.length > 0) return fail(`Refused: unknown tool ${unknown.join(', ')}; known: ${all.join(', ')}.`);
+    names = args.tools as string[];
+  }
+  const env = programEnv(process.env);
+  const tools = await Promise.all(names.map((n) => probeTool(n, ctx.folder, env)));
+  const win = process.platform === 'win32';
+  const mvnw = path.join(ctx.folder, win ? 'mvnw.cmd' : 'mvnw');
+  const gradlew = gradleCommand(ctx.folder, ctx.scopeRoot);
+  const pathVar = Object.keys(env).find((k) => k.toUpperCase() === 'PATH');
+  return json({
+    os: `${os.type()} ${os.release()} (${process.platform}, ${process.arch})`,
+    folder: ctx.folder,
+    tools,
+    wrappers: {
+      maven: fs.existsSync(mvnw) ? mvnw : null,
+      gradle: path.isAbsolute(gradlew) ? gradlew : null,
+    },
+    env: Object.fromEntries(HOME_VARS.map((v) => [v, env[v] ?? null])),
+    path: (pathVar ? env[pathVar] ?? '' : '').split(path.delimiter).filter(Boolean),
+  });
 }
