@@ -535,7 +535,7 @@ properties: none — the policies are fixed text; the examples check each render
 <!-- id: REQ-BUILD-015.A2 -->
 - The eight read tools are in `ReadOnlySpecShipTools`; the seven tools that run code are not.
 <!-- id: REQ-BUILD-015.A3 -->
-- `specship install` without `--trust` writes no policy file, so Gemini CLI asks before each build tool until the developer trusts the server or an administrator places the managed policy.
+- `specship install --no-trust` writes no policy file, so Gemini CLI asks before each build tool until the developer trusts the server or an administrator places the managed policy.
 
 <!-- id: REQ-BUILD-016 -->
 ## npm scripts MUST NOT start servers or publish, judged by what they run

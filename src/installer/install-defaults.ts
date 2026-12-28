@@ -7,7 +7,7 @@
  * and NAMED in the closing summary together with the flag that opts out
  * (REQ-SLIM-003.A2) — nothing may happen invisibly. SpecShip-lite has no
  * status line and no permissions list (Gemini CLI's read-only auto-allow is
- * the opt-in `--trust` policy).
+ * the `--trust` policy, on by default).
  *
  * Pure on purpose: the policy is unit-tested here, independently of clack and
  * of a TTY.

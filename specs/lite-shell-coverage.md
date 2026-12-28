@@ -102,8 +102,8 @@ and `deny_message`, the older spelling; a Gemini CLI version that knows
 neither ignores the key and still denies.
 
 `git push` is denied in both policies with a message saying pushing is done
-by the developer or the ship stage (G9). `specship install` without
-`--trust` still writes no policy file.
+by the developer or the ship stage (G9). The `--trust` policy is written by
+`specship install` by default and omitted with `--no-trust` (REQ-GEMINI-009).
 
 implementations:
   - src/installer/targets/gemini.ts:renderGeminiPolicyToml

@@ -731,7 +731,7 @@ properties: none — the policies are fixed text; the examples check each render
 <!-- id: REQ-SVC-019.A1 -->
 - The `--trust` policy and the administrator policy each list all fourteen service tools under a `decision = "allow"` rule for `mcpName = "specship"`.
 <!-- id: REQ-SVC-019.A2 -->
-- The seven read tools are in `ReadOnlySpecShipTools`; the other seven are not, and `specship install` without `--trust` writes no policy file.
+- The seven read tools are in `ReadOnlySpecShipTools`; the other seven are not, and `specship install --no-trust` writes no policy file.
 
 verifies:
   - __tests__/services-tools.test.ts:reqSvc001A1

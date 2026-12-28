@@ -96,7 +96,7 @@ specship install --print-config               # print the Gemini CLI MCP snippet
 | `--with-jira` | enable the optional JIRA tools | off |
 | `--with-confluence` | enable the optional Confluence Data Center tools | off |
 | `--with-telemetry` | also register the `specship-telemetry` MCP server | off |
-| `--trust` | write `~/.gemini/policies/specship.toml`, auto-approving SpecShip's read-only tools (an administrator policy still wins) | off |
+| `--no-trust` | skip `~/.gemini/policies/specship.toml` (and remove one an earlier install wrote); by default it is written, auto-approving SpecShip's read-only and yolo tools and redirecting covered shell commands to them (an administrator policy still wins) | trust on |
 | `--target <id>` | `gemini` (the only target), or `none` to skip wiring | `gemini` |
 | `--print-config` | print the Gemini CLI MCP snippet and exit | — |
 

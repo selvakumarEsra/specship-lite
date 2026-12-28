@@ -487,7 +487,7 @@ verifies:
 <!-- id: REQ-GUARD-015.A1 -->
 - The rendered policy has an allow rule naming every read-only SpecShip tool, a deny rule naming every G10 write tool, and a deny rule for `run_shell_command` with the five command prefixes, each as a `[[rule]]` table with `mcpName = "specship"` where it names MCP tools.
 <!-- id: REQ-GUARD-015.A2 -->
-- The built `gemini-extension/admin/specship-admin.toml` equals `specship guard admin-policy` output byte for byte, and a project install writes no file into any `policies` directory without `--trust`.
+- The built `gemini-extension/admin/specship-admin.toml` equals `specship guard admin-policy` output byte for byte, and a project install with no trust choice writes no file into any `policies` directory.
 
 <!-- id: REQ-GUARD-016 -->
 ## Guard denials, bypasses and guard errors MUST reach telemetry

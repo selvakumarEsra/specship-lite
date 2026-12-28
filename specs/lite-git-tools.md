@@ -491,7 +491,7 @@ verifies:
 <!-- id: REQ-GIT-010.A3 -->
 - The seven read tools are in `ReadOnlySpecShipTools`; the eight write tools are not.
 <!-- id: REQ-GIT-010.A4 -->
-- `specship install` without `--trust` writes no policy file, so the git tools are refused auto-approval and Gemini CLI asks before each one until the developer trusts the server or an administrator places the managed policy.
+- `specship install --no-trust` writes no policy file, so the git tools are refused auto-approval and Gemini CLI asks before each one until the developer trusts the server or an administrator places the managed policy.
 
 <!-- id: REQ-GIT-011 -->
 ## Git failures MUST come back as tool errors, never hang

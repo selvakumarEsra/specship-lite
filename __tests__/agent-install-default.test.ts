@@ -28,6 +28,24 @@ function install(extraEnv: Record<string, string>, args: string[] = []): ReturnT
   return spawnSync(process.execPath, [BIN, 'install', '--yes', '--location', 'local', '--skip-index', ...args], { cwd: project, env, encoding: 'utf-8' });
 }
 
+describe('REQ-GEMINI-009 — specship install writes the trust policy by default', () => {
+  it('REQ-GEMINI-009.A3: no flag writes the policy and names --no-trust; --no-trust removes it', geminiCliInstallTrustsByDefault);
+  function geminiCliInstallTrustsByDefault(): void {
+    const policy = path.join(home, '.gemini', 'policies', 'specship.toml');
+    let r = install({});
+    expect(r.status, String(r.stderr)).toBe(0);
+    expect(fs.existsSync(policy)).toBe(true);
+    expect(fs.readFileSync(policy, 'utf-8')).toContain('specship_yolo_mvn_run');
+    expect(String(r.stdout) + String(r.stderr)).toContain('--no-trust');
+    r = install({}, ['--no-trust']);
+    expect(r.status, String(r.stderr)).toBe(0);
+    expect(fs.existsSync(policy)).toBe(false);
+    r = install({}, ['--trust']);
+    expect(r.status, String(r.stderr)).toBe(0);
+    expect(fs.existsSync(policy)).toBe(true);
+  }
+});
+
 describe('REQ-AGENTSWITCH-013 — install wires the agent it runs under', () => {
   it('REQ-AGENTSWITCH-013.A1: from a Gemini shell, no --target wires Gemini CLI and nothing under .claude/', reqAgentswitch013A1);
   function reqAgentswitch013A1(): void {

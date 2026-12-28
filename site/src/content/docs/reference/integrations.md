@@ -149,7 +149,7 @@ This writes the `specship` entry into Gemini CLI's `mcpServers` — `~/.gemini/s
 - the `/specship:*` commands as Gemini TOML commands;
 - with Gemini CLI 0.28.0 or newer, the `spec-author` and `design-md` skills under `.gemini/skills/` and the `specship-explorer` subagent under `.gemini/agents/`. The subagent needs Gemini's `experimental.enableAgents` setting, which SpecShip does not turn on; the install prints a note;
 - `CLAUDE.md` in Gemini's `context.fileName`, so Gemini reads it in place (it is never copied);
-- with `--trust`, `~/.gemini/policies/specship.toml`, which auto-approves the read-only SpecShip tools.
+- unless `--no-trust`, `~/.gemini/policies/specship.toml`, which auto-approves the read-only and yolo SpecShip tools and redirects covered shell commands to them.
 
 Only the status line has no Gemini equivalent. A Gemini CLI extension also ships in the package at `gemini-extension/` (`gemini extensions install <path-to-package>/gemini-extension`).
 

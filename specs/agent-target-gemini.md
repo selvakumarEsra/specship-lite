@@ -373,9 +373,9 @@ implementations:
   internal paths or symbols.
 
 <!-- id: REQ-GEMINI-009 -->
-## An opt-in read-only auto-approval policy MUST be installable for Gemini
+## The auto-approval policy MUST be installed for Gemini by default
 
-`specship install --target gemini --trust` MUST write a user-tier Gemini
+`specship install --target gemini` MUST write, unless `--no-trust` is given, a user-tier Gemini
 policy file (`~/.gemini/policies/specship.toml`) whose rules ALLOW only
 SpecShip's read-only MCP tools — `specship_explore`, `specship_search`,
 `specship_node`, `specship_callers`, `specship_callees`, `specship_impact`,
@@ -389,8 +389,14 @@ allows by decision (REQ-BUILD-015, REQ-SVC-019). Tools that write state or reach
 the designer tools) MUST NOT be allowed by this policy and keep Gemini's
 normal confirmation. The installer MUST NOT set `trust: true` on the server
 entry (it approves every tool, verified in 0.28.0 as a `specship__*` allow
-rule). Without `--trust`, no policy file is written (resolved 2026-10-26:
-it changes the user's approval settings, so it is opt-in).
+rule). The policy is written by default (decided 2026-12-28, replacing the
+opt-in of 2026-10-26: without it Gemini asks before every yolo tool and the
+shell redirects of REQ-SHELL-002 do not apply, so the model falls back to the
+shell). The install says it wrote the file and names `--no-trust`, so the
+change to the user's approval settings is never silent (REQ-SLIM-003.A2).
+`--trust` is still accepted and means the default. A direct call of the
+installer with no trust choice, as `--replay-recorded` makes for an entry
+recorded before this default, writes and removes nothing.
 
 The policy is user tier by construction. SpecShip MUST NOT write to Gemini's
 system/admin policy directory and MUST NOT attempt to override an
@@ -412,6 +418,8 @@ verifies:
   - __tests__/installer-targets.test.ts:geminiTrustNeverSetsTrustOnServerEntry
   - __tests__/installer-targets.test.ts:geminiReinstallWithoutTrustPreservesPolicyFile
   - __tests__/installer-targets.test.ts:geminiPlainInstallWritesNoPolicyFile
+  - __tests__/installer-targets.test.ts:geminiNoTrustRemovesOnlyOurPolicyFile
+  - __tests__/agent-install-default.test.ts:geminiCliInstallTrustsByDefault
   - __tests__/installer-targets.test.ts:geminiUninstallRemovesOnlyOurPolicyToml
   - __tests__/installer-targets.test.ts:geminiUninstallPreservesUserAuthoredSpecshipToml
   - __tests__/installer-targets.test.ts:geminiTrustReinstallIsUnchanged
@@ -433,9 +441,11 @@ verifies:
 - No write-capable tool (link_assert, link_verify, any jira_*, any designer_*)
   appears in an allow rule, and the settings entry never carries `trust`.
 <!-- id: REQ-GEMINI-009.A3 -->
-- Without `--trust`, install writes no policy file; a later install without
-  `--trust` preserves a policy file a previous `--trust` install wrote
-  (parity with integration opt-ins, REQ-INTEG-001.A3).
+- `specship install` with neither flag writes the policy file and its note
+  names `--no-trust`. `--no-trust` writes no policy file and removes one an
+  earlier install wrote (it carries SpecShip's header), leaving a
+  user-authored `specship.toml` untouched. An installer call with no trust
+  choice writes and removes nothing.
 <!-- id: REQ-GEMINI-009.A4 -->
 - Uninstall removes only `specship.toml`; other files in the user policies
   directory are untouched, and nothing is ever written under the system

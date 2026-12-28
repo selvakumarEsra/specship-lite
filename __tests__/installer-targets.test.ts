@@ -1081,6 +1081,20 @@ describe('Gemini target — specifics', () => {
    * REQ-GEMINI-009 — uninstall never deletes a user-authored specship.toml
    * (file of the same name without our header marker is left byte-identical).
    */
+  /** REQ-GEMINI-009.A3 — --no-trust removes our policy file and keeps a user-authored one. */
+  function geminiNoTrustRemovesOnlyOurPolicyFile(): void {
+    geminiTarget.install('global', { trust: true });
+    expect(fs.existsSync(policyPath())).toBe(true);
+    const r = geminiTarget.install('global', { trust: false });
+    expect(fs.existsSync(policyPath())).toBe(false);
+    expect(r.files.find((f) => f.path === policyPath())?.action).toBe('removed');
+
+    const userBody = '# my own policy\n[[rule]]\nmcpName = "other"\n';
+    fs.writeFileSync(policyPath(), userBody);
+    geminiTarget.install('global', { trust: false });
+    expect(fs.readFileSync(policyPath(), 'utf-8')).toBe(userBody);
+  }
+
   function geminiUninstallPreservesUserAuthoredSpecshipToml(): void {
     const file = policyPath();
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -1136,7 +1150,8 @@ describe('Gemini target — specifics', () => {
   it('--trust writes exactly the read-only tool set as bare server names (REQ-GEMINI-009.A1)', geminiTrustWritesReadOnlyPolicyToml);
   it('settings entry never carries `trust`, with or without --trust (REQ-GEMINI-009.A2)', geminiTrustNeverSetsTrustOnServerEntry);
   it('install without --trust preserves a TOML a previous --trust install wrote (REQ-GEMINI-009.A3)', geminiReinstallWithoutTrustPreservesPolicyFile);
-  it('install without --trust writes no policy file (REQ-GEMINI-009.A3)', geminiPlainInstallWritesNoPolicyFile);
+  it('an installer call with no trust choice writes no policy file (REQ-GEMINI-009.A3)', geminiPlainInstallWritesNoPolicyFile);
+  it('--no-trust removes our policy file and keeps a user-authored one (REQ-GEMINI-009.A3)', geminiNoTrustRemovesOnlyOurPolicyFile);
   it('uninstall removes only specship.toml; sibling policies survive (REQ-GEMINI-009.A4)', geminiUninstallRemovesOnlyOurPolicyToml);
   it('uninstall preserves a user-authored specship.toml without our marker (REQ-GEMINI-009)', geminiUninstallPreservesUserAuthoredSpecshipToml);
   it('byte-identical --trust re-run reports unchanged (REQ-GEMINI-009)', geminiTrustReinstallIsUnchanged);

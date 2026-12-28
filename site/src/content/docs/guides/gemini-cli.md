@@ -48,9 +48,12 @@ The install also adds `CLAUDE.md` to Gemini CLI's `context.fileName` list, so
 Gemini reads your existing `CLAUDE.md` in place alongside `GEMINI.md`. The file
 is never copied or rewritten.
 
-Pass `--trust` to also write `~/.gemini/policies/specship.toml`, a policy that
-auto-approves SpecShip's read-only tools. An administrator policy still wins,
-and shell commands still prompt.
+The install also writes `~/.gemini/policies/specship.toml`, a policy that
+auto-approves SpecShip's read-only and yolo tools and denies the shell
+commands a SpecShip tool covers (`git log`, `mvn test`, `java -version`, …),
+telling the model which tool to call instead. Other shell commands still
+prompt, and an administrator policy still wins. Pass `--no-trust` to skip the
+policy, or to remove the one an earlier install wrote.
 
 ### Or install the Gemini CLI extension
 
@@ -117,7 +120,7 @@ needs; Gemini Pro gets full output. Set `SPECSHIP_MODEL` to force a tier. See
 | Hooks: per-prompt reminder, session cheat-sheet, sync after edits, search pointer | ✓ (project hooks run only in trusted folders) |
 | `/specship:*` slash commands | ✓ rendered as Gemini TOML commands |
 | Workflow prompt steps (`specship workflow run`, `/specship:spec implement`) | ✓ on `gemini-3.8-flash` by default — a full implement run on the real model has not been measured yet |
-| Auto-approved SpecShip tools | ✓ read-only tools only, opt-in with `--trust`; an administrator policy still wins |
+| Auto-approved SpecShip tools | ✓ read-only and yolo tools, on by default (`--no-trust` to opt out); an administrator policy still wins |
 | `spec-author` skill | ✓ with Gemini CLI 0.28.0 or newer; skipped with a note otherwise |
 | `specship-explorer` subagent | ✓ with Gemini CLI 0.28.0 or newer — Gemini subagents are experimental and off until you set `experimental.enableAgents` |
 <!-- capability-matrix:end -->

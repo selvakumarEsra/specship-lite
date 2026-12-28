@@ -3121,7 +3121,8 @@ program
   // SpecShip-lite has one target (REQ-LITE-006): "gemini" (default; "auto" /
   // "all" mean the same) or "none" to skip. Any other id exits non-zero.
   .option('-t, --target <id>', 'Agent to wire: "gemini" (default and only target; "auto"/"all" mean the same) | "none" = skip')
-  .option('--trust', `(REQ-GEMINI-009) Write ~/${hostTraitsFor('gemini').configDir}/policies/specship.toml auto-allowing SpecShip's read-only tools. Opt-in — an admin policy still wins and run_shell_command is unaffected`)
+  .option('--trust', `(default, REQ-GEMINI-009) Write ~/${hostTraitsFor('gemini').configDir}/policies/specship.toml: auto-allow SpecShip's read-only and yolo tools, and deny shell commands a SpecShip tool covers. An admin policy still wins`)
+  .option('--no-trust', `Write no trust policy, and remove the one an earlier install wrote; ${hostTraitsFor('gemini').displayName} then asks before every SpecShip tool`)
   // REQ-AGENTSWITCH-006.A3: reinstall for every recorded agent. Run by
   // `specship update` (through the new binary) and the bundle installer; exits
   // 3 when nothing is recorded so the bundle installer can fall back.
@@ -3200,8 +3201,9 @@ program
         withTelemetry: opts.withTelemetry === true ? true : undefined,
         // REQ-AUDFIX-001: a local install must honor --skip-index too.
         skipIndex: opts.skipIndex === true,
-        // REQ-GEMINI-009: strictly opt-in, no prompt.
-        trust: opts.trust === true ? true : undefined,
+        // REQ-GEMINI-009: on by default (the host profile's autoAllowByDefault);
+        // --no-trust sets opts.trust=false, which also removes our policy file.
+        trust: opts.trust === false ? false : hostTraitsFor('gemini').autoAllowByDefault,
         yes: opts.yes,
         // REQ-SCOPE-004.A7: --path answers "where" — no location prompt.
         pathGiven: opts.path !== undefined,

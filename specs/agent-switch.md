@@ -806,8 +806,9 @@ verifies:
   snippet. An unknown target still prints the Claude Code snippet, as it
   does today.
 <!-- id: REQ-AGENTSWITCH-019.A4 -->
-- Auto-allow and the status line still default on for Claude Code and off
-  for Gemini CLI, and the defaults come from the host profile, not the id.
+- Auto-allow defaults on for Claude Code and for Gemini CLI (decided
+  2026-12-28, REQ-GEMINI-009); the status line defaults on for Claude Code and
+  off for Gemini CLI; and the defaults come from the host profile, not the id.
 <!-- id: REQ-AGENTSWITCH-019.A5 -->
 - The host-literal guard fails on a new `'PostToolUse'`, `'Edit|Write'`,
   `'mcp_specship_'`, `'specship__'` or `'.claude.json'` in shared code, and

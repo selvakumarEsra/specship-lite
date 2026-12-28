@@ -9,6 +9,17 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.32.4] - 2026-12-28
+
+### SpecShip-lite
+
+- **`specship install` writes the Gemini trust policy by default (REQ-GEMINI-009).**
+  - `~/.gemini/policies/specship.toml` auto-approves SpecShip's read-only and yolo tools, and denies the shell commands a tool covers.
+  - The install note says it was written and names `--no-trust`.
+  - `--no-trust` skips the policy and removes one an earlier install wrote; a user-authored `specship.toml` is never touched. `--trust` is still accepted.
+  - An administrator policy still wins.
+  - `specship update` reinstalls each entry with the choices it was recorded with, so an install made before this change gains the policy only after `specship install` is run again.
+
 ## [0.32.3] - 2026-12-28
 
 ### SpecShip-lite

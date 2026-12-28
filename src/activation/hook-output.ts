@@ -129,7 +129,7 @@ export interface HostTraits {
   /**
    * Whether `specship install` auto-allows SpecShip's read-only tools by
    * default. Claude Code's permission allowlist is local and reversible;
-   * Gemini CLI's equivalent is a policy file, strictly opt-in via `--trust`
+   * Gemini CLI's equivalent is a policy file, written unless `--no-trust`
    * (REQ-GEMINI-009, REQ-AGENTSWITCH-019.A4).
    */
   autoAllowByDefault: boolean;
@@ -212,7 +212,8 @@ export const CLAUDE_CODE_TRAITS: HostTraits = {
 export const GEMINI_CLI_TRAITS: HostTraits = {
   id: 'gemini',
   displayName: 'Gemini CLI',
-  autoAllowByDefault: false,
+  // Decided 2026-12-28 (REQ-GEMINI-009): the trust policy is written unless --no-trust.
+  autoAllowByDefault: true,
   hasStatusLine: false,
   memoryFile: 'GEMINI.md',
   configDir: '.gemini',

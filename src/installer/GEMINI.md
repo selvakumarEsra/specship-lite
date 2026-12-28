@@ -33,8 +33,10 @@ in `targets/types.ts` is kept so the contract suite still iterates
      `probeGeminiVersion()` ≥ 0.28.0 (`SPECSHIP_GEMINI_VERSION` overrides the
      probe; tests pin it) — an older or unknown version is skipped with a
      note and the install still exits 0;
-  6. with `--trust` only, `~/.gemini/policies/specship.toml` auto-allowing the
-     read-only tools; uninstall removes it only when it carries our header.
+  6. unless `--no-trust` (trust is the default, decided 2026-12-28),
+     `~/.gemini/policies/specship.toml` auto-allowing the read-only and yolo
+     tools and denying covered shell commands; `--no-trust` and uninstall
+     remove it only when it carries our header.
 - **The pack is Gemini-shaped.** `targets/pack.ts` is the single list of
   shipped commands, skills and agents. The command renderer rewrites the
   markdown sources (`$ARGUMENTS`, `mcp__specship__*`, built-in tool names)
@@ -43,7 +45,7 @@ in `targets/types.ts` is kept so the contract suite still iterates
   subagent dispatch, an injection trigger. Never ship a command broken.
 - **No status line, no permissions list, no Claude plugin.** Those surfaces
   were removed with the Claude target (REQ-LITE-012.A1). The only read-only
-  auto-allow is the opt-in `--trust` policy.
+  auto-allow is the `--trust` policy (default on, `--no-trust` to skip).
 - **Agent record.** `agent-record.ts` keeps
   `~/.specship/installed-agents.json` (agent + scope + choices `sdd` /
   `withJira` / `trust`); `install --replay-recorded` reinstalls each entry

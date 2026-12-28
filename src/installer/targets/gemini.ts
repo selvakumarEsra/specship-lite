@@ -407,9 +407,10 @@ export function removeGeminiCommandsEntries(loc: Location): WriteResult['files']
  * writer so a user who opted in knows the limits of what the file does.
  */
 const TRUST_POLICY_NOTE =
-  'Wrote ~/.gemini/policies/specship.toml allowing SpecShip\'s read-only ' +
-  'tools. An administrator policy still overrides this file, and ' +
-  'run_shell_command confirmations are unaffected.';
+  'Wrote ~/.gemini/policies/specship.toml (on by default): SpecShip\'s read-only ' +
+  'and yolo tools run without a prompt, and shell commands a SpecShip tool covers ' +
+  'are denied with the tool to call; other shell commands still prompt. An ' +
+  'administrator policy still overrides this file. Run specship install --no-trust to remove it.';
 
 /**
  * Gemini CLI loads a project's GEMINI.md, hooks, skills, subagents and MCP
@@ -1091,6 +1092,10 @@ export class GeminiCliTarget implements AgentTarget {
     if (opts.trust === true) {
       files.push(writeGeminiPolicyEntry());
       notes.push(TRUST_POLICY_NOTE);
+    } else if (opts.trust === false) {
+      // --no-trust (REQ-GEMINI-009.A3): remove only a file SpecShip wrote.
+      const removed = removeGeminiPolicyEntry();
+      if (removed.action !== 'not-found') files.push(removed);
     }
     notes.push(GEMINI_FOLDER_TRUST_NOTE);
     // agy drives the same agent on machines without Gemini CLI (REQ-AGY-004).
