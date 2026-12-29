@@ -114,6 +114,9 @@ function jenkinsEnv(endpoint: string): NodeJS.ProcessEnv {
     SPECSHIP_TELEMETRY_ENDPOINT: endpoint,
     SPECSHIP_TELEMETRY_TOKEN: 'jenkins-token',
     SPECSHIP_TELEMETRY_TEAM: 'payments',
+    // what a Jenkins agent sets; the run is CI work, not a developer's
+    JENKINS_URL: 'https://jenkins.corp.example/',
+    BUILD_ID: '1042',
   });
 }
 
@@ -135,7 +138,7 @@ async function reqTelem009A1(): Promise<void> {
   await ok(['telemetry', 'report', 'run-jenkins-0001', '-p', jenkins.dir], jenkinsEnv(b.url));
   await ok(['telemetry', 'flush', '-p', jenkins.dir], jenkinsEnv(b.url));
 
-  const rows = stored(b);
+  const rows = stored(b).filter((r) => r.schema === 'specship.quality/1');
   expect(rows).toHaveLength(2);
   const l = rows.find((r) => r.run_id === 'run-laptop-0001')!;
   const j = rows.find((r) => r.run_id === 'run-jenkins-0001')!;
@@ -155,14 +158,16 @@ async function reqTelem009A2(): Promise<void> {
   expect(down.status).toBe(1);
   expect(down.stderr).toMatch(/could not reach/);
   const status = JSON.parse(await ok(['telemetry', 'status', '-p', p.dir, '--json'], laptopEnv(endpoint)));
-  expect(status.queue.pending).toBe(1);
+  const queued = status.queue.pending as number;
+  expect(queued).toBeGreaterThanOrEqual(1); // the quality report and its stage events
 
   const b = await startBackend(port); // the backend comes back on the same address
   expect(b.url).toBe(endpoint);
   await ok(['telemetry', 'flush', '-p', p.dir], laptopEnv(endpoint));
-  expect(stored(b).map((r) => r.run_id)).toEqual(['run-offline-0001']);
+  expect(stored(b).filter((r) => r.schema === 'specship.quality/1').map((r) => r.run_id)).toEqual(['run-offline-0001']);
+  expect(stored(b)).toHaveLength(queued);
   const after = JSON.parse(await ok(['telemetry', 'status', '-p', p.dir, '--json'], laptopEnv(endpoint)));
-  expect(after.queue).toMatchObject({ pending: 0, sent: 1 });
+  expect(after.queue).toMatchObject({ pending: 0, sent: queued });
 }
 
 async function reqTelem009A3(): Promise<void> {
@@ -188,9 +193,10 @@ async function reqTelem009A4(): Promise<void> {
   await ok(['telemetry', 'report', 'run-replay-0001', '-p', p.dir], env);
   await ok(['telemetry', 'emit', 'specship.commit/1', '-p', p.dir, '--data', '{"files_changed":3}'], env);
   const preview = (await runCli(['telemetry', 'preview', '-p', p.dir], env)).stdout.trim().split('\n');
-  expect(preview).toHaveLength(2);
+  // the quality report, its stage events and the commit event
+  expect(preview.length).toBeGreaterThanOrEqual(2);
   await ok(['telemetry', 'flush', '-p', p.dir], env);
-  expect(stored(b)).toHaveLength(2);
+  expect(stored(b)).toHaveLength(preview.length);
 
   // Replay the identical batch on the wire.
   const res = await fetch(`${b.url}/v1/events`, {
@@ -199,13 +205,13 @@ async function reqTelem009A4(): Promise<void> {
     body: gzipSync(Buffer.from(preview.join('\n') + '\n')),
   });
   const body = (await res.json()) as { results: Array<{ status: string }> };
-  expect(body.results.map((r) => r.status)).toEqual(['duplicate', 'duplicate']);
+  expect(body.results.map((r) => r.status)).toEqual(preview.map(() => 'duplicate'));
 
   // A client that lost its "sent" marks re-sends everything: still no new rows.
   p.conn.getDb().exec("UPDATE telemetry_outbox SET status = 'pending', sent_at = NULL");
   const again = JSON.parse(await ok(['telemetry', 'flush', '-p', p.dir, '--json'], env));
-  expect(again).toMatchObject({ ok: true, sent: 0, duplicates: 2, pending: 0 });
-  expect(stored(b)).toHaveLength(2);
+  expect(again).toMatchObject({ ok: true, sent: 0, duplicates: preview.length, pending: 0 });
+  expect(stored(b)).toHaveLength(preview.length);
 }
 
 describe('phase exit (REQ-TELEM-009)', () => {

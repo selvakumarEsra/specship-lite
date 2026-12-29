@@ -92,7 +92,8 @@ function reqProp010A4(): void {
   const step = skill.slice(skill.indexOf('### Step 4b'), skill.indexOf('### Step 5'));
   expect(step.length).toBeGreaterThan(0);
   for (const kind of PROPERTY_KINDS) expect(step).toContain(kind);
-  for (const cmd of ['specship properties harvest', 'specship properties prompt', 'specship properties ledger', '--critic']) {
+  // The skill calls the CLI through its MCP tool (REQ-CLITOOLS-006).
+  for (const cmd of ['args: ["harvest"', 'args: ["prompt"', 'args: ["ledger"', '--critic']) {
     expect(step, cmd).toContain(cmd);
   }
   expect(step).toMatch(/FRESH\s+context/);

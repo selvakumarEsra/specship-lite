@@ -33,12 +33,16 @@ export function makeProject(prefix = 'telem-'): { dir: string; conn: DatabaseCon
 }
 
 const TELEMETRY_ENV = [
+  'SPECSHIP_PORTAL_URL',
+  'SPECSHIP_PORTAL_TOKEN',
+  'SPECSHIP_PORTAL_FILE',
   'SPECSHIP_TELEMETRY_CONFIG',
   'SPECSHIP_TELEMETRY_ENDPOINT',
   'SPECSHIP_TELEMETRY_TOKEN',
   'SPECSHIP_TELEMETRY_TEAM',
   'SPECSHIP_TELEMETRY_DEVELOPER',
   'SPECSHIP_TELEMETRY_LEVEL',
+  'SPECSHIP_TELEMETRY_COLLECT',
   'SPECSHIP_TELEMETRY_CA_CERT',
   'SPECSHIP_TELEMETRY_INSECURE_TLS',
   'SPECSHIP_TELEMETRY_DRAIN_MS',
@@ -51,6 +55,8 @@ export function isolateTelemetryEnv(): { configPath: string; restore: () => void
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'telem-home-'));
   const configPath = path.join(home, '.specship', 'telemetry.json');
   process.env.SPECSHIP_TELEMETRY_CONFIG = configPath;
+  // never read the endpoint packaged from a developer's .env into a test
+  process.env.SPECSHIP_PORTAL_FILE = '';
   return {
     configPath,
     restore: () => {
@@ -67,7 +73,9 @@ export function isolateTelemetryEnv(): { configPath: string; restore: () => void
 export function cliEnv(extra: Record<string, string>): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
   for (const k of TELEMETRY_ENV) delete env[k];
-  return { ...env, ...extra };
+  for (const k of ['CI', 'JENKINS_URL', 'BUILD_ID', 'TF_BUILD']) delete env[k];
+  // never read the machine's own git identity into a test event
+  return { ...env, GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: '1', SPECSHIP_PORTAL_FILE: '', ...extra };
 }
 
 export interface CapturedRequest {

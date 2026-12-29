@@ -24,6 +24,8 @@ export function toWireEvent(
   config: Pick<TelemetryConfig, 'team' | 'developer'> | null,
 ): TelemetryEnvelope | null {
   if (policy.level === 'off') return null;
+  // Session text goes only at `individual` and only when the policy allows it (REQ-DEVPORTAL-006.A3).
+  if (env.schema.startsWith('specship.text/') && (policy.level !== 'individual' || !policy.text)) return null;
   const subject = env.developer ?? config?.developer ?? null;
   let developer: string | null = null;
   if (policy.level === 'individual' && subject) {
@@ -39,6 +41,12 @@ export function toWireEvent(
     developer,
     run_id: env.run_id,
     payload: env.payload,
+    // DEVPORTAL-DOC optional fields (REQ-DEVPORTAL-001), only when the event carries them.
+    ...(env.branch !== undefined ? { branch: env.branch } : {}),
+    ...(env.session_id !== undefined ? { session_id: env.session_id } : {}),
+    ...(env.host !== undefined ? { host: env.host } : {}),
+    ...(env.specship_version !== undefined ? { specship_version: env.specship_version } : {}),
+    ...(env.source !== undefined ? { source: env.source } : {}),
   };
 }
 

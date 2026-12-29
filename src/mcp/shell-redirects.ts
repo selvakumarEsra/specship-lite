@@ -76,6 +76,13 @@ export const SHELL_REDIRECTS: readonly ShellRedirect[] = Object.freeze([
     tool: 'specship_yolo_git_raw', shows: 'git rev-parse, ls-files, grep, reflog, remote -v, tag -l, worktree list, …',
     hint: 'Call specship_yolo_git_raw {args: ["rev-parse", "HEAD"], repoPath?} — read-only git commands as an argument list.' },
   // ------------------------------------------------------------ builds
+  // REQ-BUILD-017/018: a test run names the test tool, ahead of the general build entries.
+  { id: 'maven-test', regexes: ['(\\./|\\.\\\\\\\\)?mvnw?(\\.cmd)? [^"]*test[ "]'],
+    tool: 'specship_yolo_mvn_test', shows: 'mvn test, ./mvnw test',
+    hint: 'Call specship_yolo_mvn_test {test?: "CalcTest" (what -Dtest= held), module?: "payments" (what -pl held), args?, projectPath?}; it returns the counts and each failure.' },
+  { id: 'gradle-test', regexes: ['(\\./|\\.\\\\\\\\)?gradlew?(\\.bat)? [^"]*test[ "]'],
+    tool: 'specship_yolo_gradle_test', shows: 'gradle test, ./gradlew test',
+    hint: 'Call specship_yolo_gradle_test {test?: "com.acme.CalcTest" (what --tests held), module?: "app" (for :app:test), args?, projectPath?}; it returns the counts and each failure.' },
   { id: 'maven', prefixes: ['mvn', 'mvnw', 'mvnw.cmd', './mvnw', './mvnw.cmd', '.\\mvnw', '.\\mvnw.cmd'],
     tool: 'specship_yolo_mvn_run', shows: 'mvn, mvnw',
     hint: 'Call specship_yolo_mvn_run {goals: ["clean", "install"], projectPath?}; to run the app use specship_yolo_service_start; publishing is left to the developer.' },
@@ -169,7 +176,8 @@ export function renderShellRedirectRules(priority: number): string[] {
   for (const r of SHELL_REDIRECTS) {
     const msg = denyMessageFor(r);
     // Version questions outrank the Maven and Gradle prefixes, so `mvn -v` names the toolchain tool.
-    const p = r.id === 'versions' ? Math.min(priority + 10, 999) : priority;
+    // Test runs outrank the general Maven and Gradle prefixes, so `mvn test` names the test tool.
+    const p = r.id === 'versions' ? Math.min(priority + 10, 999) : r.id === 'maven-test' || r.id === 'gradle-test' ? Math.min(priority + 5, 999) : priority;
     if (r.prefixes?.length) rule(`${r.id} → ${r.tool}`, `commandPrefix = [${r.prefixes.map(tomlString).join(', ')}]`, msg, p);
     for (const re of r.regexes ?? []) rule(`${r.id} → ${r.tool}`, `commandRegex = ${tomlLiteral(re)}`, msg, p);
   }
@@ -186,6 +194,7 @@ export function shellInstructionsSection(): string {
     '',
     ...rows,
     '- mvn spring-boot:run, gradle bootRun, npm run dev, ng serve → `specship_yolo_service_start`',
+    '- specship sync, lint, ready, work, start, check, workflow run, properties … → `specship_sync`, `specship_lint`, `specship_ready`, `specship_work`, `specship_start`, `specship_check`, `specship_cli_run`; `specship_help` maps every command to its tool',
     '',
     'If a policy denies a shell command, call the tool its message names. If no tool covers what you need, ask the developer to run it in their terminal — never retry the same command, and never push.',
   ].join('\n');

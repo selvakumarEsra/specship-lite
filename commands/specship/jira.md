@@ -1,7 +1,7 @@
 ---
 description: JIRA menu — interactive door for the board-first setup (REQ-JIRATEAM-008). Configure/verify the binding, choose a default epic, and route into pick→start. No arg = the menu; `status`/`configure`/`epic`/`pick` run the matching flow.
 argument-hint: "(no arg = menu) | status | configure | epic | pick"
-allowed-tools: Bash, AskUserQuestion, mcp__specship__specship_jira_anchor, mcp__specship__specship_jira_epics, mcp__specship__specship_jira_issues, mcp__specship__specship_jira_pick, mcp__specship__specship_jira_start
+allowed-tools: Bash, AskUserQuestion, mcp__specship__specship_cli_run, mcp__specship__specship_jira_anchor, mcp__specship__specship_jira_epics, mcp__specship__specship_jira_issues, mcp__specship__specship_jira_pick, mcp__specship__specship_jira_start
 ---
 
 # SpecShip JIRA: `$ARGUMENTS`
@@ -33,7 +33,8 @@ status line (A1) and then present the menu.
   one-line prompt suggesting `/specship:jira configure`.
 
 - **`configure`** → interactive binding write. First run
-  `!specship jira test` in Bash to confirm credentials; if that fails, tell
+  `mcp__specship__specship_cli_run` with `{command: "jira", args: ["test"]}`
+  to confirm credentials; if that fails, tell
   the user to run `/specship:jira` after `specship jira configure` (the
   credential path is user-level and lives outside this menu). If credentials
   are good, ask the user for the project key (and optionally an epic key)

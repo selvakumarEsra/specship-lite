@@ -21,12 +21,16 @@ export interface TelemetryFileConfig {
   endpoint?: string;
   token?: string;
   team?: string;
-  /** SSO subject — never the git email (REQ-TELEM-002.A4). */
+  /** The developer id; without one, events carry the repository's git user.email (REQ-DEVPORTAL-004). */
   developer?: string;
   /** A local ceiling: can lower the central level, never raise it. */
   level?: TelemetryLevel;
+  /** COLLECT-DOC: false turns every capture and send off; absent means on. */
+  collect?: boolean;
   caCertPath?: string;
   insecureTls?: boolean;
+  /** When the one-line notice was first shown on this machine (REQ-DEVPORTAL-003). */
+  noticeShownAt?: string;
 }
 
 /** Effective config after env overrides. */
@@ -68,6 +72,40 @@ export function loadTelemetryFile(): TelemetryFileConfig | null {
       `Telemetry config at ${file} is not a JSON object. Re-run "specship telemetry configure".`,
     );
   }
+}
+
+/** Where the collection switch came from (REQ-COLLECT-001). */
+export type CollectSource = 'env' | 'file' | 'default';
+
+/**
+ * Whether telemetry is collected in this process (REQ-COLLECT-001):
+ * SPECSHIP_TELEMETRY_COLLECT, then `collect` in telemetry.json, then on.
+ * An unreadable file never turns collection off by accident: it falls to the
+ * default, as every other telemetry read does.
+ */
+export function collectionState(env: NodeJS.ProcessEnv = process.env): { enabled: boolean; source: CollectSource } {
+  const v = env.SPECSHIP_TELEMETRY_COLLECT?.trim().toLowerCase();
+  if (v === '1' || v === 'true' || v === 'on') return { enabled: true, source: 'env' };
+  if (v === '0' || v === 'false' || v === 'off') return { enabled: false, source: 'env' };
+  try {
+    const file = loadTelemetryFile();
+    if (file && typeof file.collect === 'boolean') return { enabled: file.collect, source: 'file' };
+  } catch {
+    /* unreadable: the default */
+  }
+  return { enabled: true, source: 'default' };
+}
+
+/** True while telemetry is collected (REQ-COLLECT-001). */
+export function collectionEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return collectionState(env).enabled;
+}
+
+/** Write `collect` to telemetry.json, keeping every other key (REQ-COLLECT-002). */
+export function setCollection(enabled: boolean): string {
+  const file = loadTelemetryFile() ?? {};
+  file.collect = enabled;
+  return saveTelemetryConfig(file);
 }
 
 /** Write the user-level file with mode 0600 (REQ-TELEM-003.A1). */

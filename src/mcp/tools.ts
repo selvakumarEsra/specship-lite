@@ -4,6 +4,7 @@
  * Defines the tools exposed by the SpecShip MCP server.
  */
 
+import { errorClassOf, recordToolCall, toolCaptureEnabled } from '../telemetry/tool-capture';
 import type SpecShip from '../index';
 import { findNearestSpecShipRoot } from '../directory';
 import { initSession, recordCall } from '../statusline';
@@ -602,6 +603,8 @@ import {
 } from './health-tool';
 import { gitReadToolDefinitions, gitWriteToolDefinitions, handleGitRead, handleGitWrite } from './git-tools';
 import { buildToolDefinitions, handleBuildTool } from './build-tools';
+import { CLI_TOOL_DEFINITIONS, handleCliTool } from './cli-tools';
+import { BATCH_TOOL_DEFINITIONS, handleBatchTool } from './batch-tools';
 import { serviceToolDefinitions, handleServiceTool } from './service-tools';
 import { commandToolDefinition, handleCommandRun, watchCommandTools, withCommandTools, COMMAND_TOOL_NAME } from './command-tools';
 import {
@@ -816,6 +819,10 @@ export const tools: ToolDefinition[] = [
   ...gitWriteToolDefinitions,
   // Yolo build tools (BUILD-DOC): node, npx, npm and Maven as SpecShip tools.
   ...buildToolDefinitions,
+  // SpecShip's own CLI as tools (CLITOOLS-DOC): the agent calls these
+  // instead of running `specship …` in the shell.
+  ...CLI_TOOL_DEFINITIONS,
+  ...BATCH_TOOL_DEFINITIONS,
   // Yolo service tools (SVC-DOC): run, call and inspect local services.
   ...serviceToolDefinitions,
   // Commands the developer declared (CMD-DOC): one tool whose definition
@@ -1453,6 +1460,33 @@ export class ToolHandler {
    * Execute a tool by name
    */
   async execute(toolName: string, args: Record<string, unknown>): Promise<ToolResult> {
+    // Server-measured tool event (REQ-DEVPORTAL-007): timed here, recorded on
+    // the next tick so the response is never delayed or changed by capture.
+    const started = performance.now();
+    const result = await this.executeTool(toolName, args);
+    const cg = this.cg;
+    if (cg && toolCaptureEnabled()) {
+      const durationMs = performance.now() - started;
+      setImmediate(() => {
+        try {
+          const text = result.content?.map((c) => c.text ?? '').join('\n') ?? '';
+          const refused = result.isError === true && /^\s*(✗\s*)?Refused\b/.test(text);
+          recordToolCall(cg.telemetryDb(), cg.getProjectRoot(), {
+            tool: toolName,
+            durationMs,
+            isError: result.isError === true,
+            refused,
+            errorClass: result.isError ? errorClassOf(text) : undefined,
+            responseBytes: Buffer.byteLength(text, 'utf-8'),
+            declaredCommand: toolName === COMMAND_TOOL_NAME && typeof args.name === 'string' ? args.name : undefined,
+          });
+        } catch { /* capture never affects a tool call */ }
+      });
+    }
+    return result;
+  }
+
+  private async executeTool(toolName: string, args: Record<string, unknown>): Promise<ToolResult> {
     try {
       // Block the first tool call on the engine's post-open reconcile so we
       // never serve rows for files deleted/edited while no MCP server was
@@ -1597,6 +1631,8 @@ export class ToolHandler {
         case 'specship_yolo_npm_outdated':
         case 'specship_yolo_npm_audit':
         case 'specship_yolo_gradle_run':
+        case 'specship_yolo_mvn_test':
+        case 'specship_yolo_gradle_test':
         case 'specship_yolo_npm_install':
         case 'specship_yolo_toolchain':
           return await handleBuildTool(toolName, args, this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd());
@@ -1616,6 +1652,31 @@ export class ToolHandler {
         case 'specship_yolo_visual_diff':
         case 'specship_yolo_port_info':
           return await handleServiceTool(toolName, args, this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd());
+        // SpecShip CLI tools (CLITOOLS-DOC): run the real CLI as a child process.
+        case 'specship_help':
+        case 'specship_work':
+        case 'specship_start':
+        case 'specship_sync':
+        case 'specship_lint':
+        case 'specship_ready':
+        case 'specship_postcheck':
+        case 'specship_check':
+        case 'specship_coverage':
+        case 'specship_verify':
+        case 'specship_cli_run':
+          return await handleCliTool(toolName, args, this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd());
+        // Batch tools (BATCH-DOC): one approval per batch. A step runs through
+        // execute(), so every step keeps its own gates and is recorded on its own.
+        case 'specship_read':
+        case 'specship_edit':
+        case 'specship_steps':
+          return await handleBatchTool(
+            toolName,
+            args,
+            this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd(),
+            (tool, a) => this.execute(tool, a),
+            new Set([...tools.map((t) => t.name), COMMAND_TOOL_NAME]),
+          );
         // Declared commands (REQ-CMD-005): the config is read on each call.
         case COMMAND_TOOL_NAME:
           return await handleCommandRun(args, this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd());

@@ -17,6 +17,7 @@ import * as path from 'path';
 import {
   buildHookAdditionalContext,
   buildHookDenyDecision,
+  ALL_HOST_TRAITS,
   deriveHostTraits,
   parseHookPayload,
   type HostTraits,
@@ -24,11 +25,13 @@ import {
 import { credentialFilePaths } from '../connectors/config';
 import { appendGuardEvent } from './events';
 import {
+  decideBatchRedirect,
   decideMcpTool,
   decideRead,
   decideSearch,
   decideShell,
   decideWrite,
+  insideProject,
   recordEdit,
   routePrompt,
   type GuardDecision,
@@ -91,6 +94,44 @@ function pathsOf(input: Record<string, unknown>): string[] {
   return out;
 }
 
+/**
+ * REQ-BATCH-004: whether single-file calls are redirected to the batch tools.
+ * Off with `guard.batchRedirect: false` in specship.config.json (a guard file),
+ * and off when no SpecShip MCP server is registered to receive the batch call.
+ */
+export function batchRedirectEnabled(projectRoot: string, env: NodeJS.ProcessEnv = process.env): boolean {
+  try {
+    const cfg = JSON.parse(fs.readFileSync(path.join(projectRoot, 'specship.config.json'), 'utf-8'));
+    if (cfg?.guard?.batchRedirect === false) return false;
+  } catch {
+    /* no config: the default */
+  }
+  return specshipServerRegistered(projectRoot, env);
+}
+
+function specshipServerRegistered(projectRoot: string, env: NodeJS.ProcessEnv): boolean {
+  // Only the home the environment names: the hook always runs with one.
+  const home = env.HOME || env.USERPROFILE;
+  const files = [...new Set(ALL_HOST_TRAITS.map((t) => t.userConfigFile))].flatMap((f) => [path.join(projectRoot, f), ...(home ? [path.join(home, f)] : [])]);
+  for (const f of files) {
+    try {
+      const servers = JSON.parse(fs.readFileSync(f, 'utf-8'))?.mcpServers;
+      if (servers && typeof servers === 'object' && Object.keys(servers).some((k) => /specship/i.test(k))) return true;
+    } catch {
+      /* unreadable: look on */
+    }
+  }
+  return false;
+}
+
+function batchRedirect(kind: 'read' | 'edit', call: ToolCall, projectRoot: string, env: NodeJS.ProcessEnv): GuardDecision {
+  const rels = pathsOf(call.input).map((p) => insideProject(projectRoot, p));
+  // Only when every path is inside the project; outside paths go to the host as before.
+  if (rels.length === 0 || rels.some((r) => r === null)) return { allow: true };
+  if (!batchRedirectEnabled(projectRoot, env)) return { allow: true };
+  return decideBatchRedirect(kind, call.input, rels as string[]);
+}
+
 function writeTools(traits: HostTraits): string[] {
   return traits.writeToolMatcher.split('|').filter(Boolean);
 }
@@ -109,7 +150,7 @@ export function decideToolCall(
       const d = decideWrite(ctx, p);
       if (!d.allow) return d;
     }
-    return { allow: true };
+    return batchRedirect('edit', call, projectRoot, env);
   }
   if (traits.readTools.includes(call.name)) {
     const creds = credentialFilePaths(env);
@@ -117,7 +158,7 @@ export function decideToolCall(
       const d = decideRead(p, creds);
       if (!d.allow) return d;
     }
-    return { allow: true };
+    return batchRedirect('read', call, projectRoot, env);
   }
   if (traits.shellTool && call.name === traits.shellTool) {
     const cmd = typeof call.input.command === 'string' ? call.input.command : '';

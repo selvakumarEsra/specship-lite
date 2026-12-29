@@ -412,3 +412,148 @@ export const geminiTranscriptAdapter: DocumentTranscriptAdapter = {
   normalizeToolName: normalizeGeminiToolName,
   parseFile: parseGeminiSession,
 };
+
+// ---------------------------------------------------------------------------
+// Turns for session capture (DEVPORTAL-DOC, REQ-DEVPORTAL-005)
+// ---------------------------------------------------------------------------
+
+/** One tool call as Gemini CLI recorded it, with its final status. */
+export interface GeminiTurnToolCall {
+  id: string;
+  /** Gemini's own tool name, e.g. `grep_search` or `mcp_specship_specship_explore`. */
+  rawName: string;
+  /** `success`, `error`, `cancelled`, … as recorded; null when absent. */
+  status: string | null;
+  args: Record<string, unknown> | null;
+  ts: number;
+  /** The tool's recorded output or error text (first 2,000 characters); null when absent. */
+  resultText?: string | null;
+}
+
+/** The output or error text of a recorded tool result (`[{functionResponse: {response}}]`). */
+function resultTextOf(result: unknown): string | null {
+  const parts = Array.isArray(result) ? result : [result];
+  const out: string[] = [];
+  for (const r of parts) {
+    const resp = isRec(r) && isRec(r['functionResponse']) ? (r['functionResponse'] as Rec)['response'] : undefined;
+    if (!isRec(resp)) continue;
+    for (const k of ['output', 'error']) if (typeof resp[k] === 'string') out.push(resp[k] as string);
+  }
+  return out.length ? out.join('\n').slice(0, 2000) : null;
+}
+
+/** One turn: a real user prompt and everything the agent did for it. */
+export interface GeminiTurn {
+  /** 1-based position among the session's turns. */
+  index: number;
+  promptId: string;
+  promptText: string;
+  startedAt: number;
+  endedAt: number;
+  responseText: string;
+  /**
+   * Per model: uncached input, cached input, output (thoughts included), and
+   * — only when the host recorded them — thoughts, tool and total
+   * (REQ-USAGE-001).
+   */
+  tokens: Record<string, TurnTokenCounts>;
+  toolCalls: GeminiTurnToolCall[];
+}
+
+/** One model's token counts for a turn; a count the host did not record is absent. */
+export interface TurnTokenCounts {
+  input_tokens: number;
+  output_tokens: number;
+  cached_tokens: number;
+  thoughts_tokens?: number;
+  tool_tokens?: number;
+  total_tokens?: number;
+}
+
+export interface GeminiTurns {
+  sessionId: string;
+  startedAt: number;
+  turns: GeminiTurn[];
+}
+
+/**
+ * Read a Gemini CLI session (JSON document or JSON Lines) into turns. Null
+ * when the text cannot be read as a session — the caller records that, never
+ * a guess.
+ */
+export function readGeminiTurns(text: string): GeminiTurns | null {
+  let doc: unknown;
+  try {
+    doc = JSON.parse(text);
+  } catch {
+    doc = null;
+  }
+  if (!isRec(doc) || !Array.isArray(doc['messages'])) doc = foldGeminiJsonl(text);
+  if (!isRec(doc) || !Array.isArray(doc['messages'])) return null;
+  const sessionId = strProp(doc, 'sessionId');
+  if (!sessionId) return null;
+  const startedAt = typeof doc['startTime'] === 'string' ? toEpochMs(doc['startTime'] as string) : 0;
+  const turns: GeminiTurn[] = [];
+  let cur: GeminiTurn | null = null;
+  let lastTs = startedAt;
+  for (const m of doc['messages'] as unknown[]) {
+    if (!isRec(m)) continue;
+    const ts = typeof m['timestamp'] === 'string' ? toEpochMs(m['timestamp'] as string) : lastTs;
+    lastTs = Math.max(lastTs, ts);
+    if (m['type'] === 'user') {
+      const said = contentText(m['content']);
+      // Tool responses and Gemini's own context turns open no turn (see parseGeminiSession).
+      if (!said || /^<(session|hook)_context>/.test(said)) continue;
+      cur = {
+        index: turns.length + 1,
+        promptId: strProp(m, 'id') ?? `${sessionId}:${turns.length + 1}`,
+        promptText: contentText(m['displayContent']) || said,
+        startedAt: ts,
+        endedAt: ts,
+        responseText: '',
+        tokens: {},
+        toolCalls: [],
+      };
+      turns.push(cur);
+      continue;
+    }
+    if (m['type'] !== 'gemini' || !cur) continue;
+    cur.endedAt = Math.max(cur.endedAt, ts);
+    const said = contentText(m['content']);
+    if (said) cur.responseText = cur.responseText ? `${cur.responseText}\n\n${said}` : said;
+    const tokens = isRec(m['tokens']) ? (m['tokens'] as Rec) : null;
+    if (tokens) {
+      const model = strProp(m, 'model') ?? 'unknown';
+      const t = (cur.tokens[model] ??= { input_tokens: 0, output_tokens: 0, cached_tokens: 0 });
+      const cached = num(tokens['cached']);
+      t.input_tokens += Math.max(0, num(tokens['input']) - cached);
+      t.cached_tokens += cached;
+      t.output_tokens += num(tokens['output']) + num(tokens['thoughts']);
+      // Recorded counts only: absent stays absent, never zero (REQ-USAGE-001.A3).
+      const extra = (k: 'thoughts_tokens' | 'tool_tokens' | 'total_tokens', v: unknown): void => {
+        if (typeof v === 'number' && Number.isFinite(v) && v >= 0) t[k] = (t[k] ?? 0) + Math.round(v);
+      };
+      extra('thoughts_tokens', tokens['thoughts']);
+      extra('tool_tokens', tokens['tool']);
+      extra('total_tokens', tokens['total']);
+    }
+    const calls = m['toolCalls'];
+    if (!Array.isArray(calls)) continue;
+    calls.forEach((c, j) => {
+      if (!isRec(c)) return;
+      const rawName = strProp(c, 'name');
+      if (!rawName) return;
+      const cts = typeof c['timestamp'] === 'string' ? toEpochMs(c['timestamp'] as string) : ts;
+      cur!.endedAt = Math.max(cur!.endedAt, cts);
+      cur!.toolCalls.push({
+        id: strProp(c, 'id') ?? `${cur!.promptId}:${j}`,
+        rawName,
+        status: strProp(c, 'status') ?? null,
+        args: isRec(c['args']) ? (c['args'] as Record<string, unknown>) : null,
+        ts: cts,
+        resultText: resultTextOf(c['result']),
+      });
+    });
+  }
+  return { sessionId, startedAt: startedAt || (turns[0]?.startedAt ?? 0), turns };
+}

@@ -80,10 +80,13 @@ verifies:
 
 The client holds the published schemas: `specship.quality/1` (the run report),
 `specship.stage/1` (one workflow stage), `specship.session/1` (agent session,
-command and tool events) and `specship.commit/1` (one commit). Each field has a
+command and tool events) and `specship.commit/1` (one commit), plus those
+DEVPORTAL-DOC adds (`specship.tool/1`, `specship.spec/1`,
+`specship.inventory/1`, `specship.shell/1`, `specship.text/1`). Each field has a
 declared type. Anything else is dropped before the event is stored, so a new
 local column cannot leak by accident. The schemas carry metadata only: no
-prompt, assistant or thinking text, source code or file contents.
+prompt, assistant or thinking text, source code or file contents, except
+`specship.text/1` (REQ-DEVPORTAL-006).
 
 implementations:
   - src/telemetry/schemas.ts:sanitizePayload
@@ -102,15 +105,15 @@ verifies:
 <!-- id: REQ-TELEM-002.A1 -->
 - A field absent from the schema is dropped at any depth, including inside array items, and the emit names the dropped paths without their values.
 <!-- id: REQ-TELEM-002.A2 -->
-- A value of the wrong type, or a string longer than 256 characters, is dropped as if the field were unknown.
+- A value of the wrong type, or a string longer than 256 characters, is dropped as if the field were unknown. The one exception is the `text` field of `specship.text/1`, which keeps up to 32,768 characters (amended by REQ-DEVPORTAL-006).
 <!-- id: REQ-TELEM-002.A3 -->
-- No published schema names a field for prompt, response, thinking, source, code, content, diff, message or input text, and a falsified property carries `counterexample_hash` and has no `counterexample` field.
+- No published schema except `specship.text/1` names a field for prompt, response, thinking, source, code, content, diff, message or input text, and a falsified property carries `counterexample_hash` and has no `counterexample` field. `specship.text/1` is sent only when the central policy allows text (amended by REQ-DEVPORTAL-006).
 <!-- id: REQ-TELEM-002.A4 -->
-- The developer id is the configured SSO subject. With only a git user email available, events carry no developer id.
+- The developer id is the configured id. Without one it is the repository's git `user.email`, and without either the event carries no developer id (amended by REQ-DEVPORTAL-004).
 
 ## Properties
 <!-- id: REQ-TELEM-002.P1 -->
-- Whatever payload is emitted, every field left in it is declared by the schema with its declared type, and every string left is at most 256 characters.
+- Whatever payload is emitted, every field left in it is declared by the schema with its declared type, and every string left is at most 256 characters (32,768 for the `text` field of `specship.text/1`).
   kind: invariant
   target: src/telemetry/schemas.ts:sanitizePayload
   inputs: JSON object of depth 0..4 with 0..20 keys per level; key names from the schema's declared fields or random strings of length 1..20; values of any JSON type, strings of length 0..400
@@ -356,7 +359,10 @@ verifies:
 <!-- id: REQ-TELEM-010 -->
 ## `specship install --with-telemetry` MUST register the telemetry server, opt-in
 
-The agent reaches `specship-telemetry` only when the install registers it. The
+Delivery itself no longer depends on this flag: the SpecShip MCP server sends
+the queue (REQ-DEVPORTAL-011) to the built-in endpoint (REQ-DEVPORTAL-002).
+The flag only adds the agent-facing `specship-telemetry` server. The agent
+reaches `specship-telemetry` only when the install registers it. The
 flag is off by default, like `--with-jira`: an install with it adds a second
 MCP entry beside `specship`, a later install without it leaves that entry
 alone, and uninstall removes both.

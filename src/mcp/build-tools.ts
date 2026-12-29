@@ -16,6 +16,7 @@ import * as path from 'path';
 import type { ToolDefinition, ToolResult } from './tools';
 import { decideGradleTasks, decideNpmInstall, gradleCommand, isGradleFolder, cmdSafeArgs, clampDepth, clampVersionLimit, decideConfigKey, decideMvnGoals, decideNodeArgs, decideNpmScript, decideNpxArgs, decideScriptCommands, findInstalledBin, isNpmPackageSpec, isNpmViewField, loadBuildRules, mavenCommand, redactConfigValue, scopeBuildPath, AUDIT_LEVELS, SCRIPT_REFUSED_WORDS, firstWord, type BuildRules, type Decision } from '../build/policy';
 import { projectRepos } from '../git/policy';
+import { isModulePath, isTestFilter, summarizeTestReports } from '../build/test-results';
 import { runProgram, programEnv, type RunResult } from '../exec/run';
 import { findProgram, launchCommand } from '../services/manager';
 import * as os from 'os';
@@ -130,6 +131,37 @@ buildToolDefinitions.push(
       type: 'object',
       properties: {
         tools: STRINGS('Only these tools, e.g. ["java", "mvn"] (default all).'),
+        projectPath: PROJECT_PATH,
+      },
+    },
+  },
+);
+
+// REQ-BUILD-017/018: test runs with a parsed result.
+const TEST_RESULT = 'Returns JSON: exitCode, tests, failures, errors, skipped, each failing test\'s class, name and message, and the last 200 lines of output, read from the JUnit XML reports this run wrote.';
+buildToolDefinitions.push(
+  {
+    name: 'specship_yolo_mvn_test',
+    description: `Run the Maven test phase once in batch mode (the project's mvnw when present), optionally for one test (-Dtest) or one module (-pl <module> -am). ${TEST_RESULT} Use this for "run the tests" in a pom.xml project instead of mvn test in the shell. ${RUNS_CODE} ${PREFER}`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        test: { type: 'string', description: 'A test class, Class#method or pattern, e.g. "UserServiceTest" or "UserServiceTest#creates*".' },
+        module: { type: 'string', description: 'A module folder, e.g. "payments".' },
+        args: STRINGS('Extra Maven flags, e.g. ["-Dspring.profiles.active=test"].'),
+        projectPath: PROJECT_PATH,
+      },
+    },
+  },
+  {
+    name: 'specship_yolo_gradle_test',
+    description: `Run the Gradle test task once (the project's gradlew when present, no daemon, plain console), optionally filtered (--tests) or for one project (":<module>:test"). ${TEST_RESULT} Use this for "run the tests" in a Gradle project instead of gradle test in the shell. ${RUNS_CODE} ${PREFER}`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        test: { type: 'string', description: 'A --tests filter, e.g. "com.acme.UserServiceTest" or "*ServiceTest".' },
+        module: { type: 'string', description: 'A Gradle project path, e.g. "app" or "services:payments".' },
+        args: STRINGS('Extra Gradle flags.'),
         projectPath: PROJECT_PATH,
       },
     },
@@ -288,20 +320,43 @@ async function dispatch(toolName: string, args: Record<string, unknown>, ctx: Ct
       if (!fs.existsSync(path.join(folder, 'pom.xml'))) return fail(`There is no pom.xml in ${folder}.`);
       const d = decideMvnGoals(args.goals, folder);
       if (!d.allow) return fail(d.reason);
-      const mvn = mavenCommand(folder);
-      let r: RunResult;
-      if (process.platform === 'win32') {
-        // mvn.cmd / mvnw.cmd need cmd.exe: every argument must be inert there.
-        if (!cmdSafeArgs(d.value) || /["%^&|<>]/.test(mvn)) {
-          return fail('Refused: a Maven argument contains a character cmd.exe would read as syntax (& | < > ^ % " space or a line break).');
-        }
-        r = await runProgram('cmd.exe', ['/d', '/s', '/c', `""${mvn}" ${d.value.join(' ')}"`], {
-          cwd: folder, timeoutMs: rules.mavenMs, keep: 'tail', mergeStderr: true, windowsVerbatimArguments: true,
-        });
-      } else {
-        r = await runProgram(mvn, d.value, { cwd: folder, timeoutMs: rules.mavenMs, keep: 'tail', mergeStderr: true });
-      }
+      const r = await runMaven(d.value, ctx);
+      if (typeof r === 'string') return fail(r);
       return finished(`mvn ${d.value.join(' ')}`, r, 'Maven finished with no output.');
+    }
+    case 'specship_yolo_mvn_test': {
+      if (!fs.existsSync(path.join(folder, 'pom.xml'))) return fail(`There is no pom.xml in ${folder}.`);
+      const t = testInputs(args);
+      if (typeof t === 'string') return fail(t);
+      const goals = [
+        'test',
+        ...(t.test ? [`-Dtest=${t.test}`, '-Dsurefire.failIfNoSpecifiedTests=false'] : []),
+        ...(t.module ? ['-pl', t.module, '-am'] : []),
+        ...t.extra,
+      ];
+      const d = decideMvnGoals(goals, folder);
+      if (!d.allow) return fail(d.reason);
+      const started = Date.now();
+      const r = await runMaven(d.value, ctx);
+      if (typeof r === 'string') return fail(r);
+      return testResult(summarizeTestReports(folder, 'maven', started, { exitCode: r.code, timedOut: r.timedOut, output: r.stdout }), `mvn ${d.value.join(' ')}`);
+    }
+    case 'specship_yolo_gradle_test': {
+      if (!isGradleFolder(folder)) return fail(`There is no Gradle build (build.gradle, build.gradle.kts, settings.gradle) in ${folder}.`);
+      const t = testInputs(args);
+      if (typeof t === 'string') return fail(t);
+      const task = t.module ? `:${t.module.replace(/[\\/]/g, ':').replace(/^:+|:+$/g, '')}:test` : 'test';
+      const tasks = [task, ...(t.test ? ['--tests', t.test] : []), ...t.extra, '--console=plain', '--no-daemon'];
+      const d = decideGradleTasks(tasks);
+      if (!d.allow) return fail(d.reason);
+      const gradle = gradleCommand(folder, ctx.scopeRoot);
+      const launch = launchCommand(gradle, d.value);
+      if (typeof launch === 'string') return fail(launch);
+      const started = Date.now();
+      const r = await runProgram(launch.command, launch.args, {
+        cwd: folder, timeoutMs: rules.mavenMs, keep: 'tail', mergeStderr: true, windowsVerbatimArguments: launch.windowsVerbatimArguments,
+      });
+      return testResult(summarizeTestReports(folder, 'gradle', started, { exitCode: r.code, timedOut: r.timedOut, output: r.stdout }), `gradle ${d.value.join(' ')}`);
     }
     case 'specship_yolo_gradle_run': {
       if (!isGradleFolder(folder)) return fail(`There is no Gradle build (build.gradle, build.gradle.kts, settings.gradle) in ${folder}.`);
@@ -391,6 +446,46 @@ async function dispatch(toolName: string, args: Record<string, unknown>, ctx: Ct
     default:
       return fail(`Unknown build tool: ${toolName}`);
   }
+}
+
+/** Run Maven with checked arguments, through cmd.exe only for a .cmd launcher on Windows. */
+async function runMaven(goals: string[], ctx: Ctx): Promise<RunResult | string> {
+  const mvn = mavenCommand(ctx.folder);
+  if (process.platform === 'win32') {
+    // mvn.cmd / mvnw.cmd need cmd.exe: every argument must be inert there.
+    if (!cmdSafeArgs(goals) || /["%^&|<>]/.test(mvn)) {
+      return 'Refused: a Maven argument contains a character cmd.exe would read as syntax (& | < > ^ % " space or a line break).';
+    }
+    return runProgram('cmd.exe', ['/d', '/s', '/c', `""${mvn}" ${goals.join(' ')}"`], {
+      cwd: ctx.folder, timeoutMs: ctx.rules.mavenMs, keep: 'tail', mergeStderr: true, windowsVerbatimArguments: true,
+    });
+  }
+  return runProgram(mvn, goals, { cwd: ctx.folder, timeoutMs: ctx.rules.mavenMs, keep: 'tail', mergeStderr: true });
+}
+
+/** The checked `test`, `module` and `args` of a test tool (REQ-BUILD-017/018), or the refusal. */
+function testInputs(args: Record<string, unknown>): { test?: string; module?: string; extra: string[] } | string {
+  if (args.test !== undefined && !isTestFilter(args.test)) {
+    return 'Refused: test must be a test class, Class#method or pattern (letters, digits, _ $ . # * , +), not an option or a command.';
+  }
+  if (args.module !== undefined && !isModulePath(args.module)) {
+    return 'Refused: module must be a folder or project path inside the project, e.g. "payments".';
+  }
+  const extra = args.args ?? [];
+  if (!Array.isArray(extra) || !extra.every((a) => typeof a === 'string')) return 'Refused: args must be a list of strings.';
+  return { test: args.test as string | undefined, module: args.module as string | undefined, extra: extra as string[] };
+}
+
+/** The JSON result of a test run: an error result when the run failed or was stopped. */
+function testResult(summary: ReturnType<typeof summarizeTestReports>, label: string): ToolResult {
+  const body = JSON.stringify({ command: label, ...summary }, null, 2);
+  if (summary.exitCode === 0 && !summary.timedOut) return text(body);
+  const head = summary.timedOut
+    ? `${label} was stopped at its time limit.`
+    : summary.failures + summary.errors > 0
+      ? `${summary.failures} test(s) failed and ${summary.errors} errored.`
+      : `${label} failed with exit code ${summary.exitCode} before any test failed (see output).`;
+  return fail(`${head}\n${body}`);
 }
 
 /** Keep only vulnerabilities at or above `level` in an `npm audit --json` report. */

@@ -14,7 +14,7 @@ import * as path from 'path';
 import { gzipSync } from 'zlib';
 import type { SqliteDatabase } from '../db/sqlite-adapter';
 import { getSpecShipDir } from '../directory';
-import { redactToken, validateEndpoint, type TelemetryConfig } from './config';
+import { redactToken, validateEndpoint, type TelemetryConfig, collectionEnabled } from './config';
 import {
   getState,
   markAttemptFailed,
@@ -29,7 +29,7 @@ import { effectivePolicy, parsePolicy, type TelemetryPolicy } from './policy';
 import { telemetryRequest, TelemetryNetworkError, type TelemetryHttpResponse } from './http';
 import { batchBody, buildBatches, toWireLine, type WireItem } from './wire';
 
-export type FlushFailure = 'not-configured' | 'backoff' | 'network' | 'auth' | 'server' | 'redirect' | 'protocol';
+export type FlushFailure = 'not-configured' | 'collection-off' | 'backoff' | 'network' | 'auth' | 'server' | 'redirect' | 'protocol';
 
 export interface FlushResult {
   ok: boolean;
@@ -163,6 +163,14 @@ export async function flushOutbox(opts: FlushOptions): Promise<FlushResult> {
     return result;
   };
 
+  // Collection off (REQ-COLLECT-001): queued events wait, unsent, until it is back on.
+  if (!collectionEnabled()) {
+    result.ok = true;
+    result.failure = 'collection-off';
+    result.error = 'Telemetry collection is off; nothing is sent. The developer turns it on with "specship telemetry collect on".';
+    return finish();
+  }
+
   if (!config) {
     result.failure = 'not-configured';
     result.error = 'Telemetry is not configured (no endpoint). Run "specship telemetry configure".';
@@ -193,9 +201,16 @@ export async function flushOutbox(opts: FlushOptions): Promise<FlushResult> {
     }
 
     const items: WireItem[] = [];
+    const notSent: string[] = [];
     for (const row of pending) {
       const line = toWireLine(row.envelope, policy, config);
       if (line) items.push({ eventId: row.eventId, line });
+      else notSent.push(row.eventId);
+    }
+    // Events the policy does not let out (session text at `team`, or with text off) are withheld for good.
+    if (notSent.length) {
+      markWithheld(db, notSent);
+      result.withheld += notSent.length;
     }
     const { batches, oversize } = buildBatches(items, policy);
     for (const o of oversize) {

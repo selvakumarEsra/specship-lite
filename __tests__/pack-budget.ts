@@ -69,7 +69,12 @@ export const MAX_PACKED_BYTES = 2_600_000;
 // SpecShip.assertSpecLink (resolve → spec write-back → record) and its typed
 // result, also compiled into the bundled desktop server. Measured with
 // `npm pack --dry-run`; no stale dist assets.
-export const MAX_UNPACKED_BYTES = 6_900_000;
+// Raised 6.90 MB → 6.95 MB (2026-12-29, BATCH-DOC): a clean build of 78266f3
+// (fresh worktree) unpacks to 6,896,337 B; BATCH-DOC adds 41,009 B — the batch
+// tools (dist/mcp/batch-tools.*, 18,972 B), the prompts report
+// (dist/analytics/prompt-report.*, 8,433 B), and the redirect, instruction and
+// CLI wiring (13,604 B). Measured with `npm pack --dry-run`; no stale dist assets.
+export const MAX_UNPACKED_BYTES = 6_950_000;
 // Raised 530 → 560 (2026-10-26) after investigating a 531-file build: no stale
 // dist assets; the growth is new feature modules (dist/spec-quality/,
 // dist/pulse/, and the 0.30/0.31 knowledge + throughput modules that follow).
@@ -108,7 +113,22 @@ export const MAX_UNPACKED_BYTES = 6_900_000;
 // Raised 764 → 768 (2026-12-29, CMD-DOC): declared command tools add
 // dist/mcp/command-tools and dist/activation/shell-log, a .js and a .d.ts
 // each. Decided with the spec.
-export const MAX_FILE_COUNT = 768;
+// Raised 768 → 782 (2026-12-29, DEVPORTAL-DOC REQ-DEVPORTAL-001..012): a clean
+// build (`npm run clean && npm run build`) packs exactly 782 files; the growth is
+// the 7 new telemetry modules (defaults, metrics, sender, session-capture,
+// session-hook, spec-capture, tool-capture), each a .js + .d.ts = 14 files /
+// 68,216 B unpacked. No stale dist assets; packed 2,288,616 B and unpacked
+// 6,797,817 B stay within their budgets.
+// Raised 782 → 783 (2026-12-29, REQ-DEVPORTAL-002.A5): the portal endpoint and
+// token baked from the checkout's .env (dist/telemetry/portal-defaults.json,
+// 73 B). `npm pack` of a clean build lists exactly 783 files.
+// Raised 783 → 789 (2026-12-29, REQ-BUILD-017, CLITOOLS-DOC, REQ-USAGE-005):
+// three new modules, each a .js and a .d.ts — dist/build/test-results,
+// dist/mcp/cli-tools and dist/telemetry/cli-capture. `npm pack --dry-run`
+// of a clean build lists exactly 789 files; nothing else was added.
+// Raised 789 → 793 (2026-12-29, BATCH-DOC): dist/mcp/batch-tools and
+// dist/analytics/prompt-report, a .js and a .d.ts each.
+export const MAX_FILE_COUNT = 793;
 
 /** REQ-SLIM-002.A4's own ceiling, independent of the ratchet above. */
 export const SLIM_A4_UNPACKED_CEILING = 7_000_000;

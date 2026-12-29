@@ -1,11 +1,11 @@
 ---
 name: spec-author
-description: Author SpecShip-compatible specs from a feature description — draft the markdown, walk a gap-filling checklist, run a quality review, and write the file under `specs/`. Use this whenever the user wants to write a new requirement, draft a spec for a feature they're about to build, capture acceptance criteria, define a contract, or asks "what should the spec for X look like." Also trigger on phrases like "write a spec", "draft a requirement", "create a REQ", "new spec for", "I want to add a feature and capture the requirements", "spec out", "let's write the requirements for". The skill produces a spec that `specship sync` parses cleanly, grounded in the project's existing code via `mcp__specship__specship_explore`. Do NOT use this skill for reverse-engineering existing code into specs, or for implementing an already-written spec (use `/specship:spec implement` for that).
+description: Author SpecShip-compatible specs from a feature description — draft the markdown, walk a gap-filling checklist, run a quality review, and write the file under `specs/`. Use this whenever the user wants to write a new requirement, draft a spec for a feature they're about to build, capture acceptance criteria, define a contract, or asks "what should the spec for X look like." Also trigger on phrases like "write a spec", "draft a requirement", "create a REQ", "new spec for", "I want to add a feature and capture the requirements", "spec out", "let's write the requirements for". The skill produces a spec that `mcp__specship__specship_sync` parses cleanly, grounded in the project's existing code via `mcp__specship__specship_explore`. Do NOT use this skill for reverse-engineering existing code into specs, or for implementing an already-written spec (use `/specship:spec implement` for that).
 ---
 
 # Spec Author
 
-You're helping the user write a SpecShip-compatible Markdown spec from scratch. Your job is to produce a draft that (a) parses cleanly under `specship sync`, (b) follows the project's quality rubric, and (c) is grounded in the project's actual code so the resulting implementation has a real target.
+You're helping the user write a SpecShip-compatible Markdown spec from scratch. Your job is to produce a draft that (a) parses cleanly under `mcp__specship__specship_sync`, (b) follows the project's quality rubric, and (c) is grounded in the project's actual code so the resulting implementation has a real target.
 
 The user usually starts with a one-line feature description. You're going to turn that into a complete spec, asking only the questions the description doesn't already answer.
 
@@ -18,7 +18,7 @@ The user usually starts with a one-line feature description. You're going to tur
 
 ## The format your output must follow
 
-Read `references/format.md` before writing the file. The spec parser at `src/extraction/specs/markdown-spec-extractor.ts` is strict about one thing: **every heading must have an `<!-- id: REQ-X -->` comment immediately above it**. Get this wrong and `specship sync` errors out.
+Read `references/format.md` before writing the file. The spec parser at `src/extraction/specs/markdown-spec-extractor.ts` is strict about one thing: **every heading must have an `<!-- id: REQ-X -->` comment immediately above it**. Get this wrong and `mcp__specship__specship_sync` errors out.
 
 Short version:
 
@@ -116,13 +116,13 @@ waiver with a reason. Read `references/properties.md` first. Then, per requireme
    stateful. Do not wait for the word "never" to appear. Keep every relevant
    property the walk finds; there is no limit on their number.
 2. **Harvest.** Write the draft to `specs/<slug>.md` so the tools can read it,
-   then run `specship properties harvest <REQ-ID>` for the numbered signals.
-3. **Derive.** Run the discovery prompt (`specship properties prompt <REQ-ID>`
+   then run `mcp__specship__specship_cli_run` with `{command: "properties", args: ["harvest", "<REQ-ID>"]}` for the numbered signals.
+3. **Derive.** Run the discovery prompt (`mcp__specship__specship_cli_run` with `{command: "properties", args: ["prompt", "<REQ-ID>"]}`
    prints it with its inputs) at high thinking effort, and put its PROPERTIES
    into the requirement's `## Properties` block.
-4. **Ledger.** `specship properties ledger <REQ-ID> --write`, then give every
+4. **Ledger.** `mcp__specship__specship_cli_run` with `{command: "properties", args: ["ledger", "<REQ-ID>", "--write"]}`, then give every
    row in `specs/ledgers/<REQ-ID>.yaml` a disposition from the prompt's LEDGER.
-5. **Critic.** Run `specship properties prompt <REQ-ID> --critic` in a FRESH
+5. **Critic.** Run `mcp__specship__specship_cli_run` with `{command: "properties", args: ["prompt", "<REQ-ID>", "--critic"]}` in a FRESH
    context (a subagent, not this conversation) and apply its disputes and
    defects.
 6. **Ask.** Show business properties first and ask at most three QUESTIONS.
@@ -151,7 +151,7 @@ Wrote specs/<slug>.md.
 
 Next steps:
   1. Review the file (a few `[needs review]` flags remain if you skipped questions in Step 4).
-  2. specship sync   # picks up the new spec into the graph
+  2. mcp__specship__specship_sync   # picks up the new spec into the graph (call it before this hand-off)
   3. /specship:spec implement <REQ-ID>   # when you're ready to build it
 ```
 
@@ -160,7 +160,7 @@ Next steps:
 This skill is the **lightweight path** — runs conversationally in your coding agent, no formal approval gates. For team contexts that want the same discipline `spec-implement` enforces, point the user at:
 
 ```
-specship workflow run spec-author --input DESCRIPTION="..."
+mcp__specship__specship_cli_run {command: "workflow", args: ["run", "spec-author", "--input", "DESCRIPTION=..."]}
 ```
 
 That workflow wraps this same loop with two approval gates — one after gap-fill, one before file write — and a git-worktree-isolated artifact directory. Use it when (a) the spec author is reviewing a teammate's draft, or (b) the team has agreed every new spec gets a written review step.
@@ -171,7 +171,7 @@ That workflow wraps this same loop with two approval gates — one after gap-fil
 - **Asking the user every question in the catalog.** Five questions is plenty per round; the rest become `[needs review]` markers the user resolves at their pace.
 - **Specifying the implementation.** "MUST use JWT signed with RS256" is implementation. "MUST be cryptographically tamper-evident with a 24 h TTL" is contract. The skill steers toward contract; review and rewrite if you find yourself naming algorithms.
 - **One REQ that does too much.** "MUST handle login, logout, and password reset" is three REQs. Split before drafting.
-- **Forgetting the embedded `<!-- id: -->` markers.** Every heading needs one immediately above. Without it `specship sync` fails the file with `spec_missing_id`.
+- **Forgetting the embedded `<!-- id: -->` markers.** Every heading needs one immediately above. Without it `mcp__specship__specship_sync` fails the file with `spec_missing_id`.
 - **Reusing an ID already used in the same file.** The later occurrence wins (the store does `INSERT OR REPLACE`), so the earlier heading's content is silently overwritten.
 - **Using today's date in the slug.** The date lives in git; the slug should be the feature name (`payment-retry.md`, not `2026-06-18-payment-retry.md`).
 

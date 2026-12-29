@@ -51,6 +51,8 @@ export class MCPEngine {
   private watcherStarted = false;
   private opts: Required<MCPEngineOptions>;
   private closed = false;
+  // Background telemetry sender for this engine's project (REQ-DEVPORTAL-011).
+  private sender: import('../telemetry/sender').BackgroundSender | null = null;
 
   constructor(opts: MCPEngineOptions = {}) {
     this.opts = { watch: opts.watch ?? true };
@@ -133,6 +135,7 @@ export class MCPEngine {
       this.toolHandler.setDefaultSpecShip(this.cg);
       this.startWatching();
       this.catchUpSync();
+      this.startSender();
     } catch {
       // Still failing — caller will try again on the next tool call.
     }
@@ -142,9 +145,37 @@ export class MCPEngine {
    * Close everything. Used on graceful daemon shutdown (SIGTERM/idle timeout)
    * and on direct-mode stop. Idempotent.
    */
+  /**
+   * Send queued telemetry once more, for up to `timeoutMs`, and stop the
+   * background sender (REQ-DEVPORTAL-011). Shutdown paths await this before
+   * {@link stop}. Never throws.
+   */
+  async flushTelemetry(timeoutMs?: number): Promise<void> {
+    const s = this.sender;
+    this.sender = null;
+    if (!s) return;
+    try { await s.stop(timeoutMs); } catch { /* telemetry never blocks shutdown */ }
+  }
+
+  private startSender(): void {
+    if (this.sender || !this.cg || process.env.SPECSHIP_NO_SENDER === '1') return;
+    try {
+      const { startBackgroundSender } = require('../telemetry/sender') as typeof import('../telemetry/sender');
+      const root = this.cg.getProjectRoot();
+      this.sender = startBackgroundSender(() => (this.cg ? this.cg.telemetryDb() : null), root);
+    } catch {
+      this.sender = null;
+    }
+  }
+
   stop(): void {
     if (this.closed) return;
     this.closed = true;
+    if (this.sender) {
+      // No await here (stop is synchronous): shutdown paths call flushTelemetry first.
+      void this.sender.stop(0);
+      this.sender = null;
+    }
     this.toolHandler.closeAll();
     if (this.cg) {
       try { this.cg.close(); } catch { /* ignore */ }
@@ -168,6 +199,7 @@ export class MCPEngine {
       this.toolHandler.setDefaultSpecShip(this.cg);
       this.startWatching();
       this.catchUpSync();
+      this.startSender();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       process.stderr.write(`[SpecShip MCP] Failed to open project at ${resolvedRoot}: ${msg}\n`);

@@ -1,0 +1,2483 @@
+{
+ "description": "Shared fixture for the DEVPORTAL metric catalogue (REQ-DEVPORTAL-012). Expected values were computed by hand from the definitions; specship-lite's computeFigures and the portal's MetricsService must both return them.",
+ "window": {
+  "from": "2026-12-01T00:00:00.000Z",
+  "to": "2026-12-29T00:00:00.000Z"
+ },
+ "prices": {
+  "gemini-3.8-flash": {
+   "input_per_mtok": 0.3,
+   "output_per_mtok": 2.5,
+   "cached_per_mtok": 0.03,
+   "currency": "USD"
+  }
+ },
+ "events": [
+  {
+   "schema": "specship.session/1",
+   "event_id": "f11bbf018cce0407c480cb98ab7c7974",
+   "occurred_at": "2026-12-03T09:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "session_start",
+    "agent": "gemini"
+   },
+   "branch": "main",
+   "session_id": "s1",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "97ad1b93fcca3a38b8df254a16442210",
+   "occurred_at": "2026-12-03T09:01:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "tool_call",
+    "turn": 1,
+    "call_id": "s1-c0",
+    "tool": "specship_spec",
+    "tool_group": "specship_lookup",
+    "outcome": "ok"
+   },
+   "branch": "main",
+   "session_id": "s1",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "30d8135687bdcca46d2c54080f93eca1",
+   "occurred_at": "2026-12-03T09:01:01.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "tool_call",
+    "turn": 1,
+    "call_id": "s1-c1",
+    "tool": "specship_spec",
+    "tool_group": "specship_lookup",
+    "outcome": "ok"
+   },
+   "branch": "main",
+   "session_id": "s1",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "ee4267030e64b4118f2eced829337171",
+   "occurred_at": "2026-12-03T09:01:02.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "tool_call",
+    "turn": 1,
+    "call_id": "s1-c2",
+    "tool": "specship_spec",
+    "tool_group": "specship_lookup",
+    "outcome": "ok"
+   },
+   "branch": "main",
+   "session_id": "s1",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "b4c1e519642c24dd2f80c91c4751cbd2",
+   "occurred_at": "2026-12-03T09:01:03.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "tool_call",
+    "turn": 1,
+    "call_id": "s1-c3",
+    "tool": "read_file",
+    "tool_group": "builtin_read",
+    "outcome": "ok"
+   },
+   "branch": "main",
+   "session_id": "s1",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "8935fb1608de47a0ba207bcb1c8931fd",
+   "occurred_at": "2026-12-03T09:01:04.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "tool_call",
+    "turn": 1,
+    "call_id": "s1-c4",
+    "tool": "grep_search",
+    "tool_group": "builtin_search",
+    "outcome": "ok"
+   },
+   "branch": "main",
+   "session_id": "s1",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "c3bab01dbcc491e43397603a79dc2bd8",
+   "occurred_at": "2026-12-03T09:01:05.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "tool_call",
+    "turn": 1,
+    "call_id": "s1-c5",
+    "tool": "run_shell_command",
+    "tool_group": "builtin_shell",
+    "outcome": "ok"
+   },
+   "branch": "main",
+   "session_id": "s1",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "48d8e4ceed381dd27183118f0359f17f",
+   "occurred_at": "2026-12-03T09:02:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "turn",
+    "turn": 1,
+    "duration_ms": 120000,
+    "tokens": {
+     "gemini-3.8-flash": {
+      "input_tokens": 1000000,
+      "output_tokens": 100000,
+      "cached_tokens": 0
+     }
+    },
+    "tool_calls": 6,
+    "transcript_unreadable": false
+   },
+   "branch": "main",
+   "session_id": "s1",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.text/1",
+   "event_id": "92c9cc55c0362d11d0e7d3a1ff150ba8",
+   "occurred_at": "2026-12-03T09:00:30.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "kind": "prompt",
+    "turn": 1,
+    "text": "Implement the refund cap",
+    "truncated": false,
+    "original_chars": 24
+   },
+   "branch": "main",
+   "session_id": "s1",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "8243b6e79b9c8858fc3ced1b68fdf1ba",
+   "occurred_at": "2026-12-03T09:30:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "session_end",
+    "turns": 1,
+    "tool_calls": 6,
+    "duration_ms": 1800000,
+    "reason": "exit"
+   },
+   "branch": "main",
+   "session_id": "s1",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "520edd8dbc3941d8d99ffb989f590aa6",
+   "occurred_at": "2026-12-06T09:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "session_start",
+    "agent": "gemini"
+   },
+   "branch": "main",
+   "session_id": "s2",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "e7d4dad4e7bdb94e2ee8c485fd8c8727",
+   "occurred_at": "2026-12-06T09:01:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "tool_call",
+    "turn": 1,
+    "call_id": "s2-c0",
+    "tool": "read_file",
+    "tool_group": "builtin_read",
+    "outcome": "ok"
+   },
+   "branch": "main",
+   "session_id": "s2",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "d3d0d52b378828f2b7db0312e0743f6f",
+   "occurred_at": "2026-12-06T09:01:01.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "tool_call",
+    "turn": 1,
+    "call_id": "s2-c1",
+    "tool": "read_file",
+    "tool_group": "builtin_read",
+    "outcome": "ok"
+   },
+   "branch": "main",
+   "session_id": "s2",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "9523f5f97fd6413b45084a03e308cc1c",
+   "occurred_at": "2026-12-06T09:01:02.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "tool_call",
+    "turn": 1,
+    "call_id": "s2-c2",
+    "tool": "grep_search",
+    "tool_group": "builtin_search",
+    "outcome": "ok"
+   },
+   "branch": "main",
+   "session_id": "s2",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "e3f984ae46360a644e652714dc0c2b6f",
+   "occurred_at": "2026-12-06T09:01:03.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "tool_call",
+    "turn": 1,
+    "call_id": "s2-c3",
+    "tool": "grep_search",
+    "tool_group": "builtin_search",
+    "outcome": "ok"
+   },
+   "branch": "main",
+   "session_id": "s2",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "300e81aa8bc260017da941281c813fc4",
+   "occurred_at": "2026-12-06T09:02:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "turn",
+    "turn": 1,
+    "duration_ms": 120000,
+    "tokens": {
+     "gemini-3.8-flash": {
+      "input_tokens": 1000000,
+      "output_tokens": 100000,
+      "cached_tokens": 0
+     }
+    },
+    "tool_calls": 4,
+    "transcript_unreadable": false
+   },
+   "branch": "main",
+   "session_id": "s2",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.text/1",
+   "event_id": "1d6f9314530f77152903fed6f45dde3c",
+   "occurred_at": "2026-12-06T09:00:30.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "kind": "prompt",
+    "turn": 1,
+    "text": "Implement the refund cap",
+    "truncated": false,
+    "original_chars": 24
+   },
+   "branch": "main",
+   "session_id": "s2",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "d15b90b42f95e175a407bdb103a3bae6",
+   "occurred_at": "2026-12-06T09:30:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "session_end",
+    "turns": 1,
+    "tool_calls": 4,
+    "duration_ms": 1800000,
+    "reason": "exit"
+   },
+   "branch": "main",
+   "session_id": "s2",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "05ea7a422942449e583e5bdbced4d8ff",
+   "occurred_at": "2026-12-09T09:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "b@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "session_start",
+    "agent": "gemini"
+   },
+   "branch": "main",
+   "session_id": "s3",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "0f11b6ff4247e5904756a16e263dba17",
+   "occurred_at": "2026-12-09T09:01:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "b@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "tool_call",
+    "turn": 1,
+    "call_id": "s3-c0",
+    "tool": "specship_spec",
+    "tool_group": "specship_lookup",
+    "outcome": "ok"
+   },
+   "branch": "main",
+   "session_id": "s3",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "c76827bbfbe64e94e93371e6ad827a5e",
+   "occurred_at": "2026-12-09T09:01:01.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "b@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "tool_call",
+    "turn": 1,
+    "call_id": "s3-c1",
+    "tool": "specship_yolo_git_status",
+    "tool_group": "specship_action",
+    "outcome": "ok"
+   },
+   "branch": "main",
+   "session_id": "s3",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "1b84daa0384cdfba6868a8527c12589f",
+   "occurred_at": "2026-12-09T09:02:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "b@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "turn",
+    "turn": 1,
+    "duration_ms": 120000,
+    "tokens": {
+     "gemini-3.8-flash": {
+      "input_tokens": 1000000,
+      "output_tokens": 100000,
+      "cached_tokens": 0
+     }
+    },
+    "tool_calls": 2,
+    "transcript_unreadable": false
+   },
+   "branch": "main",
+   "session_id": "s3",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.text/1",
+   "event_id": "d212eef559c6f8e4bbbd76f7b6e4e230",
+   "occurred_at": "2026-12-09T09:00:30.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "b@corp.example",
+   "run_id": null,
+   "payload": {
+    "kind": "prompt",
+    "turn": 1,
+    "text": "Implement the refund cap",
+    "truncated": false,
+    "original_chars": 24
+   },
+   "branch": "main",
+   "session_id": "s3",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "06a5b0357c137f3f9f51dede99957bc1",
+   "occurred_at": "2026-12-09T09:30:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "b@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "session_end",
+    "turns": 1,
+    "tool_calls": 2,
+    "duration_ms": 1800000,
+    "reason": "exit"
+   },
+   "branch": "main",
+   "session_id": "s3",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "10b30c488bd5350e31e12f0ddc2ced6d",
+   "occurred_at": "2026-12-12T09:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "b@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "session_start",
+    "agent": "gemini"
+   },
+   "branch": "main",
+   "session_id": "s4",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "4d9e8f285ecac008066b32007ddd1f7d",
+   "occurred_at": "2026-12-12T09:01:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "b@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "tool_call",
+    "turn": 1,
+    "call_id": "s4-c0",
+    "tool": "grep_search",
+    "tool_group": "builtin_search",
+    "outcome": "ok"
+   },
+   "branch": "main",
+   "session_id": "s4",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "73a55c79b6817fdced3b2cc5b6b10494",
+   "occurred_at": "2026-12-12T09:02:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "b@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "turn",
+    "turn": 1,
+    "duration_ms": 120000,
+    "tokens": {
+     "gemini-3.8-flash": {
+      "input_tokens": 1000000,
+      "output_tokens": 100000,
+      "cached_tokens": 0
+     }
+    },
+    "tool_calls": 1,
+    "transcript_unreadable": false
+   },
+   "branch": "main",
+   "session_id": "s4",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.text/1",
+   "event_id": "faef4c7c5fd0c012e8c2c4332de5fe4f",
+   "occurred_at": "2026-12-12T09:00:30.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "b@corp.example",
+   "run_id": null,
+   "payload": {
+    "kind": "prompt",
+    "turn": 1,
+    "text": "Implement the refund cap",
+    "truncated": false,
+    "original_chars": 24
+   },
+   "branch": "main",
+   "session_id": "s4",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "41f791938975c3f9728568bf3724ba80",
+   "occurred_at": "2026-12-12T09:30:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "b@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "session_end",
+    "turns": 1,
+    "tool_calls": 1,
+    "duration_ms": 1800000,
+    "reason": "exit"
+   },
+   "branch": "main",
+   "session_id": "s4",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "d1f0b56e6062f975b58ba01c20b1cf87",
+   "occurred_at": "2026-12-15T09:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "c@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "session_start",
+    "agent": "gemini"
+   },
+   "branch": "main",
+   "session_id": "s5",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "a85c3a311b7fd4bf11c9886070478a8d",
+   "occurred_at": "2026-12-15T09:01:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "c@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "tool_call",
+    "turn": 1,
+    "call_id": "s5-c0",
+    "tool": "specship_spec",
+    "tool_group": "specship_lookup",
+    "outcome": "ok"
+   },
+   "branch": "main",
+   "session_id": "s5",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "b79c9c5eb0132a5d761684210a67856d",
+   "occurred_at": "2026-12-15T09:01:01.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "c@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "tool_call",
+    "turn": 1,
+    "call_id": "s5-c1",
+    "tool": "specship_spec",
+    "tool_group": "specship_lookup",
+    "outcome": "ok"
+   },
+   "branch": "main",
+   "session_id": "s5",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "a73d0ef4db6ec18ecf118b0ab56132be",
+   "occurred_at": "2026-12-15T09:01:02.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "c@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "tool_call",
+    "turn": 1,
+    "call_id": "s5-c2",
+    "tool": "run_shell_command",
+    "tool_group": "builtin_shell",
+    "outcome": "ok"
+   },
+   "branch": "main",
+   "session_id": "s5",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "f69fb57e323c2c7894058ce8ca77df7f",
+   "occurred_at": "2026-12-15T09:02:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "c@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "turn",
+    "turn": 1,
+    "duration_ms": 120000,
+    "tokens": {
+     "gemini-3.8-flash": {
+      "input_tokens": 1000000,
+      "output_tokens": 100000,
+      "cached_tokens": 0
+     }
+    },
+    "tool_calls": 3,
+    "transcript_unreadable": false
+   },
+   "branch": "main",
+   "session_id": "s5",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.text/1",
+   "event_id": "6e87586fbf9273c5c2e5f4854282bbda",
+   "occurred_at": "2026-12-15T09:00:30.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "c@corp.example",
+   "run_id": null,
+   "payload": {
+    "kind": "prompt",
+    "turn": 1,
+    "text": "Implement the refund cap",
+    "truncated": false,
+    "original_chars": 24
+   },
+   "branch": "main",
+   "session_id": "s5",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "62e03339f8e12f6b453df5f6cbd0b029",
+   "occurred_at": "2026-12-15T09:30:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "c@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "session_end",
+    "turns": 1,
+    "tool_calls": 3,
+    "duration_ms": 1800000,
+    "reason": "exit"
+   },
+   "branch": "main",
+   "session_id": "s5",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "fbe827f04387a9f163351e4c7003fad2",
+   "occurred_at": "2026-12-18T09:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": null,
+   "run_id": null,
+   "payload": {
+    "event": "session_start",
+    "agent": "gemini"
+   },
+   "branch": "main",
+   "session_id": "s6",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "188001e5fe6872d2c20c49e23117e810",
+   "occurred_at": "2026-12-18T09:01:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": null,
+   "run_id": null,
+   "payload": {
+    "event": "tool_call",
+    "turn": 1,
+    "call_id": "s6-c0",
+    "tool": "replace",
+    "tool_group": "builtin_edit",
+    "outcome": "ok"
+   },
+   "branch": "main",
+   "session_id": "s6",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "fc5e1f6cbe2373bf051ac3a31868ea3f",
+   "occurred_at": "2026-12-18T09:02:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": null,
+   "run_id": null,
+   "payload": {
+    "event": "turn",
+    "turn": 1,
+    "duration_ms": 120000,
+    "tokens": {
+     "gemini-x-unpriced": {
+      "input_tokens": 500,
+      "output_tokens": 0,
+      "cached_tokens": 0
+     }
+    },
+    "tool_calls": 1,
+    "transcript_unreadable": false
+   },
+   "branch": "main",
+   "session_id": "s6",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.text/1",
+   "event_id": "fee59a2efe01ed65e9745d0cc229a7b3",
+   "occurred_at": "2026-12-18T09:00:30.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": null,
+   "run_id": null,
+   "payload": {
+    "kind": "prompt",
+    "turn": 1,
+    "text": "Implement the refund cap",
+    "truncated": false,
+    "original_chars": 24
+   },
+   "branch": "main",
+   "session_id": "s6",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "6fc7f4d919b51e1a7fe7c18ec9564a72",
+   "occurred_at": "2026-12-18T09:30:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": null,
+   "run_id": null,
+   "payload": {
+    "event": "session_end",
+    "turns": 1,
+    "tool_calls": 1,
+    "duration_ms": 1800000,
+    "reason": "exit"
+   },
+   "branch": "main",
+   "session_id": "s6",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "718a3c2ad21bfd1fe9fcd95670b93cc7",
+   "occurred_at": "2026-12-21T10:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": null,
+   "run_id": null,
+   "payload": {
+    "event": "turn",
+    "turn": 2,
+    "tool_calls": 0,
+    "transcript_unreadable": true
+   },
+   "branch": "main",
+   "session_id": "s6",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "3619247b178df66119381e590e3a4424",
+   "occurred_at": "2026-11-15T09:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "z@corp.example",
+   "run_id": null,
+   "payload": {
+    "event": "session_start",
+    "agent": "gemini"
+   },
+   "branch": "main",
+   "session_id": "old",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "68cfec0ce265a1002ad56a5ac14c056c",
+   "occurred_at": "2026-12-05T09:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "ci-bot",
+   "run_id": null,
+   "payload": {
+    "event": "tool_call",
+    "turn": 1,
+    "tool": "read_file",
+    "tool_group": "builtin_read",
+    "outcome": "ok"
+   },
+   "branch": "main",
+   "session_id": "ci1",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "ci"
+  },
+  {
+   "schema": "specship.session/1",
+   "event_id": "08b252d6b61ab0da4dccde2563de0aeb",
+   "occurred_at": "2026-12-05T09:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "vitest",
+   "run_id": null,
+   "payload": {
+    "event": "turn",
+    "turn": 1,
+    "tokens": {
+     "gemini-3.8-flash": {
+      "input_tokens": 1000000,
+      "output_tokens": 100000,
+      "cached_tokens": 0
+     }
+    },
+    "tool_calls": 9
+   },
+   "branch": "main",
+   "session_id": "t1",
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "test"
+  },
+  {
+   "schema": "specship.quality/1",
+   "event_id": "1e9bed3a925ca134cc40889acfb3b7e7",
+   "occurred_at": "2026-12-04T15:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": "r1",
+   "payload": {
+    "workflow": "yolo-feature",
+    "run_status": "completed",
+    "first_pass": true,
+    "requirement": "REQ-1",
+    "cost": {
+     "gemini-3.8-flash": {
+      "input_tokens": 2000000,
+      "output_tokens": 0,
+      "cached_tokens": 0
+     }
+    },
+    "approvals": {
+     "human": 1,
+     "auto": 0,
+     "rejections": 0
+    }
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.quality/1",
+   "event_id": "1e9bed3a925ca134cc40889acfb3b7e7",
+   "occurred_at": "2026-12-04T15:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": "r1",
+   "payload": {
+    "workflow": "yolo-feature",
+    "run_status": "completed",
+    "first_pass": true,
+    "requirement": "REQ-1",
+    "cost": {
+     "gemini-3.8-flash": {
+      "input_tokens": 2000000,
+      "output_tokens": 0,
+      "cached_tokens": 0
+     }
+    },
+    "approvals": {
+     "human": 1,
+     "auto": 0,
+     "rejections": 0
+    }
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.quality/1",
+   "event_id": "ddaf00b01a150075c26306c88de586f4",
+   "occurred_at": "2026-12-06T15:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": "r2",
+   "payload": {
+    "workflow": "yolo-feature",
+    "run_status": "completed",
+    "first_pass": true,
+    "requirement": "REQ-2",
+    "cost": {
+     "gemini-3.8-flash": {
+      "input_tokens": 1000000,
+      "output_tokens": 0,
+      "cached_tokens": 0
+     }
+    },
+    "approvals": {
+     "human": 1,
+     "auto": 0,
+     "rejections": 0
+    }
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.quality/1",
+   "event_id": "460e2c905513f680ce737c468fbf0d66",
+   "occurred_at": "2026-12-08T15:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "b@corp.example",
+   "run_id": "r3",
+   "payload": {
+    "workflow": "yolo-feature",
+    "run_status": "completed",
+    "first_pass": false,
+    "requirement": "REQ-3",
+    "cost": {
+     "gemini-3.8-flash": {
+      "input_tokens": 1000000,
+      "output_tokens": 0,
+      "cached_tokens": 0
+     }
+    },
+    "approvals": {
+     "human": 1,
+     "auto": 0,
+     "rejections": 0
+    }
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.quality/1",
+   "event_id": "4595d27e89dd39296164d3964d0364bc",
+   "occurred_at": "2026-12-10T15:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "b@corp.example",
+   "run_id": "r4",
+   "payload": {
+    "workflow": "yolo-feature",
+    "run_status": "completed",
+    "first_pass": true,
+    "requirement": "REQ-9",
+    "cost": {
+     "gemini-3.8-flash": {
+      "input_tokens": 1000000,
+      "output_tokens": 0,
+      "cached_tokens": 0
+     }
+    },
+    "approvals": {
+     "human": 1,
+     "auto": 0,
+     "rejections": 0
+    }
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.quality/1",
+   "event_id": "02650dc212cfdb58e15b455c5bac4442",
+   "occurred_at": "2026-12-12T15:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": "r5",
+   "payload": {
+    "workflow": "yolo-fix",
+    "run_status": "completed",
+    "first_pass": true,
+    "requirement": "REQ-4",
+    "cost": {
+     "gemini-3.8-flash": {
+      "input_tokens": 1000000,
+      "output_tokens": 0,
+      "cached_tokens": 0
+     }
+    },
+    "approvals": {
+     "human": 1,
+     "auto": 0,
+     "rejections": 0
+    }
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.quality/1",
+   "event_id": "200c8883ca466c1fc1aa45450e659b44",
+   "occurred_at": "2026-12-14T15:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "b@corp.example",
+   "run_id": "r6",
+   "payload": {
+    "workflow": "yolo-fix",
+    "run_status": "failed",
+    "first_pass": false,
+    "requirement": "REQ-5",
+    "cost": {
+     "gemini-3.8-flash": {
+      "input_tokens": 1000000,
+      "output_tokens": 0,
+      "cached_tokens": 0
+     }
+    },
+    "approvals": {
+     "human": 1,
+     "auto": 0,
+     "rejections": 0
+    },
+    "failed_stage": "verify"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.quality/1",
+   "event_id": "f1a2f9c16a16d1ea8668203556945757",
+   "occurred_at": "2026-12-16T15:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": "r7",
+   "payload": {
+    "workflow": "yolo-fix",
+    "run_status": "cancelled",
+    "first_pass": false,
+    "requirement": "REQ-8",
+    "cost": {},
+    "approvals": {
+     "human": 1,
+     "auto": 0,
+     "rejections": 0
+    },
+    "failed_stage": "implement"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.quality/1",
+   "event_id": "50be059adc444cb2691a236d6d20109a",
+   "occurred_at": "2026-12-06T15:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "jenkins",
+   "run_id": "ci-run",
+   "payload": {
+    "workflow": "yolo-feature",
+    "run_status": "completed",
+    "first_pass": false,
+    "requirement": "REQ-1",
+    "cost": {
+     "gemini-3.8-flash": {
+      "input_tokens": 9000000,
+      "output_tokens": 0,
+      "cached_tokens": 0
+     }
+    }
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "ci"
+  },
+  {
+   "schema": "specship.spec/1",
+   "event_id": "29f7430cf1848caf894ec02a4d57f250",
+   "occurred_at": "2026-11-20T00:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "requirement": "REQ-1",
+    "spec_file": "specs/payments.md",
+    "event": "authored",
+    "prior_state": "none",
+    "cycle": 0,
+    "authored_at": "2026-11-20T00:00:00.000Z"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.spec/1",
+   "event_id": "52f9037019712178ff0072b73145ec8f",
+   "occurred_at": "2026-12-03T00:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "requirement": "REQ-1",
+    "spec_file": "specs/payments.md",
+    "event": "verified",
+    "prior_state": "implemented",
+    "cycle": 0,
+    "authored_at": "2026-11-20T00:00:00.000Z"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.spec/1",
+   "event_id": "af6f9c3d464310d9287ef51f5350614c",
+   "occurred_at": "2026-12-02T00:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "requirement": "REQ-2",
+    "spec_file": "specs/payments.md",
+    "event": "authored",
+    "prior_state": "none",
+    "cycle": 0,
+    "authored_at": "2026-12-02T00:00:00.000Z"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.spec/1",
+   "event_id": "4b1c0598f84c27ac6642f30f5dbd6774",
+   "occurred_at": "2026-12-03T00:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "requirement": "REQ-2",
+    "spec_file": "specs/payments.md",
+    "event": "implemented",
+    "prior_state": "authored",
+    "cycle": 0,
+    "authored_at": "2026-12-03T00:00:00.000Z"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.spec/1",
+   "event_id": "e8aa1cb14a583fd663ea68f5974aea18",
+   "occurred_at": "2026-12-04T12:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "requirement": "REQ-2",
+    "spec_file": "specs/payments.md",
+    "event": "verified",
+    "prior_state": "implemented",
+    "cycle": 0,
+    "authored_at": "2026-12-04T12:00:00.000Z"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.spec/1",
+   "event_id": "942df564f41113e551833b3580b1cc0d",
+   "occurred_at": "2026-12-05T00:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "b@corp.example",
+   "run_id": null,
+   "payload": {
+    "requirement": "REQ-3",
+    "spec_file": "specs/payments.md",
+    "event": "authored",
+    "prior_state": "none",
+    "cycle": 0,
+    "authored_at": "2026-12-05T00:00:00.000Z"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.spec/1",
+   "event_id": "b7e9a634fd02643cc760e12d7a27d65d",
+   "occurred_at": "2026-12-06T00:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "b@corp.example",
+   "run_id": null,
+   "payload": {
+    "requirement": "REQ-3",
+    "spec_file": "specs/payments.md",
+    "event": "verified",
+    "prior_state": "implemented",
+    "cycle": 0,
+    "authored_at": "2026-12-06T00:00:00.000Z"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.spec/1",
+   "event_id": "f4129412c1218f26d8359a47e9edae52",
+   "occurred_at": "2026-12-01T00:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "requirement": "REQ-4",
+    "spec_file": "specs/payments.md",
+    "event": "authored",
+    "prior_state": "none",
+    "cycle": 0,
+    "authored_at": "2026-12-01T00:00:00.000Z"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.spec/1",
+   "event_id": "d687a29deeef1a7178fd558aedfbcbf7",
+   "occurred_at": "2026-12-08T00:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "requirement": "REQ-4",
+    "spec_file": "specs/payments.md",
+    "event": "verified",
+    "prior_state": "implemented",
+    "cycle": 0,
+    "authored_at": "2026-12-08T00:00:00.000Z"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.spec/1",
+   "event_id": "3193f69be51d05c6efd19af6965cd7e0",
+   "occurred_at": "2026-12-10T00:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "b@corp.example",
+   "run_id": null,
+   "payload": {
+    "requirement": "REQ-5",
+    "spec_file": "specs/payments.md",
+    "event": "authored",
+    "prior_state": "none",
+    "cycle": 0,
+    "authored_at": "2026-12-10T00:00:00.000Z"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.spec/1",
+   "event_id": "e884af26389dbde3f213a151efb329a7",
+   "occurred_at": "2026-12-12T00:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "b@corp.example",
+   "run_id": null,
+   "payload": {
+    "requirement": "REQ-5",
+    "spec_file": "specs/payments.md",
+    "event": "verified",
+    "prior_state": "implemented",
+    "cycle": 0,
+    "authored_at": "2026-12-12T00:00:00.000Z"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.spec/1",
+   "event_id": "7997bce455ee4c9f97fde09e384c8386",
+   "occurred_at": "2026-12-15T00:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "requirement": "REQ-6",
+    "spec_file": "specs/payments.md",
+    "event": "verified",
+    "prior_state": "implemented",
+    "cycle": 0,
+    "authored_at": "2026-12-15T00:00:00.000Z"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.spec/1",
+   "event_id": "8d417382b6db96e330e8d88808aad49c",
+   "occurred_at": "2026-12-20T00:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "requirement": "REQ-7",
+    "spec_file": "specs/payments.md",
+    "event": "authored",
+    "prior_state": "none",
+    "cycle": 0,
+    "authored_at": "2026-12-20T00:00:00.000Z"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.spec/1",
+   "event_id": "1232602eb964de7e783abe99d8268003",
+   "occurred_at": "2026-12-21T00:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "requirement": "REQ-7",
+    "spec_file": "specs/payments.md",
+    "event": "implemented",
+    "prior_state": "authored",
+    "cycle": 0,
+    "authored_at": "2026-12-21T00:00:00.000Z"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.spec/1",
+   "event_id": "ab788d0eaaf6df76e8d944e919268251",
+   "occurred_at": "2026-12-10T00:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "requirement": "REQ-1",
+    "spec_file": "specs/payments.md",
+    "event": "drifted",
+    "prior_state": "verified",
+    "cycle": 0,
+    "authored_at": "2026-12-10T00:00:00.000Z"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.spec/1",
+   "event_id": "88c2d28529507e7d1f0f5da753a31c03",
+   "occurred_at": "2026-12-12T12:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "requirement": "REQ-1",
+    "spec_file": "specs/payments.md",
+    "event": "repaired",
+    "prior_state": "drifted",
+    "cycle": 0,
+    "authored_at": "2026-12-12T12:00:00.000Z"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.spec/1",
+   "event_id": "ec82d8266362557da54a62b798356793",
+   "occurred_at": "2026-12-20T00:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "b@corp.example",
+   "run_id": null,
+   "payload": {
+    "requirement": "REQ-3",
+    "spec_file": "specs/payments.md",
+    "event": "drifted",
+    "prior_state": "verified",
+    "cycle": 0,
+    "authored_at": "2026-12-20T00:00:00.000Z"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.spec/1",
+   "event_id": "e884af26389dbde3f213a151efb329a7",
+   "occurred_at": "2026-12-12T00:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "b2@corp.example",
+   "run_id": null,
+   "payload": {
+    "requirement": "REQ-5",
+    "spec_file": "specs/payments.md",
+    "event": "verified",
+    "prior_state": "implemented",
+    "cycle": 0,
+    "authored_at": "2026-12-12T00:00:00.000Z"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.stage/1",
+   "event_id": "472351405486c4a575d8b2307092ed2c",
+   "occurred_at": "2026-12-05T12:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": "r1",
+   "payload": {
+    "workflow": "yolo-feature",
+    "stage": "verify",
+    "kind": "gate",
+    "status": "completed",
+    "attempt": 1,
+    "gate_outcome": "pass"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.stage/1",
+   "event_id": "31d159f9e78fd7cbd5a39089972b92d8",
+   "occurred_at": "2026-12-06T12:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": "r2",
+   "payload": {
+    "workflow": "yolo-feature",
+    "stage": "verify",
+    "kind": "gate",
+    "status": "completed",
+    "attempt": 1,
+    "gate_outcome": "pass"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.stage/1",
+   "event_id": "d6c0213bebd3b718ed374b6b386114e4",
+   "occurred_at": "2026-12-07T12:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": "r3",
+   "payload": {
+    "workflow": "yolo-feature",
+    "stage": "verify",
+    "kind": "gate",
+    "status": "failed",
+    "attempt": 1,
+    "gate_outcome": "fail"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.stage/1",
+   "event_id": "234afa620d6908caccd128575380e84c",
+   "occurred_at": "2026-12-08T12:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": "r4",
+   "payload": {
+    "workflow": "yolo-feature",
+    "stage": "verify",
+    "kind": "gate",
+    "status": "completed",
+    "attempt": 1,
+    "gate_outcome": "pass"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.stage/1",
+   "event_id": "b09deda7834ae1c120ec3b9a213ce631",
+   "occurred_at": "2026-12-09T12:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": "r5",
+   "payload": {
+    "workflow": "yolo-feature",
+    "stage": "verify",
+    "kind": "gate",
+    "status": "completed",
+    "attempt": 1,
+    "gate_outcome": "pass"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.stage/1",
+   "event_id": "b6d0559a49cbea2e59db84b51fd67e48",
+   "occurred_at": "2026-12-10T12:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": "r6",
+   "payload": {
+    "workflow": "yolo-feature",
+    "stage": "verify",
+    "kind": "gate",
+    "status": "completed",
+    "attempt": 1,
+    "gate_outcome": "pass"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.stage/1",
+   "event_id": "438682d2da491d19795c239bbeb262d1",
+   "occurred_at": "2026-12-05T13:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": "r1",
+   "payload": {
+    "workflow": "yolo-feature",
+    "stage": "approve_plan",
+    "kind": "approval",
+    "status": "completed",
+    "attempt": 1,
+    "decision": "approved",
+    "human_wait_ms": 60000
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.stage/1",
+   "event_id": "787984aa2ca2aa5f8f1f09eb4e3bbc1c",
+   "occurred_at": "2026-12-06T13:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": "r2",
+   "payload": {
+    "workflow": "yolo-feature",
+    "stage": "approve_plan",
+    "kind": "approval",
+    "status": "completed",
+    "attempt": 1,
+    "decision": "approved",
+    "human_wait_ms": 120000
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.stage/1",
+   "event_id": "8767505858b002937c93dd242a857654",
+   "occurred_at": "2026-12-07T13:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": "r3",
+   "payload": {
+    "workflow": "yolo-feature",
+    "stage": "approve_plan",
+    "kind": "approval",
+    "status": "completed",
+    "attempt": 1,
+    "decision": "approved",
+    "human_wait_ms": 360000
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.stage/1",
+   "event_id": "aaa2a3f9ed0df3e741e47af67bc1dad2",
+   "occurred_at": "2026-12-08T13:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": "r4",
+   "payload": {
+    "workflow": "yolo-feature",
+    "stage": "approve_plan",
+    "kind": "approval",
+    "status": "completed",
+    "attempt": 1,
+    "decision": "approved",
+    "human_wait_ms": 30000
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.stage/1",
+   "event_id": "7204da31304129046c917e9f1b740207",
+   "occurred_at": "2026-12-09T13:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": "r5",
+   "payload": {
+    "workflow": "yolo-feature",
+    "stage": "approve_plan",
+    "kind": "approval",
+    "status": "completed",
+    "attempt": 1,
+    "decision": "approved",
+    "human_wait_ms": 600000
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.stage/1",
+   "event_id": "8b6cfbdff41739d935db863a5f50df47",
+   "occurred_at": "2026-12-11T13:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": "r6",
+   "payload": {
+    "workflow": "yolo-fix",
+    "stage": "approve_plan",
+    "kind": "approval",
+    "status": "completed",
+    "attempt": 1,
+    "decision": "auto",
+    "human_wait_ms": 0
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.inventory/1",
+   "event_id": "9a6eb3efcc3774f134156c664a80102c",
+   "occurred_at": "2026-12-20T08:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "date": "2026-12-20",
+    "requirements": 30,
+    "verified": 10,
+    "implemented": 8,
+    "authored": 10,
+    "drifted": 2,
+    "unlinked": 9
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.inventory/1",
+   "event_id": "7d9175d87276700334e1797e05195a89",
+   "occurred_at": "2026-12-27T08:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "date": "2026-12-27",
+    "requirements": 40,
+    "verified": 20,
+    "implemented": 8,
+    "authored": 10,
+    "drifted": 2,
+    "unlinked": 9
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.inventory/1",
+   "event_id": "2afcf07f1e56aa68cb8d2ba425c7398f",
+   "occurred_at": "2026-12-28T08:00:00.000Z",
+   "repo": "git.corp.example/ledger/core",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "date": "2026-12-28",
+    "requirements": 10,
+    "verified": 5,
+    "implemented": 2,
+    "authored": 3,
+    "drifted": 0,
+    "unlinked": 3
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.inventory/1",
+   "event_id": "ffe3113d251345bd89cf4d9bbf8cecc1",
+   "occurred_at": "2026-12-29T08:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "date": "2026-12-29",
+    "requirements": 99,
+    "verified": 99,
+    "implemented": 0,
+    "authored": 0,
+    "drifted": 0,
+    "unlinked": 0
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.shell/1",
+   "event_id": "affe6ac2c48802db71490108391fa571",
+   "occurred_at": "2026-12-04T10:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "kind": "uncovered",
+    "program": "kubectl",
+    "command": "kubectl get pods"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.shell/1",
+   "event_id": "808c2e8d55e3f99a83a328fb364a4ee1",
+   "occurred_at": "2026-12-05T10:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "kind": "uncovered",
+    "program": "kubectl",
+    "command": "kubectl get pods"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.shell/1",
+   "event_id": "4e3afb79ad35d3bc17346d2399645b4b",
+   "occurred_at": "2026-12-06T10:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "kind": "uncovered",
+    "program": "kubectl",
+    "command": "kubectl get pods"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.shell/1",
+   "event_id": "9a572ae22df4ae524f8c34652d79b88b",
+   "occurred_at": "2026-12-07T10:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "kind": "declared_bypassed",
+    "program": "make",
+    "command": "make test-unit",
+    "declared_command": "test-unit"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.tool/1",
+   "event_id": "596961dd6f3cc7bc78638a3dca471a1d",
+   "occurred_at": "2026-12-08T10:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "tool": "specship_search",
+    "tool_group": "specship_lookup",
+    "duration_ms": 10,
+    "outcome": "ok",
+    "response_bytes": 900,
+    "transport": "inproc"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.tool/1",
+   "event_id": "985c04375cce0ca425e5e8e5c85275ef",
+   "occurred_at": "2026-12-08T10:00:01.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "tool": "specship_search",
+    "tool_group": "specship_lookup",
+    "duration_ms": 20,
+    "outcome": "ok",
+    "response_bytes": 900,
+    "transport": "inproc"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.tool/1",
+   "event_id": "38106822f72f5996ed1a19484e96e61e",
+   "occurred_at": "2026-12-08T10:00:02.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "tool": "specship_search",
+    "tool_group": "specship_lookup",
+    "duration_ms": 30,
+    "outcome": "ok",
+    "response_bytes": 900,
+    "transport": "inproc"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.tool/1",
+   "event_id": "439af118e0df1cdf4a80f2eb92bd1ef4",
+   "occurred_at": "2026-12-08T10:00:03.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "tool": "specship_search",
+    "tool_group": "specship_lookup",
+    "duration_ms": 40,
+    "outcome": "error",
+    "response_bytes": 900,
+    "transport": "inproc",
+    "error_class": "timeout"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.tool/1",
+   "event_id": "7b1b9b1033a0a80b991f420a375dfcd0",
+   "occurred_at": "2026-12-08T10:00:04.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "tool": "specship_search",
+    "tool_group": "specship_lookup",
+    "duration_ms": 50,
+    "outcome": "ok",
+    "response_bytes": 900,
+    "transport": "inproc"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.tool/1",
+   "event_id": "336f7a7c54e83e18ea6b2f69de37a937",
+   "occurred_at": "2026-12-08T10:00:05.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "tool": "specship_search",
+    "tool_group": "specship_lookup",
+    "duration_ms": 60,
+    "outcome": "ok",
+    "response_bytes": 900,
+    "transport": "inproc"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.tool/1",
+   "event_id": "f10358f84658bc7c41a51794de2ad630",
+   "occurred_at": "2026-12-08T11:00:00.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "tool": "specship_node",
+    "tool_group": "specship_lookup",
+    "duration_ms": 5,
+    "outcome": "ok",
+    "response_bytes": 400,
+    "transport": "daemon"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  },
+  {
+   "schema": "specship.tool/1",
+   "event_id": "19f8ee6c5075014da4e423134d06144e",
+   "occurred_at": "2026-12-08T11:00:01.000Z",
+   "repo": "git.corp.example/pay/app",
+   "team": "payments",
+   "developer": "a@corp.example",
+   "run_id": null,
+   "payload": {
+    "tool": "specship_node",
+    "tool_group": "specship_lookup",
+    "duration_ms": 7,
+    "outcome": "ok",
+    "response_bytes": 400,
+    "transport": "daemon"
+   },
+   "branch": "main",
+   "session_id": null,
+   "host": "gemini",
+   "specship_version": "0.34.0",
+   "source": "developer"
+  }
+ ],
+ "expected": {
+  "window": {
+   "from": "2026-12-01T00:00:00.000Z",
+   "to": "2026-12-29T00:00:00.000Z"
+  },
+  "adoption": {
+   "active_developers": 4,
+   "sessions": 6,
+   "sessions_per_active_developer": {
+    "value": 1.5,
+    "samples": 6
+   },
+   "engaged_session_share": {
+    "value": 0.5,
+    "samples": 6
+   },
+   "runs": 7,
+   "runs_by_workflow": {
+    "yolo-feature": 4,
+    "yolo-fix": 3
+   }
+  },
+  "retrieval": {
+   "lookup_share": {
+    "value": 0.46153846153846156,
+    "samples": 13
+   },
+   "tool_calls": 17,
+   "turns": 6,
+   "tool_calls_by_group": {
+    "specship_lookup": 6,
+    "specship_action": 1,
+    "builtin_read": 3,
+    "builtin_search": 4,
+    "builtin_shell": 2,
+    "builtin_edit": 1,
+    "builtin_web": 0,
+    "mcp_other": 0,
+    "other": 0
+   },
+   "builtin_searches_per_session": {
+    "value": 0.5,
+    "samples": 6
+   },
+   "tool_calls_per_turn": {
+    "value": 2.5,
+    "samples": 6
+   },
+   "unreadable_turns": 1
+  },
+  "throughput": {
+   "verified_requirements": 6,
+   "lead_time_days": {
+    "value": 2.5,
+    "samples": 5
+   },
+   "lead_time_p75_days": {
+    "value": 7,
+    "samples": 5
+   },
+   "lead_time_excluded": 1,
+   "verified_per_developer_week": {
+    "value": null,
+    "samples": 4
+   }
+  },
+  "first_pass": {
+   "completed_runs": 5,
+   "first_pass_rate": {
+    "value": 0.8,
+    "samples": 5
+   },
+   "verify_first_attempt_rate": {
+    "value": 0.8333333333333334,
+    "samples": 6
+   },
+   "failed_or_cancelled_by_stage": {
+    "implement": 1,
+    "verify": 1
+   }
+  },
+  "rework": {
+   "drift_events": 2,
+   "repaired_events": 1,
+   "time_to_repair_days": {
+    "value": null,
+    "samples": 1
+   }
+  },
+  "lifecycle": {
+   "authored": 5,
+   "implemented": 2,
+   "verified": 6,
+   "drifted": 2,
+   "repaired": 1
+  },
+  "traceability": {
+   "repositories": 2,
+   "requirements": 50,
+   "verified": 25,
+   "implemented": 10,
+   "authored": 13,
+   "drifted": 2,
+   "unlinked": 12
+  },
+  "cost": {
+   "tokens": 12500500,
+   "tokens_per_session": {
+    "value": 916750.0,
+    "samples": 6
+   },
+   "total_cost": 4.85,
+   "cost_per_session": {
+    "value": 0.4583333333333333,
+    "samples": 6
+   },
+   "cost_per_run": {
+    "value": 0.3,
+    "samples": 7
+   },
+   "cost_per_verified_requirement": {
+    "value": 0.3,
+    "samples": 6
+   },
+   "currency": "USD",
+   "unpriced_models": [
+    "gemini-x-unpriced"
+   ]
+  },
+  "developer_time": {
+   "human_wait_ms_total": 1170000,
+   "human_wait_ms_median": {
+    "value": 120000,
+    "samples": 5
+   },
+   "approvals_waited": 5,
+   "shell_prompts_per_session": {
+    "value": 0.3333333333333333,
+    "samples": 6
+   },
+   "shell_commands": [
+    {
+     "command": "kubectl get pods",
+     "kind": "uncovered",
+     "declared_command": null,
+     "count": 3
+    },
+    {
+     "command": "make test-unit",
+     "kind": "declared_bypassed",
+     "declared_command": "test-unit",
+     "count": 1
+    }
+   ]
+  },
+  "tool_health": {
+   "specship_node": {
+    "calls": 2,
+    "p50_ms": {
+     "value": null,
+     "samples": 2
+    },
+    "p95_ms": {
+     "value": null,
+     "samples": 2
+    },
+    "error_share": {
+     "value": null,
+     "samples": 2
+    }
+   },
+   "specship_search": {
+    "calls": 6,
+    "p50_ms": {
+     "value": 35,
+     "samples": 6
+    },
+    "p95_ms": {
+     "value": 60,
+     "samples": 6
+    },
+    "error_share": {
+     "value": 0.16666666666666666,
+     "samples": 6
+    }
+   }
+  }
+ }
+}

@@ -17,7 +17,9 @@ export type FieldType =
   | { enum: readonly string[] }
   | { object: SchemaFields }
   | { array: FieldType }
-  | { map: FieldType };
+  | { map: FieldType }
+  /** Long text, kept up to MAX_TEXT_LENGTH — only `specship.text/1` uses it (REQ-DEVPORTAL-006). */
+  | 'text';
 
 export interface SchemaFields {
   readonly [name: string]: FieldType;
@@ -25,6 +27,36 @@ export interface SchemaFields {
 
 /** Longest string value kept (REQ-TELEM-002.A2). */
 export const MAX_STRING_LENGTH = 256;
+
+/** Longest `text` value kept (REQ-DEVPORTAL-006); longer text is cut at capture. */
+export const MAX_TEXT_LENGTH = 32_768;
+
+/** Where a tool call goes (REQ-DEVPORTAL-005). */
+export const TOOL_GROUPS = [
+  'specship_lookup',
+  'specship_action',
+  'builtin_read',
+  'builtin_search',
+  'builtin_shell',
+  'builtin_edit',
+  'builtin_web',
+  'mcp_other',
+  'other',
+] as const;
+export type ToolGroup = (typeof TOOL_GROUPS)[number];
+
+/** One model's token counts (REQ-USAGE-001): a count the host did not record is absent. */
+const TOKEN_COUNTS: SchemaFields = {
+  input_tokens: 'integer',
+  output_tokens: 'integer',
+  cached_tokens: 'integer',
+  thoughts_tokens: 'integer',
+  tool_tokens: 'integer',
+  total_tokens: 'integer',
+};
+const TOKENS: FieldType = { map: { object: TOKEN_COUNTS } };
+
+const WORK_STATES = ['idle', 'speccing', 'approved', 'building', 'awaiting-final', 'shipped'] as const;
 
 const STAGE_STATUS = { enum: ['completed', 'failed', 'skipped', 'cancelled', 'paused', 'running', 'pending'] } as const;
 const TEST_COUNTS: SchemaFields = {
@@ -46,6 +78,8 @@ const QUALITY_V1: SchemaFields = {
   requirement: 'string',
   workflow: 'string',
   run_status: STAGE_STATUS,
+  first_pass: 'boolean',
+  failed_stage: 'string',
   agent: 'string',
   model: 'string',
   specship_version: 'string',
@@ -85,6 +119,7 @@ const QUALITY_V1: SchemaFields = {
       human: 'integer',
       auto: 'integer',
       rejections: 'integer',
+      human_wait_ms: 'integer',
     },
   },
   // Tests, per lane
@@ -153,11 +188,10 @@ const QUALITY_V1: SchemaFields = {
       time_to_pr_ms: 'integer',
     },
   },
-  cost: {
-    map: {
-      object: { input_tokens: 'integer', output_tokens: 'integer', cached_tokens: 'integer' },
-    },
-  },
+  // Keyed by stage id (REQ-BASE-007.A2).
+  cost: TOKENS,
+  // Keyed by model (REQ-USAGE-003).
+  tokens_by_model: TOKENS,
 };
 
 /** `specship.stage/1` — one workflow stage as it settles. */
@@ -169,11 +203,20 @@ const STAGE_V1: SchemaFields = {
   duration_ms: 'integer',
   attempts: 'integer',
   model: 'string',
+  // REQ-DEVPORTAL-008
+  attempt: 'integer',
+  gate_outcome: { enum: ['pass', 'fail'] },
+  decision: { enum: ['approved', 'rejected', 'auto'] },
+  human_wait_ms: 'integer',
+  // REQ-USAGE-003
+  requirement: 'string',
+  work_state: { enum: WORK_STATES },
+  tokens: TOKENS,
 };
 
 /** `specship.session/1` — agent session, command and tool-call events. */
 const SESSION_V1: SchemaFields = {
-  event: { enum: ['session_start', 'session_end', 'prompt', 'command', 'tool_call'] },
+  event: { enum: ['session_start', 'session_end', 'prompt', 'command', 'tool_call', 'turn'] },
   session_id: 'string',
   agent: 'string',
   agent_version: 'string',
@@ -188,6 +231,103 @@ const SESSION_V1: SchemaFields = {
   specship_version: 'string',
   index_fresh: 'boolean',
   hooks_trusted: 'boolean',
+  // REQ-DEVPORTAL-005
+  turn: 'integer',
+  call_id: 'string',
+  tool_group: { enum: TOOL_GROUPS },
+  outcome: { enum: ['ok', 'error', 'cancelled'] },
+  tokens: TOKENS,
+  tool_calls: 'integer',
+  turns: 'integer',
+  reason: 'string',
+  transcript_unreadable: 'boolean',
+  // REQ-USAGE-002: what the turn was spent on
+  requirement: 'string',
+  attribution: { enum: ['work_state', 'inferred', 'none'] },
+  work_state: { enum: WORK_STATES },
+  stage: 'string',
+  run_id: 'string',
+  spec_state: { enum: ['authored', 'implemented', 'verified', 'drifted'] },
+  spec_refs: { array: 'string' },
+  spec_files: { array: 'string' },
+  captured_late: 'boolean',
+  // REQ-USAGE-005: when
+  started_at: 'string',
+  ended_at: 'string',
+  wait_before_ms: 'integer',
+  active_ms: 'integer',
+};
+
+/** `specship.text/1` — one piece of session text (REQ-DEVPORTAL-006). */
+const TEXT_V1: SchemaFields = {
+  kind: { enum: ['prompt', 'response', 'tool_input'] },
+  turn: 'integer',
+  call_id: 'string',
+  tool: 'string',
+  text: 'text',
+  truncated: 'boolean',
+  original_chars: 'integer',
+};
+
+/** `specship.tool/1` — one MCP tool call, measured by the server (REQ-DEVPORTAL-007). */
+const TOOL_V1: SchemaFields = {
+  tool: 'string',
+  tool_group: { enum: TOOL_GROUPS },
+  duration_ms: 'integer',
+  outcome: { enum: ['ok', 'error', 'refused'] },
+  error_class: 'string',
+  response_bytes: 'integer',
+  declared_command: 'string',
+  transport: { enum: ['inproc', 'daemon'] },
+};
+
+const SPEC_STATES = ['none', 'authored', 'implemented', 'verified', 'drifted'] as const;
+
+/** `specship.spec/1` — one requirement state change, from sync (REQ-DEVPORTAL-009). */
+const SPEC_V1: SchemaFields = {
+  requirement: 'string',
+  spec_file: 'string',
+  event: { enum: ['authored', 'implemented', 'verified', 'drifted', 'repaired', 'document_authored'] },
+  prior_state: { enum: SPEC_STATES },
+  cycle: 'integer',
+  authored_at: 'string',
+  // REQ-USAGE-004
+  document: 'string',
+  criteria: 'integer',
+  requirements: 'integer',
+  author: 'string',
+};
+
+/** `specship.inventory/1` — requirement counts by state, once per UTC day (REQ-DEVPORTAL-009). */
+const INVENTORY_V1: SchemaFields = {
+  date: 'string',
+  requirements: 'integer',
+  verified: 'integer',
+  implemented: 'integer',
+  authored: 'integer',
+  drifted: 'integer',
+  unlinked: 'integer',
+  // REQ-USAGE-004
+  documents: 'integer',
+  criteria: 'integer',
+  ideas: 'integer',
+};
+
+/** `specship.cli/1` — one specship CLI command in a SpecShip project (REQ-USAGE-005). Never its arguments. */
+const CLI_V1: SchemaFields = {
+  command: 'string',
+  started_at: 'string',
+  duration_ms: 'integer',
+  exit_code: 'integer',
+  in_agent: 'boolean',
+};
+
+/** `specship.shell/1` — an approved shell command no tool covers (REQ-DEVPORTAL-010). */
+const SHELL_V1: SchemaFields = {
+  kind: { enum: ['uncovered', 'declared_bypassed'] },
+  program: 'string',
+  command: 'string',
+  declared_command: 'string',
 };
 
 /** `specship.commit/1` — one commit, from the post-commit hook. */
@@ -211,7 +351,7 @@ const GUARD_V1: SchemaFields = {
   event: { enum: ['deny', 'bypass', 'bypass_used', 'guard_error'] },
   rule: 'string',
   tool: 'string',
-  state: { enum: ['idle', 'speccing', 'approved', 'building', 'awaiting-final', 'shipped'] },
+  state: { enum: WORK_STATES },
   error_class: { enum: ['malformed-payload', 'over-budget', 'exception'] },
 };
 
@@ -225,6 +365,12 @@ export const TELEMETRY_SCHEMAS: Readonly<Record<string, { major: number; fields:
   'specship.session': { major: 1, fields: SESSION_V1 },
   'specship.commit': { major: 1, fields: COMMIT_V1 },
   'specship.guard': { major: 1, fields: GUARD_V1 },
+  'specship.text': { major: 1, fields: TEXT_V1 },
+  'specship.tool': { major: 1, fields: TOOL_V1 },
+  'specship.spec': { major: 1, fields: SPEC_V1 },
+  'specship.inventory': { major: 1, fields: INVENTORY_V1 },
+  'specship.shell': { major: 1, fields: SHELL_V1 },
+  'specship.cli': { major: 1, fields: CLI_V1 },
 };
 
 export const QUALITY_SCHEMA = 'specship.quality/1';
@@ -297,6 +443,9 @@ function sanitizeValue(type: FieldType, value: unknown, p: string, dropped: stri
   if (type === 'string') {
     return typeof value === 'string' && value.length <= MAX_STRING_LENGTH ? value : DROP;
   }
+  if (type === 'text') {
+    return typeof value === 'string' && value.length <= MAX_TEXT_LENGTH ? value : DROP;
+  }
   if (type === 'number') return typeof value === 'number' && Number.isFinite(value) ? value : DROP;
   if (type === 'integer') return typeof value === 'number' && Number.isInteger(value) ? value : DROP;
   if (type === 'boolean') return typeof value === 'boolean' ? value : DROP;
@@ -366,6 +515,11 @@ export const ENVELOPE_FIELDS = [
   'payload',
 ] as const;
 
+/** Optional envelope fields added by DEVPORTAL-DOC (REQ-DEVPORTAL-001). */
+export const OPTIONAL_ENVELOPE_FIELDS = ['branch', 'session_id', 'host', 'specship_version', 'source'] as const;
+
+export type EventSource = 'developer' | 'ci' | 'test';
+
 export interface TelemetryEnvelope {
   schema: string;
   event_id: string;
@@ -375,4 +529,82 @@ export interface TelemetryEnvelope {
   developer: string | null;
   run_id: string | null;
   payload: Record<string, unknown>;
+  branch?: string | null;
+  session_id?: string | null;
+  host?: string | null;
+  specship_version?: string | null;
+  source?: EventSource;
+}
+
+// ---------------------------------------------------------------------------
+// JSON Schema export (REQ-DEVPORTAL-001.A3)
+// ---------------------------------------------------------------------------
+
+type JsonSchema = Record<string, unknown>;
+
+function fieldToJsonSchema(t: FieldType): JsonSchema {
+  if (t === 'string') return { type: 'string', maxLength: MAX_STRING_LENGTH };
+  if (t === 'text') return { type: 'string', maxLength: MAX_TEXT_LENGTH };
+  if (t === 'number') return { type: 'number' };
+  if (t === 'integer') return { type: 'integer' };
+  if (t === 'boolean') return { type: 'boolean' };
+  if ('enum' in t) return { type: 'string', enum: [...t.enum] };
+  if ('object' in t) return objectToJsonSchema(t.object);
+  if ('array' in t) return { type: 'array', items: fieldToJsonSchema(t.array) };
+  return { type: 'object', propertyNames: { maxLength: 64 }, additionalProperties: fieldToJsonSchema(t.map) };
+}
+
+function objectToJsonSchema(fields: SchemaFields): JsonSchema {
+  const properties: Record<string, JsonSchema> = {};
+  for (const [k, t] of Object.entries(fields)) properties[k] = fieldToJsonSchema(t);
+  // A newer minor version may add fields; receivers keep or ignore them (REQ-DEVPORTAL-001.A4).
+  return { type: 'object', properties, additionalProperties: true };
+}
+
+const nullable = (s: JsonSchema): JsonSchema => ({ anyOf: [s, { type: 'null' }] });
+
+/** The envelope as JSON Schema; `payload` is validated by the per-schema file. */
+export function envelopeJsonSchema(): JsonSchema {
+  const str = { type: 'string', maxLength: MAX_STRING_LENGTH };
+  return {
+    $schema: 'https://json-schema.org/draft/2020-12/schema',
+    $id: 'https://specship.dev/schemas/envelope.json',
+    title: 'SpecShip telemetry envelope',
+    type: 'object',
+    required: [...ENVELOPE_FIELDS],
+    properties: {
+      schema: { type: 'string', pattern: '^[a-z][a-z0-9._-]*/[0-9]+$' },
+      event_id: { type: 'string', minLength: 1, maxLength: 128 },
+      occurred_at: { type: 'string', format: 'date-time' },
+      repo: nullable(str),
+      team: nullable(str),
+      developer: nullable(str),
+      run_id: nullable(str),
+      payload: { type: 'object' },
+      branch: nullable(str),
+      session_id: nullable(str),
+      host: nullable(str),
+      specship_version: nullable(str),
+      source: { type: 'string', enum: ['developer', 'ci', 'test'] },
+    },
+    // Receivers ignore fields added by a later minor version (REQ-DEVPORTAL-001.A4).
+    additionalProperties: true,
+  };
+}
+
+/** One published schema's payload as JSON Schema, e.g. `specship.session/1`. */
+export function payloadJsonSchema(id: string): JsonSchema | null {
+  const fields = schemaFields(id);
+  if (!fields) return null;
+  return {
+    $schema: 'https://json-schema.org/draft/2020-12/schema',
+    $id: `https://specship.dev/schemas/${id.replace('/', '.v')}.json`,
+    title: id,
+    ...objectToJsonSchema(fields),
+  };
+}
+
+/** Every published schema id, current major only. */
+export function publishedSchemaIds(): string[] {
+  return Object.entries(TELEMETRY_SCHEMAS).map(([name, s]) => `${name}/${s.major}`).sort();
 }

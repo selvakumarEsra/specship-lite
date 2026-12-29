@@ -390,11 +390,12 @@ function reqGate008A1(): void {
 
 function reqGate008A2(): void {
   const read = (n: string): string => fs.readFileSync(path.join(ROOT, 'commands', 'specship', `${n}.md`), 'utf-8');
-  expect(read('start')).toContain('specship start');
-  expect(read('build')).toContain('specship build');
+  // CLITOOLS-DOC: the commands call the CLI through its MCP tools, not the shell.
+  expect(read('start')).toContain('mcp__specship__specship_start');
+  expect(read('build')).toContain('{command: "build"');
   expect(read('build')).toContain('specship approve');
   expect(read('build')).toMatch(/terminal/);
-  expect(read('status')).toContain('specship work');
+  expect(read('status')).toContain('mcp__specship__specship_work');
 }
 
 describe('GATE-DOC — the four commands', () => {

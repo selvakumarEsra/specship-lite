@@ -558,9 +558,8 @@ export function registerPhase6Commands(program: Command): void {
           return;
         }
         case 'reset': {
-          const { refuseInsideAgent } = await import('./approve');
-          const refusal = refuseInsideAgent('work reset');
-          if (refusal) fail(refusal);
+          // The agent may reset (REQ-CLITOOLS-001.A6, owner decision): it
+          // records no approval, and the history keeps the reset.
           transitionWorkState(projectRoot, 'reset', {});
           out('Work state reset to idle.');
           return;

@@ -12,7 +12,7 @@ These produce HARD findings — block writing the file until fixed.
 
 Mental scan: for each heading, was the previous non-blank line `<!-- id: ... -->`?
 
-Failure: spec won't parse. `specship sync` will reject with `spec_missing_id`.
+Failure: spec won't parse. `mcp__specship__specship_sync` will reject with `spec_missing_id`.
 
 Finding format: *"Line N: heading `## Foo` has no `<!-- id: -->` marker on line N-1."*
 

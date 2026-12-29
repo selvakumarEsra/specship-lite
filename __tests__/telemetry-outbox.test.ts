@@ -8,6 +8,7 @@ import { execFileSync } from 'child_process';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DatabaseConnection, getDatabasePath } from '../src/db';
 import { CURRENT_SCHEMA_VERSION } from '../src/db/migrations';
+import { clearIdentityCache } from '../src/telemetry/identity';
 import { emitEvent, TelemetryEmitError } from '../src/telemetry/emit';
 import { allEvents, enqueueEvent, getEvent, markSent, outboxCounts } from '../src/telemetry/outbox';
 import { TELEMETRY_SCHEMAS, allFieldNames, sanitizePayload, schemaFields, type FieldType, type SchemaFields } from '../src/telemetry/schemas';
@@ -40,7 +41,9 @@ async function reqTelem001A1(): Promise<void> {
     expect(rows[0]!.status).toBe('pending');
     const e = rows[0]!.envelope;
     expect(Object.keys(e).sort()).toEqual(
-      ['developer', 'event_id', 'occurred_at', 'payload', 'repo', 'run_id', 'schema', 'team'].sort(),
+      // TELEM-DOC's eight fields plus the five DEVPORTAL-DOC adds (REQ-DEVPORTAL-001).
+      ['developer', 'event_id', 'occurred_at', 'payload', 'repo', 'run_id', 'schema', 'team',
+        'branch', 'session_id', 'host', 'specship_version', 'source'].sort(),
     );
     expect(e.event_id).toBe(r.envelope.event_id);
     expect(e.event_id).toMatch(/^[0-9a-f-]{36}$/);
@@ -152,6 +155,12 @@ function reqTelem002A3(): void {
     for (const [k, v] of Object.entries(fields)) visit(k, v);
     return out;
   };
+  // Amended by REQ-DEVPORTAL-006: only specship.text/1 declares a long-text field.
+  const hasText = (f: SchemaFields): boolean => Object.values(f).some((t) => t === 'text'
+    || (typeof t === 'object' && 'object' in t && hasText(t.object))
+    || (typeof t === 'object' && 'array' in t && t.array === 'text')
+    || (typeof t === 'object' && 'map' in t && t.map === 'text'));
+  expect(Object.entries(TELEMETRY_SCHEMAS).filter(([, s]) => hasText(s.fields)).map(([n]) => n)).toEqual(['specship.text']);
   for (const [name, s] of Object.entries(TELEMETRY_SCHEMAS)) {
     expect(allFieldNames(s.fields).length).toBeGreaterThan(0);
     const offenders = stringFields(s.fields).filter((f) => forbidden.test(f));
@@ -166,16 +175,18 @@ function reqTelem002A3(): void {
   expect(payload).toEqual({ properties: [{ id: 'P1' }] });
 }
 
+/** Amended by REQ-DEVPORTAL-004: a configured id wins; without one, the repository's git user.email. */
 function reqTelem002A4(): void {
   execFileSync('git', ['init', '-q'], { cwd: project.dir });
   execFileSync('git', ['config', 'user.email', 'alice@corp.example'], { cwd: project.dir });
+  clearIdentityCache();
   const db = project.conn.getDb();
   const noDev = emitEvent(db, project.dir, { schema: 'specship.commit/1', payload: { files_changed: 1 } });
-  expect(noDev.envelope.developer).toBeNull();
-  expect(JSON.stringify(allEvents(db))).not.toContain('alice@corp.example');
+  expect(noDev.envelope.developer).toBe('alice@corp.example');
   saveTelemetryConfig({ endpoint: 'https://metrics.corp.example', token: 't', developer: 'sso|a1b2' });
   const withDev = emitEvent(db, project.dir, { schema: 'specship.commit/1', payload: { files_changed: 1 } });
   expect(withDev.envelope.developer).toBe('sso|a1b2');
+  // The email is read from git when an event is captured, never stored in the user's telemetry file.
   expect(fs.readFileSync(env.configPath, 'utf-8')).not.toContain('alice@corp.example');
 }
 
@@ -190,5 +201,5 @@ describe('schema allowlist and privacy (REQ-TELEM-002)', () => {
   it('REQ-TELEM-002.A1: unknown fields are dropped at any depth and named without values', reqTelem002A1);
   it('REQ-TELEM-002.A2: wrong-typed values and over-long strings are dropped', reqTelem002A2);
   it('REQ-TELEM-002.A3: no schema carries free text, and counterexamples go as a hash only', reqTelem002A3);
-  it('REQ-TELEM-002.A4: the developer id is the SSO subject, never the git email', reqTelem002A4);
+  it('REQ-TELEM-002.A4: the developer id is the configured id, else the git user.email (amended by REQ-DEVPORTAL-004)', reqTelem002A4);
 });

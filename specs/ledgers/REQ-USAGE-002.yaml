@@ -1,0 +1,70 @@
+requirement: REQ-USAGE-002
+criteria:
+  A1: PROPERTY P1
+  A2: COVERED BY P1
+  A3: COVERED BY P1
+  A4: EXAMPLE — spec file paths come from the turn's edit-tool arguments in one transcript
+  A5: EXAMPLE — one unreadable work.json; readWorkState already maps it to idle (REQ-GATE-002)
+  A6: EXAMPLE — one hook run over a three-turn backlog
+targets:
+  src/telemetry/session-capture.ts:attributeTurn:
+    round-trip: "DOES NOT APPLY — a pure three-rule choice; P1 is its full model"
+    idempotence: "DOES NOT APPLY — output is not fed back as input"
+    conservation: "DOES NOT APPLY — a pure three-rule choice; P1 is its full model"
+    invariant: "DOES NOT APPLY — a pure three-rule choice; P1 is its full model"
+    metamorphic: "COVERED BY P1 — repeating or reordering references does not change a single-id outcome"
+    model: "APPLIES P1"
+    monotonic: "DOES NOT APPLY — a pure three-rule choice; P1 is its full model"
+    total: "COVERED BY P1 — every state and reference set is generated"
+    authorization: "DOES NOT APPLY — no roles or scopes"
+    stateful: "DOES NOT APPLY — pure function, no state"
+  src/telemetry/session-capture.ts:captureTurns:
+    round-trip: "DOES NOT APPLY — I/O over a transcript, work.json and the outbox; attribution logic is attributeTurn (P1)"
+    idempotence: "DOES NOT APPLY — I/O over a transcript, work.json and the outbox; attribution logic is attributeTurn (P1)"
+    conservation: "DOES NOT APPLY — I/O over a transcript, work.json and the outbox; attribution logic is attributeTurn (P1)"
+    invariant: "DOES NOT APPLY — I/O over a transcript, work.json and the outbox; attribution logic is attributeTurn (P1)"
+    metamorphic: "DOES NOT APPLY — I/O over a transcript, work.json and the outbox; attribution logic is attributeTurn (P1)"
+    model: "DOES NOT APPLY — I/O over a transcript, work.json and the outbox; attribution logic is attributeTurn (P1)"
+    monotonic: "DOES NOT APPLY — I/O over a transcript, work.json and the outbox; attribution logic is attributeTurn (P1)"
+    total: "DOES NOT APPLY — I/O over a transcript, work.json and the outbox; attribution logic is attributeTurn (P1)"
+    authorization: "DOES NOT APPLY — I/O over a transcript, work.json and the outbox; attribution logic is attributeTurn (P1)"
+    stateful: "DOES NOT APPLY — I/O over a transcript, work.json and the outbox; attribution logic is attributeTurn (P1)"
+  src/guard/work-state.ts:readWorkState:
+    round-trip: "DOES NOT APPLY — existing GATE-DOC reader, specified and tested by REQ-GATE-002"
+    idempotence: "DOES NOT APPLY — existing GATE-DOC reader, specified and tested by REQ-GATE-002"
+    conservation: "DOES NOT APPLY — existing GATE-DOC reader, specified and tested by REQ-GATE-002"
+    invariant: "DOES NOT APPLY — existing GATE-DOC reader, specified and tested by REQ-GATE-002"
+    metamorphic: "DOES NOT APPLY — existing GATE-DOC reader, specified and tested by REQ-GATE-002"
+    model: "DOES NOT APPLY — existing GATE-DOC reader, specified and tested by REQ-GATE-002"
+    monotonic: "DOES NOT APPLY — existing GATE-DOC reader, specified and tested by REQ-GATE-002"
+    total: "DOES NOT APPLY — existing GATE-DOC reader, specified and tested by REQ-GATE-002"
+    authorization: "DOES NOT APPLY — existing GATE-DOC reader, specified and tested by REQ-GATE-002"
+    stateful: "DOES NOT APPLY — existing GATE-DOC reader, specified and tested by REQ-GATE-002"
+  src/telemetry/spec-capture.ts:lifecycleStateOf:
+    round-trip: "DOES NOT APPLY — existing four-way status mapping, specified by REQ-DEVPORTAL-009"
+    idempotence: "DOES NOT APPLY — existing four-way status mapping, specified by REQ-DEVPORTAL-009"
+    conservation: "DOES NOT APPLY — existing four-way status mapping, specified by REQ-DEVPORTAL-009"
+    invariant: "DOES NOT APPLY — existing four-way status mapping, specified by REQ-DEVPORTAL-009"
+    metamorphic: "DOES NOT APPLY — existing four-way status mapping, specified by REQ-DEVPORTAL-009"
+    model: "DOES NOT APPLY — existing four-way status mapping, specified by REQ-DEVPORTAL-009"
+    monotonic: "DOES NOT APPLY — existing four-way status mapping, specified by REQ-DEVPORTAL-009"
+    total: "DOES NOT APPLY — existing four-way status mapping, specified by REQ-DEVPORTAL-009"
+    authorization: "DOES NOT APPLY — existing four-way status mapping, specified by REQ-DEVPORTAL-009"
+    stateful: "DOES NOT APPLY — existing four-way status mapping, specified by REQ-DEVPORTAL-009"
+  src/telemetry/schemas.ts:TELEMETRY_SCHEMAS:
+    round-trip: "DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation"
+    idempotence: "DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation"
+    conservation: "DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation"
+    invariant: "DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation"
+    metamorphic: "DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation"
+    model: "DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation"
+    monotonic: "DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation"
+    total: "DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation"
+    authorization: "DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation"
+    stateful: "DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation"
+signals:
+  "spec:number:REQ-USAGE-002:at most 50": EXAMPLE — the 50-entry cap is checked with a 60-reference turn in the A3 test
+  "spec:word:REQ-USAGE-002:every": COVERED BY P1
+  "spec:word:REQ-USAGE-002:at most": EXAMPLE — same 60-reference turn
+  "spec:number:REQ-USAGE-002.A3:60": EXAMPLE — one turn naming 60 ids exercises the cap
+  "spec:number:REQ-USAGE-002.A3:50": EXAMPLE — the same turn checks exactly the first 50 are kept

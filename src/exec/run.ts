@@ -29,6 +29,8 @@ export interface RunOptions {
   env?: NodeJS.ProcessEnv;
   /** Windows only: pass the argument string to the program as written. */
   windowsVerbatimArguments?: boolean;
+  /** Text written to the program's stdin, which is then closed (default: no stdin). */
+  input?: string;
 }
 
 export interface RunResult {
@@ -126,8 +128,12 @@ export function runProgram(command: string, args: readonly string[], opts: RunOp
         // POSIX: a new session, so there is no terminal to prompt on and the
         // whole group can be killed. Not on Windows, where it opens a console.
         detached: !isWindows,
-        stdio: ['ignore', 'pipe', 'pipe'],
+        stdio: [opts.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
       });
+      if (opts.input !== undefined && child.stdin) {
+        child.stdin.on('error', () => undefined);
+        child.stdin.end(opts.input);
+      }
     } catch (err) {
       resolve({ code: 127, stdout: '', stderr: `could not start ${command}: ${(err as Error).message}`, truncated: false, timedOut: false, timeoutMs: opts.timeoutMs });
       return;

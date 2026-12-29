@@ -1041,6 +1041,11 @@ export class SpecShip {
     return estimateRunEtaImpl(this.db.getDb(), runId);
   }
 
+  /** The store that holds the telemetry outbox (DEVPORTAL-DOC, REQ-DEVPORTAL-007). */
+  telemetryDb(): ReturnType<DatabaseConnection['getDb']> {
+    return this.db.getDb();
+  }
+
   /** Run a reflection pass, persist the batch, return the open proposals. */
   reflectAnalyze(): AnalyzeResult {
     return reflectAnalyzeImpl(this.db.getDb(), this.reflectContext());
@@ -2169,6 +2174,15 @@ export class SpecShip {
           }
         } catch {
           /* a diagram fault must never fail a sync */
+        }
+
+        // Spec lifecycle and daily inventory for the developer portal
+        // (DEVPORTAL-DOC, REQ-DEVPORTAL-009). Best-effort — never fails a sync.
+        try {
+          const { captureSpecLifecycle } = await import('./telemetry/spec-capture');
+          captureSpecLifecycle(this.db.getDb(), this.projectRoot, this.specQueries);
+        } catch {
+          /* telemetry must never fail a sync */
         }
 
         this.recordIndexedRevision();

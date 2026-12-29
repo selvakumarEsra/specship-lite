@@ -583,7 +583,7 @@ function allowedTools(toml: string): string[] {
 }
 
 async function reqBuild015A1(): Promise<void> {
-  expect(ALL_BUILD).toHaveLength(15);
+  expect(ALL_BUILD).toHaveLength(17); // + mvn_test, gradle_test (REQ-BUILD-017/018)
   const served = new Set(tools.map((t) => t.name));
   for (const t of ALL_BUILD) expect(served.has(t), t).toBe(true);
   for (const toml of [renderGeminiPolicyToml(), renderGeminiAdminPolicyToml()]) {
@@ -706,6 +706,6 @@ describe('yolo build tools: guards and policy (REQ-BUILD-013..015)', () => {
   it('REQ-BUILD-014.A1: build.runSeconds sets the run limit', reqBuild014A1, T);
   it('REQ-BUILD-014.A2: no build section keeps the defaults', reqBuild014A2, T);
   it('REQ-BUILD-014.A3: invalid limits keep the default with a warning', reqBuild014A3, T);
-  it('REQ-BUILD-015.A1: both policies allow all fifteen build tools', reqBuild015A1, T);
+  it('REQ-BUILD-015.A1: both policies allow all seventeen build tools', reqBuild015A1, T);
   it('REQ-BUILD-015.A2: the eight read tools are read-only, the seven run tools are not', reqBuild015A2, T);
 });

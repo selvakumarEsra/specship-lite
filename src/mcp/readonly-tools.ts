@@ -53,6 +53,8 @@ export const YoloBuildRunTools: readonly string[] = Object.freeze([
   'specship_yolo_npm_test',
   'specship_yolo_mvn_run',
   'specship_yolo_gradle_run', // REQ-SHELL-009
+  'specship_yolo_mvn_test', // REQ-BUILD-017
+  'specship_yolo_gradle_test', // REQ-BUILD-018
   'specship_yolo_npm_install', // REQ-SHELL-010
 ]);
 
@@ -93,6 +95,16 @@ export const ReadOnlySpecShipTools: readonly string[] = Object.freeze([
   'specship_health',
   'specship_spec',
   'specship_drifted',
+  // SpecShip CLI tools that only read (REQ-CLITOOLS-005). specship_work is
+  // not here: the policy is per tool and its reset action changes the state.
+  'specship_help',
+  // BATCH-DOC: reads files inside the project only, credential files refused (G12).
+  'specship_read',
+  'specship_lint',
+  'specship_ready',
+  'specship_postcheck',
+  'specship_check',
+  'specship_coverage',
   ...YoloGitReadTools,
   ...YoloBuildReadTools,
   ...YoloServiceReadTools,

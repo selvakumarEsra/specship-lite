@@ -66,11 +66,15 @@ description: Every SpecShip command and the flags it accepts.
 | `specship jira release <version>` | Set <version> as fixVersion on JIRA issues (creating the project version if missing) with a shipped-in comment. |
 | `specship jira regression-pack` | Generate / refresh the SpecShip Regression Pack in the bound JIRA project. |
 | `specship jira regression-record` | Record a regression pack case result (REQ-JIRAREG-005). |
+| `specship prompts` | How many confirmations the agent's recent sessions needed, and how many were batches |
 | `specship telemetry` | Quality reports and usage events: queue locally, preview, and send to your metrics backend. |
 | `specship telemetry emit <schema>` | Queue one telemetry event (e.g. specship.stage/1) from a hook or workflow step; sends nothing |
+| `specship telemetry hook` | Agent-session capture hook (reads the hook's JSON on stdin; records events, never blocks the agent) |
+| `specship telemetry schemas` | List the published event schemas, or write them as JSON Schema (draft 2020-12) for a receiver |
 | `specship telemetry report <runId>` | Rebuild a workflow run's quality report from its stored records and queue it |
 | `specship telemetry preview [runId]` | Show the exact NDJSON lines queued to leave this machine; sends nothing |
 | `specship telemetry status` | Telemetry queue depth, last successful send and the active reporting level |
+| `specship telemetry collect` | Turn telemetry collection on or off for this machine (no argument: show whether it is on) |
 | `specship telemetry flush` | Send the queued telemetry now (runs headless on Jenkins from environment variables alone) |
 | `specship telemetry configure` | Save the metrics endpoint and token to ~/.specship/telemetry.json (0600) |
 | `specship telemetry serve` | Run the specship-telemetry MCP server (stdio) |
@@ -372,13 +376,20 @@ Every `SPECSHIP_*` variable the shipped code reads:
 - `SPECSHIP_NO_DAEMON`
 - `SPECSHIP_NO_PULSE`
 - `SPECSHIP_NO_RELAUNCH`
+- `SPECSHIP_NO_SENDER`
 - `SPECSHIP_NO_SHELL_LOG`
 - `SPECSHIP_NO_STATUSLINE_TIPS`
 - `SPECSHIP_NO_STEERING`
+- `SPECSHIP_NO_TOOL_CAPTURE`
 - `SPECSHIP_NO_WATCH`
 - `SPECSHIP_PATHSPEC`
+- `SPECSHIP_PORTAL`
+- `SPECSHIP_PORTAL_FILE`
+- `SPECSHIP_PORTAL_TOKEN`
+- `SPECSHIP_PORTAL_URL`
 - `SPECSHIP_PPID_POLL_MS`
 - `SPECSHIP_PREFIX`
+- `SPECSHIP_PREFIXES`
 - `SPECSHIP_RESOLVER_CACHE_SIZE`
 - `SPECSHIP_SDD_SECTION_END`
 - `SPECSHIP_SDD_SECTION_START`
@@ -386,6 +397,7 @@ Every `SPECSHIP_*` variable the shipped code reads:
 - `SPECSHIP_SERVER_TOOL`
 - `SPECSHIP_START`
 - `SPECSHIP_TELEMETRY_CA_CERT`
+- `SPECSHIP_TELEMETRY_COLLECT`
 - `SPECSHIP_TELEMETRY_CONFIG`
 - `SPECSHIP_TELEMETRY_DEVELOPER`
 - `SPECSHIP_TELEMETRY_DRAIN_MS`
@@ -394,6 +406,7 @@ Every `SPECSHIP_*` variable the shipped code reads:
 - `SPECSHIP_TELEMETRY_LEVEL`
 - `SPECSHIP_TELEMETRY_TEAM`
 - `SPECSHIP_TELEMETRY_TOKEN`
+- `SPECSHIP_TEST`
 - `SPECSHIP_UNICODE`
 - `SPECSHIP_USAGE_FILE`
 - `SPECSHIP_UV_BIN`

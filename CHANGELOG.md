@@ -9,6 +9,33 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### SpecShip-lite
+
+- **Usage and session metrics go to the SpecShip developer portal (DEVPORTAL-DOC, REQ-DEVPORTAL-001..012).**
+  - **On by default:** `specship install` writes the built-in portal endpoint and token to `~/.specship/telemetry.json` (owner-only) when the file has none, and prints a one-line notice that metrics and session text may be collected. `SPECSHIP_PORTAL=0` turns delivery off for a process; `specship telemetry status` shows the notice and the state.
+  - **Envelope:** every event now carries `branch`, `session_id`, `host`, `specship_version` and `source` (`developer`, `ci` or `test`). The developer is the configured id, else the repository's git `user.email`; on a CI agent the git email is never used.
+  - **Agent sessions:** three Gemini CLI hooks record session start and end, each turn's tokens per model, and each tool call with its group. Prompts, responses and tool inputs go in their own `specship.text/1` events when the central policy allows text.
+  - **SpecShip tools, runs and specs:** each SpecShip tool call records its duration and outcome. Workflow runs report gate attempts, human approval waits and first-pass success. `specship sync` records each requirement's lifecycle steps (authored → implemented → verified, drift and repair) and a daily traceability inventory. Shell commands no tool covers are reported, redacted.
+  - **Delivery:** the MCP server sends the outbox in the background every 30 s and once more on shutdown, under a lock so only one process sends. The unsent queue is bounded (50 MB, 30 days), and drops are counted.
+  - **Metric catalogue:** `computeFigures` defines every portal figure (adoption, retrieval, lead time, first-pass rate, rework, traceability, cost, developer time, tool health), with a 5-sample floor. A shared fixture holds the portal's Java implementation to the same numbers.
+  - `specship telemetry schemas --json-schema <dir>` writes the published schemas as JSON Schema for a receiver.
+- **The agent calls SpecShip through MCP tools, not the shell (CLITOOLS-DOC, REQ-CLITOOLS-001..006).** Typed tools for `work`, `start`, `sync`, `lint`, `ready`, `postcheck`, `check`, `coverage` and `verify`, `specship_help`, and `specship_cli_run` for the rest of the agent-safe commands (long `workflow run`/`build` runs start in the background). A `specship …` shell command from the agent is denied with the exact tool call to make instead. Approvals, shipping, telemetry setup, `tools add/remove` and the LEARN gate (`reflect apply/undo/dismiss`) stay the developer's alone. `specship work reset` is now allowed for the agent.
+- **`mvn test` and `gradle test` tools (REQ-BUILD-017/018).** Run the project's tests through the wrapper when there is one, with an optional test filter, and return a pass/fail summary read from the Surefire/JUnit XML reports.
+- **Usage telemetry for active use, authored specs and tokens by requirement (USAGE-DOC, REQ-USAGE-001..006).** Raw events only, sent by the MCP background sender:
+  - **Tokens:** every recorded count per model (input, output, cached, thoughts, tool, total); `session_end` carries the session's totals.
+  - **Attribution:** each turn names its requirement, work state, stage, run and spec state — from `work.json`, or inferred when the turn names one requirement — plus the spec ids and spec files it touched, and whether it was captured late.
+  - **Workflows:** runs carry `tokens_by_model`; each stage attempt carries its requirement, work state and tokens.
+  - **Authoring:** new spec documents and requirements carry their criteria counts and git author; the daily inventory counts documents, criteria and ideas.
+  - **Activity:** turns carry start, end and the wait before; sessions carry active time; each terminal `specship` command is recorded as `specship.cli/1` (command path, duration, exit code — never its arguments).
+- **Telemetry collection switch (COLLECT-DOC, REQ-COLLECT-001/002).** `specship telemetry collect off` stops every capture and send on this machine; `on` turns it back on, and events queued before are sent then. `SPECSHIP_TELEMETRY_COLLECT=0|1` overrides it for one process. On by default; `install`/`update` keep the setting; `telemetry status` shows it. The agent cannot change it.
+- **Far fewer approval prompts under a no-auto-approve policy (BATCH-DOC, REQ-BATCH-001..006).** Every action still gets a human confirmation, but one confirmation now covers a whole visible batch:
+  - `specship_read` reads up to 30 whole files (2,000 lines each, 400 KB in all) in one call.
+  - `specship_edit` applies edits across up to 30 files in one call. It checks the whole batch first and writes all or nothing, under the same guards as the agent's own edits, and returns a diff per file.
+  - `specship_steps` runs up to 15 SpecShip tool calls in order (e.g. edit → test → git status), stopping at the first failure. Each step keeps its own refusals.
+  - The guard hook redirects Gemini's single-file `read_file`, `read_many_files`, `replace` and `write_file` inside the project to the batch tools before Gemini asks, at no prompt cost. `guard.batchRedirect: false` in `specship.config.json` turns it off.
+  - GEMINI.md, the server instructions and `/specship:spec|start|check` teach plan → act → verify: one explore, one read batch, one edit batch, one step batch.
+  - `specship prompts` counts the confirmations each recent session needed, and how many were batches.
+
 ## [0.33.0] - 2026-12-29
 
 ### SpecShip-lite

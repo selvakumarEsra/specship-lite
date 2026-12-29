@@ -47,6 +47,8 @@ function configOrFail(projectRoot: string): TelemetryConfig | null {
   }
 }
 
+const COLLECT_SOURCE = { env: 'SPECSHIP_TELEMETRY_COLLECT', file: 'telemetry.json', default: 'default' } as const;
+
 export function registerTelemetryCommand(program: Command): void {
   const telemetry = program
     .command('telemetry')
@@ -87,6 +89,42 @@ export function registerTelemetryCommand(program: Command): void {
       } finally {
         store.conn.close();
       }
+    });
+
+  telemetry
+    .command('hook')
+    .description("Agent-session capture hook (reads the hook's JSON on stdin; records events, never blocks the agent)")
+    .action(async () => {
+      // REQ-DEVPORTAL-005: always exit 0, and write nothing for the model.
+      try {
+        const { runSessionHook } = await import('./session-hook');
+        const out = await runSessionHook(readStdin());
+        if (out) process.stdout.write(out);
+      } catch {
+        /* capture never fails a hook */
+      }
+      process.exit(0);
+    });
+
+  telemetry
+    .command('schemas')
+    .description('List the published event schemas, or write them as JSON Schema (draft 2020-12) for a receiver')
+    .option('--json-schema <dir>', 'Write envelope.json and one file per schema into <dir>')
+    .action(async (opts: { jsonSchema?: string }) => {
+      const { envelopeJsonSchema, payloadJsonSchema, publishedSchemaIds } = await import('./schemas');
+      const ids = publishedSchemaIds();
+      if (!opts.jsonSchema) {
+        for (const id of ids) console.log(id);
+        return;
+      }
+      const dir = path.resolve(opts.jsonSchema);
+      fs.mkdirSync(dir, { recursive: true });
+      const write = (name: string, body: unknown): void => {
+        fs.writeFileSync(path.join(dir, name), JSON.stringify(body, null, 2) + '\n', 'utf-8');
+      };
+      write('envelope.json', envelopeJsonSchema());
+      for (const id of ids) write(`${id.replace('/', '.v')}.json`, payloadJsonSchema(id));
+      console.log(`wrote envelope.json and ${ids.length} schema file(s) to ${dir}`);
     });
 
   telemetry
@@ -160,19 +198,54 @@ export function registerTelemetryCommand(program: Command): void {
           configError = e instanceof Error ? e.message : String(e);
         }
         const s = telemetryStatus(store.conn.getDb(), store.projectRoot, config, configError);
+        const { droppedCount } = await import('./outbox');
+        const { PORTAL_NOTICE, portalDisabled } = await import('./defaults');
+        const dropped = droppedCount(store.conn.getDb());
+        const { collectionState } = await import('./config');
+        const collect = collectionState();
         if (opts.json) {
-          console.log(JSON.stringify(s, null, 2));
+          console.log(JSON.stringify({ ...s, collect: collect.enabled, collect_source: collect.source, dropped, portal_disabled: portalDisabled(), notice: PORTAL_NOTICE }, null, 2));
           return;
         }
+        console.log(`collect:      ${collect.enabled ? 'on' : 'off'} (${COLLECT_SOURCE[collect.source]})`);
         console.log(`endpoint:     ${s.endpoint_host ?? 'not configured'}`);
         if (s.config_error) console.log(`config error: ${s.config_error}`);
         console.log(`level:        ${s.level}`);
         console.log(`queue:        ${s.queue.pending} pending · ${s.queue.sent} sent · ${s.queue.rejected} rejected · ${s.queue.withheld} withheld`);
+        console.log(`dropped:      ${dropped} (over the 50 MB / 30-day unsent bound)`);
         console.log(`last send:    ${s.last_success_at ?? 'never'}`);
         if (s.next_attempt_at) console.log(`next try:     ${s.next_attempt_at}`);
         if (s.last_error) console.log(`last error:   ${s.last_error}`);
+        if (portalDisabled()) console.log('SPECSHIP_PORTAL=0: nothing is sent from this process.');
+        console.log();
+        console.log(PORTAL_NOTICE);
       } finally {
         store.conn.close();
+      }
+    });
+
+  // COLLECT-DOC REQ-COLLECT-002: the developer's switch for all collection.
+  telemetry
+    .command('collect')
+    .description('Turn telemetry collection on or off for this machine (no argument: show whether it is on)')
+    .argument('[state]', 'on | off')
+    .action(async (state: string | undefined) => {
+      const { collectionState, setCollection } = await import('./config');
+      if (state === undefined) {
+        const c = collectionState();
+        console.log(`${c.enabled ? 'on' : 'off'} (${COLLECT_SOURCE[c.source]})`);
+        return;
+      }
+      if (state !== 'on' && state !== 'off') fail(`Unknown state "${state}". Use: specship telemetry collect on | off`);
+      const { isAgentShell } = await import('../activation/hook-output');
+      if (isAgentShell()) {
+        fail('specship telemetry collect refused: it is running inside a coding agent\'s shell. Telemetry is the developer\'s to configure: they run `specship telemetry collect ' + state + '` in their own terminal.');
+      }
+      const file = setCollection(state === 'on');
+      const after = collectionState();
+      console.log(`Telemetry collection ${state} (${file}).`);
+      if (after.source === 'env' && after.enabled !== (state === 'on')) {
+        console.log(`SPECSHIP_TELEMETRY_COLLECT is set in this shell and decides for now: collection is ${after.enabled ? 'on' : 'off'}.`);
       }
     });
 
@@ -197,6 +270,7 @@ export function registerTelemetryCommand(program: Command): void {
         const r = await flushOutbox({ db: store.conn.getDb(), projectRoot: store.projectRoot, config, force: !opts.auto });
         ok = r.ok;
         if (opts.json) console.log(JSON.stringify(r, null, 2));
+        else if (r.failure === 'collection-off') console.log(`${r.error} ${r.pending} event(s) stay queued.`);
         else if (r.ok) {
           console.log(
             `sent ${r.sent} · already there ${r.duplicates} · rejected ${r.rejected} · withheld ${r.withheld} · still queued ${r.pending} (level ${r.level})`,

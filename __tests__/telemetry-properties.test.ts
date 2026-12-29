@@ -8,6 +8,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   MAX_STRING_LENGTH,
+  MAX_TEXT_LENGTH,
   TELEMETRY_SCHEMAS,
   sanitizePayload,
   type FieldType,
@@ -25,6 +26,8 @@ const fieldsOf = (name: string): SchemaFields => TELEMETRY_SCHEMAS[name]!.fields
 function conforms(fields: SchemaFields, value: Record<string, unknown>): boolean {
   const ok = (t: FieldType, v: unknown): boolean => {
     if (t === 'string') return typeof v === 'string' && v.length <= MAX_STRING_LENGTH;
+    // The amended P1: `text` (only in specship.text/1) keeps up to 32,768 characters (REQ-DEVPORTAL-006).
+    if (t === 'text') return typeof v === 'string' && v.length <= MAX_TEXT_LENGTH;
     if (t === 'number') return typeof v === 'number' && Number.isFinite(v);
     if (t === 'integer') return typeof v === 'number' && Number.isInteger(v);
     if (t === 'boolean') return typeof v === 'boolean';
@@ -44,6 +47,8 @@ function looseJson(fields: SchemaFields, depth: number): fc.Arbitrary<Record<str
     fc.string({ maxLength: 400 }),
     // Strings either side of the 256-character bound, so the cap is exercised.
     fc.string({ minLength: 250, maxLength: 400 }),
+    // And either side of the 32,768-character text bound.
+    fc.constantFrom('x'.repeat(MAX_TEXT_LENGTH), 'x'.repeat(MAX_TEXT_LENGTH + 1)),
     fc.integer({ min: -1e9, max: 1e9 }),
     fc.double(),
     fc.boolean(),
@@ -63,6 +68,7 @@ function looseJson(fields: SchemaFields, depth: number): fc.Arbitrary<Record<str
 /** A payload built only from declared fields with in-bound values. */
 function wellTyped(t: FieldType, depth = 3): fc.Arbitrary<unknown> {
   if (t === 'string') return fc.string({ maxLength: MAX_STRING_LENGTH });
+  if (t === 'text') return fc.oneof(fc.string({ maxLength: 400 }), fc.constant('y'.repeat(MAX_TEXT_LENGTH)));
   if (t === 'number') return fc.double({ noNaN: true, noDefaultInfinity: true });
   if (t === 'integer') return fc.integer({ min: -1e9, max: 1e9 });
   if (t === 'boolean') return fc.boolean();

@@ -138,8 +138,12 @@ describe('REQ-DOMAIN-005 — no new MCP tool; instructions pointer present', () 
     // + 8 tools that replace shell commands (git branch / sync / stash / unstage,
     //   gradle_run, npm_install, toolchain, port_info — SHELL-DOC)
     // + 1 tool for commands the developer declared (specship_yolo_cmd_run,
-    //   listed only when some are declared — CMD-DOC) = 73.
-    expect(tools.length).toBe(73);
+    //   listed only when some are declared — CMD-DOC)
+    // + 2 test tools (specship_yolo_mvn_test / _gradle_test — REQ-BUILD-017/018)
+    // + 11 SpecShip CLI tools (specship_help, _work, _start, _sync, _lint, _ready,
+    //   _postcheck, _check, _coverage, _verify, _cli_run — CLITOOLS-DOC)
+    // + 3 batch tools (specship_read, _edit, _steps — BATCH-DOC) = 89.
+    expect(tools.length).toBe(89);
     expect(tools.some((t) => /design/i.test(t.name))).toBe(false);
     expect(tools.some((t) => /domain/i.test(t.name))).toBe(false);
   });

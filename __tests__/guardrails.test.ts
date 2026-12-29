@@ -144,7 +144,7 @@ function reqGuard003A2(): void {
 }
 
 function reqGuard003A3(): void {
-  for (const cmd of ['git status', 'git log --oneline', 'npm test', 'specship work', 'echo "git push is denied"']) {
+  for (const cmd of ['git status', 'git log --oneline', 'npm test', 'specship --version', 'specship install', 'echo "git push is denied"']) {
     expect(decideShell(cmd).allow, cmd).toBe(true);
   }
 }

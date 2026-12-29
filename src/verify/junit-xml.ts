@@ -40,6 +40,7 @@ interface OpenCase {
   attrs: Record<string, string>;
   status: ReportedTestCase['status'];
   failureMessage?: string;
+  failureKind?: 'failure' | 'error';
   /** Collecting the body text of a failure/error element. */
   inFailure: boolean;
   failureBody: string;
@@ -76,6 +77,7 @@ export function parseJunitXmlReport(raw: string, files: ProjectFiles, origin = '
       fullName: classname ? `${classname}.${name}` : name,
       status: c.status,
       ...(c.failureMessage ? { failureMessage: c.failureMessage } : {}),
+      ...(c.failureKind ? { failureKind: c.failureKind } : {}),
     });
   };
 
@@ -116,6 +118,7 @@ export function parseJunitXmlReport(raw: string, files: ProjectFiles, origin = '
         continue;
       }
       open.status = 'failed';
+      if (!open.failureKind) open.failureKind = local;
       const a = parseAttrs(attrSrc ?? '');
       open.failureMessage = a.message || a.type || undefined;
       open.failureBody = '';

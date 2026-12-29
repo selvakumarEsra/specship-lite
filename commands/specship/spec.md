@@ -1,10 +1,14 @@
 ---
 description: Intent door — view, list, capture or review ideas, author, fast-path, implement, review, or extend a spec. No arg = the spec funnel; a SPEC_ID = that spec's detail; `idea`/`ideas`/`list`/`new`/`fast`/`design`/`implement`/`review`/`triage`/`behaviour`/`domain` run the matching flow.
 argument-hint: "<SPEC_ID> | idea <one-liner> | ideas | list | new <desc> | fast <desc> | implement <ID> | review <ID> | triage <prompt> | behaviour <ID> | domain"
-allowed-tools: Read, Edit, Write, Bash, mcp__specship__specship_spec, mcp__specship__specship_node, mcp__specship__specship_explore, mcp__specship__specship_search, mcp__specship__specship_link_assert, mcp__specship__specship_link_verify, mcp__specship__specship_drifted
+allowed-tools: Read, Edit, Write, Bash, mcp__specship__specship_sync, mcp__specship__specship_lint, mcp__specship__specship_cli_run, mcp__specship__specship_spec, mcp__specship__specship_node, mcp__specship__specship_explore, mcp__specship__specship_search, mcp__specship__specship_link_assert, mcp__specship__specship_link_verify, mcp__specship__specship_drifted, mcp__specship__specship_read, mcp__specship__specship_edit, mcp__specship__specship_steps
 ---
 
 # SpecShip Spec: `$ARGUMENTS`
+
+> **Fewer approvals.** Read every file you need in one `mcp__specship__specship_read`
+> call and make all the edits of a step in one `mcp__specship__specship_edit` call —
+> never one file per call. Each call may be a confirmation the developer gives.
 
 The **intent door** — one entry for the whole spec lifecycle. Route on the first
 token of `$ARGUMENTS`; everything the old `ss-spec*` / `ss-implement` / `ss-triage`
@@ -42,12 +46,13 @@ lost.
   written spec points back at the brief. Plain text still opens a blank
   interview — the seeded path is additive.
 - **`fast <description>`** → the **fast-path** (see below).
-- **`implement <SPEC_ID>`** → run the bundled workflow:
-  `specship workflow run spec-implement --input SPEC_ID=<ID>` (plan → approve →
+- **`implement <SPEC_ID>`** → run the bundled workflow: call `mcp__specship__specship_cli_run`
+  with `{command: "workflow", args: ["run", "spec-implement", "--input", "SPEC_ID=<ID>"]}`
+  — it starts in the background and returns the run id (plan → approve →
   implement → verify → link, in an isolated worktree). **If the session is in
   plan mode, exit it first** (present the spec + the workflow's own gates as
   the plan) — the spec IS the plan, the workflow carries its own plan→approve
-  gate, and plan mode blocks the `specship workflow run` launch
+  gate, and plan mode blocks the workflow launch
   (REQ-DOORS-007). **On a JIRA-bound repo, first pass the Board-first anchor
   gate** (see below) — the resolved issue key is attached to the run as
   `jira: <KEY>` in the spec frontmatter.
@@ -123,7 +128,7 @@ Steps:
    ```
    There is **no `spec:` key** — a brief without one reconciles to the `idea`
    state, so it indexes as an `idea`-state `brief:<slug>` on the next sync (A1).
-6. **Sync + confirm (A2).** Run `specship sync`, then print exactly **one**
+6. **Sync + confirm (A2).** Call `mcp__specship__specship_sync`, then print exactly **one**
    confirmation line naming the brief — e.g. `Parked as brief:<slug>.` — and
    return to the interrupted work. Ask nothing.
 
@@ -201,7 +206,7 @@ the write (step 3) the spec points back at the brief so the funnel promotes it.
    `specs/<slug>.md` names `<brief-slug>/brief.md` (A2). After the step-4 sync,
    the funnel's brief↔spec reconciliation flips that brief to `specified` and it
    drops out of the `ideas` view automatically — no extra bookkeeping.
-4. **Sync + review:** `specship sync`, then run the shared **Post-write review**
+4. **Sync + review:** call `mcp__specship__specship_sync`, then run the shared **Post-write review**
    (see below) — it is automatic, not optional. Then hand off with
    `/specship:spec implement <ID>`.
 
@@ -211,7 +216,7 @@ environment, prefer it; this inline flow is the always-present fallback.)
 ## Review (`review <SPEC_ID>`)
 
 Read-only — do NOT modify the file. Fetch the spec (`specship_spec`), verify each
-`implementations:` path exists (`specship_node`), run `specship lint` on the
+`implementations:` path exists (`specship_node`), run `mcp__specship__specship_lint` on the
 spec's file for the mechanical half, then walk the rubric and output
 a numbered findings list grouped **STRUCTURAL** (the lint's findings: embedded id
 markers, no stranded ids, unique ids, valid frontmatter, valid
@@ -224,17 +229,16 @@ stale `[needs review]`/TODO). End with a one-line verdict.
 ## Post-write review (automatic, every authoring path)
 
 The uniform review backstop — **no spec reaches disk unreviewed**. After **any**
-authoring path (`new`, `fast`) has written and `specship sync`-ed a
-spec, run the same rubric pass automatically. This is not a separate interview
+authoring path (`new`, `fast`) has written a spec and synced it with
+`mcp__specship__specship_sync`, run the same rubric pass automatically. This is not a separate interview
 and not the opt-in `review <SPEC_ID>` route; it always runs, once, on the
 just-written spec:
 
-1. **Run `specship lint <path-to-the-new-spec>`** — the structural pass is
+1. **Call `mcp__specship__specship_lint` with `{paths: ["<path-to-the-new-spec>"]}`** — the structural pass is
    mechanical, not a mental scan (REQ-AUTHG-003.A1). It reports duplicate ids,
    headings with no id marker, `.A<N>` ids whose parent requirement is missing,
    requirements with zero acceptance criteria, bare-path link bullets, and
-   leftover `[needs review]` markers. Add `--json` when you want to act on the
-   findings programmatically.
+   leftover `[needs review]` markers. The tool returns the findings as JSON.
 2. **Every error-severity lint finding is structural: fix it or block.** Fix
    automatically where the fix is unambiguous (id markers, frontmatter, a
    `path:Symbol` bullet that lost its symbol), then re-run the lint and
@@ -330,7 +334,7 @@ gap-question interview (REQ-DOORS-002):
    RFC-2119 keyword per requirement, `## Acceptance` with `.A<N>` bullets (happy +
    failure). Pick sensible defaults instead of asking; mark only genuinely
    unknowable points `[needs review]`, and only in a requirement's prose —
-   never inside an acceptance bullet, where `specship lint` treats the marker
+   never inside an acceptance bullet, where the spec lint treats the marker
    as an error (an unresolved criterion cannot be verified). Include both link
    blocks —
    `implementations:` for the code and `verifies:` for the test evidence, each a
@@ -340,7 +344,7 @@ gap-question interview (REQ-DOORS-002):
    to skip it. If the tests aren't written yet, omit the block and name the gap
    in the hand-off line — never leave test evidence silently missing.
 4. `Write` it to `specs/<slug>.md` and tell the user the path.
-5. `specship sync`, then run the shared **Post-write review** (below) — it is
+5. Call `mcp__specship__specship_sync`, then run the shared **Post-write review** (below) — it is
    part of the single guided step, so speed doesn't skip the backstop. Then hand
    off with `/specship:spec implement <ID>` when ready.
 
@@ -395,11 +399,11 @@ fail→broken; a suite that can't run is reported unrun, never marked broken).
 
 ## Domain fact (`domain`)
 
-Run `specship domain-gaps --json` for the real undocumented entities/specs, ask
+Call `mcp__specship__specship_cli_run` with `{command: "domain-gaps", args: ["--json"]}` for the real undocumented entities/specs, ask
 targeted per-type questions, and **only on explicit confirmation** `Write` a
 `domain`-kind fact under `specs/domain/` (frontmatter `id: DOM-<AREA>-NNN`,
 `type:` one of term/rule/decision/constraint, linked via `depends_on`/`parent_id`).
-Then `specship sync`.
+Then call `mcp__specship__specship_sync`.
 
 ## Board-first anchor gate (REQ-JIRATEAM-007)
 
@@ -419,8 +423,8 @@ Steps for the gate:
    `jira: <KEY>` (if not already present) and pass it into the existing
    pick→spec→implement pipeline.
 4. **`refused`** → print the tool's refusal verbatim (it already lists the
-   pickable epic-scoped work when applicable) and **exit** — do not run
-   `specship workflow run`. The fix is named (either `jira.epicKey` in
+   pickable epic-scoped work when applicable) and **exit** — do not start
+   the workflow. The fix is named (either `jira.epicKey` in
    `specship.config.json` or a `specship_jira_pick <KEY>`).
 
 **CI-publish repos (REQ-MULTIDEV-005).** When `specship.config.json` sets

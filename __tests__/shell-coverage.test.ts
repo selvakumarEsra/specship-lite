@@ -101,8 +101,11 @@ async function reqShell001A2(): Promise<void> {
     ['git restore --staged src/a.ts', 'specship_yolo_git_unstage'],
     ['git remote -v', 'specship_yolo_git_raw'],
     ['mvn clean install', 'specship_yolo_mvn_run'],
-    ['./mvnw test', 'specship_yolo_mvn_run'],
-    ['.\\mvnw.cmd -pl staticdata test', 'specship_yolo_mvn_run'],
+    ['./mvnw test', 'specship_yolo_mvn_test'], // REQ-BUILD-017.A6
+    ['.\\mvnw.cmd -pl staticdata test', 'specship_yolo_mvn_test'],
+    ['mvn test-compile', 'specship_yolo_mvn_run'],
+    ['mvn package -DskipTests', 'specship_yolo_mvn_run'],
+    ['./gradlew test', 'specship_yolo_gradle_test'], // REQ-BUILD-018.A4
     ['./gradlew build', 'specship_yolo_gradle_run'],
     ['npm ci', 'specship_yolo_npm_install'],
     ['npm install', 'specship_yolo_npm_install'],
