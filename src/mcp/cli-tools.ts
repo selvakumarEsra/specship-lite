@@ -89,6 +89,8 @@ export const CLI_RUN_ALLOWLIST: Readonly<Record<string, RunRule>> = Object.freez
   index: {}, maintainability: {}, fitness: {}, affected: {}, suppressions: {}, diagram: {},
   'domain-gaps': {}, pulse: {}, unlock: {}, cheatsheet: {}, 'starter-prompt': {},
   'plan-scope': {}, evidence: {}, stack: {}, baseline: {}, ingest: {}, reflect: {}, doctor: {},
+  // BATCH-DOC REQ-BATCH-006: reads the agent's own session files; changes nothing.
+  prompts: {},
   memory: { subs: ['capture', 'list'] },
   properties: { subs: ['harvest', 'prompt', 'ledger', 'check'] },
   knowledge: { subs: ['stale', 'check', 'proposals', 'apply', 'reject'] },

@@ -5494,6 +5494,24 @@ jira
  * specship-telemetry MCP server and the reference backend.
  */
 registerTelemetryCommand(program);
+
+// BATCH-DOC REQ-BATCH-006: confirmations per agent session.
+program
+  .command('prompts')
+  .description("How many confirmations the agent's recent sessions needed, and how many were batches")
+  .option('-p, --path <path>', 'Project path')
+  .option('-n, --sessions <n>', 'How many recent sessions (default 10)', '10')
+  .option('--transcript <file...>', 'Report on these session files instead')
+  .option('-j, --json', 'Output as JSON')
+  .action(async (opts: { path?: string; sessions: string; transcript?: string[]; json?: boolean }) => {
+    const { projectSessionFiles, promptReport, renderPromptReport } = await import('../analytics/prompt-report');
+    const { findNearestSpecShipRoot } = await import('../directory');
+    const root = findNearestSpecShipRoot(path.resolve(opts.path ?? process.cwd())) ?? path.resolve(opts.path ?? process.cwd());
+    const n = Math.max(1, Number.parseInt(opts.sessions, 10) || 10);
+    const files = opts.transcript?.length ? opts.transcript.map((f) => path.resolve(f)) : projectSessionFiles(root, n);
+    const report = promptReport(files);
+    console.log(opts.json ? JSON.stringify(report, null, 2) : renderPromptReport(report));
+  });
 registerNexusCommand(program);
 registerBaselineCommand(program);
 // Phase 6: connectors, the four commands' CLI and the guard hooks (CONN-DOC, GATE-DOC, GUARD-DOC).

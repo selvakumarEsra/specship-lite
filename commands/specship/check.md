@@ -1,10 +1,14 @@
 ---
 description: Gate & health door — run the enforcement gate, review the drift queue, repair a drifted/broken/orphaned link, see code-health, or review CLAUDE.md governance findings. No arg = the gate; `drifted`/`fix`/`relink`/`health`/`claudemd` run the matching flow.
 argument-hint: "(no arg = gate) | drifted | fix <SPEC_ID> | relink <SPEC_ID> | health | claudemd"
-allowed-tools: Read, mcp__specship__specship_check, mcp__specship__specship_cli_run, mcp__specship__specship_drifted, mcp__specship__specship_spec, mcp__specship__specship_link_verify
+allowed-tools: Read, mcp__specship__specship_check, mcp__specship__specship_cli_run, mcp__specship__specship_drifted, mcp__specship__specship_spec, mcp__specship__specship_link_verify, mcp__specship__specship_read
 ---
 
 # SpecShip Check: `$ARGUMENTS`
+
+> **Fewer approvals.** Read every file you need in one `mcp__specship__specship_read`
+> call and make all the edits of a step in one `mcp__specship__specship_edit` call —
+> never one file per call. Each call may be a confirmation the developer gives.
 
 The **gate & health door** — verify intent against code and keep the spec↔code
 links honest. Route on the first token of `$ARGUMENTS`.

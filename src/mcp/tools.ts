@@ -604,6 +604,7 @@ import {
 import { gitReadToolDefinitions, gitWriteToolDefinitions, handleGitRead, handleGitWrite } from './git-tools';
 import { buildToolDefinitions, handleBuildTool } from './build-tools';
 import { CLI_TOOL_DEFINITIONS, handleCliTool } from './cli-tools';
+import { BATCH_TOOL_DEFINITIONS, handleBatchTool } from './batch-tools';
 import { serviceToolDefinitions, handleServiceTool } from './service-tools';
 import { commandToolDefinition, handleCommandRun, watchCommandTools, withCommandTools, COMMAND_TOOL_NAME } from './command-tools';
 import {
@@ -821,6 +822,7 @@ export const tools: ToolDefinition[] = [
   // SpecShip's own CLI as tools (CLITOOLS-DOC): the agent calls these
   // instead of running `specship …` in the shell.
   ...CLI_TOOL_DEFINITIONS,
+  ...BATCH_TOOL_DEFINITIONS,
   // Yolo service tools (SVC-DOC): run, call and inspect local services.
   ...serviceToolDefinitions,
   // Commands the developer declared (CMD-DOC): one tool whose definition
@@ -1663,6 +1665,18 @@ export class ToolHandler {
         case 'specship_verify':
         case 'specship_cli_run':
           return await handleCliTool(toolName, args, this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd());
+        // Batch tools (BATCH-DOC): one approval per batch. A step runs through
+        // execute(), so every step keeps its own gates and is recorded on its own.
+        case 'specship_read':
+        case 'specship_edit':
+        case 'specship_steps':
+          return await handleBatchTool(
+            toolName,
+            args,
+            this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd(),
+            (tool, a) => this.execute(tool, a),
+            new Set([...tools.map((t) => t.name), COMMAND_TOOL_NAME]),
+          );
         // Declared commands (REQ-CMD-005): the config is read on each call.
         case COMMAND_TOOL_NAME:
           return await handleCommandRun(args, this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd());

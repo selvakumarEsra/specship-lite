@@ -426,6 +426,20 @@ export interface GeminiTurnToolCall {
   status: string | null;
   args: Record<string, unknown> | null;
   ts: number;
+  /** The tool's recorded output or error text (first 2,000 characters); null when absent. */
+  resultText?: string | null;
+}
+
+/** The output or error text of a recorded tool result (`[{functionResponse: {response}}]`). */
+function resultTextOf(result: unknown): string | null {
+  const parts = Array.isArray(result) ? result : [result];
+  const out: string[] = [];
+  for (const r of parts) {
+    const resp = isRec(r) && isRec(r['functionResponse']) ? (r['functionResponse'] as Rec)['response'] : undefined;
+    if (!isRec(resp)) continue;
+    for (const k of ['output', 'error']) if (typeof resp[k] === 'string') out.push(resp[k] as string);
+  }
+  return out.length ? out.join('\n').slice(0, 2000) : null;
 }
 
 /** One turn: a real user prompt and everything the agent did for it. */
@@ -537,6 +551,7 @@ export function readGeminiTurns(text: string): GeminiTurns | null {
         status: strProp(c, 'status') ?? null,
         args: isRec(c['args']) ? (c['args'] as Record<string, unknown>) : null,
         ts: cts,
+        resultText: resultTextOf(c['result']),
       });
     });
   }

@@ -98,6 +98,8 @@ export const ReadOnlySpecShipTools: readonly string[] = Object.freeze([
   // SpecShip CLI tools that only read (REQ-CLITOOLS-005). specship_work is
   // not here: the policy is per tool and its reset action changes the state.
   'specship_help',
+  // BATCH-DOC: reads files inside the project only, credential files refused (G12).
+  'specship_read',
   'specship_lint',
   'specship_ready',
   'specship_postcheck',

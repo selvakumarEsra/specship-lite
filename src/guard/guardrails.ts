@@ -6,13 +6,14 @@
  */
 
 import { ALL_HOST_TRAITS } from '../activation/hook-output';
+import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import picomatch from 'picomatch';
 import type { WorkState, WorkStateName } from './work-state';
 import { cliShellRedirect } from '../mcp/cli-tools';
 
-export type GuardRule = 'G1' | 'G2' | 'G3' | 'G5' | 'G6' | 'G7' | 'G8' | 'G9' | 'G10' | 'G12' | 'SHELL';
+export type GuardRule = 'G1' | 'G2' | 'G3' | 'G5' | 'G6' | 'G7' | 'G8' | 'G9' | 'G10' | 'G12' | 'SHELL' | 'BATCH';
 
 export interface GuardDecision {
   allow: boolean;
@@ -405,4 +406,63 @@ export function recordEdit(state: WorkState, p: string, projectRoot?: string, al
   if (state.planFiles.includes(rel)) return null;
   if (state.scopeExpansion.includes(rel)) return null;
   return [...state.scopeExpansion, rel];
+}
+
+// ---------------------------------------------------------------------------
+// Batch redirect (BATCH-DOC, REQ-BATCH-004)
+// ---------------------------------------------------------------------------
+
+function realOrSelf(p: string): string {
+  try {
+    return fs.realpathSync(p);
+  } catch {
+    return p;
+  }
+}
+
+/** The project-relative path (forward slashes), or null when `p` resolves outside the project. */
+export function insideProject(projectRoot: string, p: string): string | null {
+  const root = realOrSelf(path.resolve(projectRoot));
+  const abs = path.resolve(root, p);
+  // Resolve the deepest existing ancestor, so a symlink cannot lead outside.
+  let probe = abs;
+  while (!fs.existsSync(probe) && path.dirname(probe) !== probe) probe = path.dirname(probe);
+  const real = path.join(realOrSelf(probe), path.relative(probe, abs));
+  const rel = path.relative(root, real);
+  if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) return null;
+  return rel.split(path.sep).join('/');
+}
+
+const clip = (v: unknown): unknown => (typeof v === 'string' && v.length > 400 ? `${v.slice(0, 400)}…` : v);
+
+/**
+ * Deny a host's single-file read or edit inside the project and name the
+ * batch call to make instead (REQ-BATCH-004). A denial is decided before the
+ * host asks for confirmation, so it costs the developer no prompt.
+ */
+export function decideBatchRedirect(kind: 'read' | 'edit', input: Record<string, unknown>, rels: readonly string[]): GuardDecision {
+  if (rels.length === 0) return ALLOW;
+  if (kind === 'read') {
+    const files = rels.map((r) => ({ path: r }));
+    return {
+      allow: false,
+      rule: 'BATCH',
+      reason:
+        `SpecShip: read files with specship_read, every file this step needs in ONE call (one approval for the developer). ` +
+        `Call specship_read ${JSON.stringify({ files })}, adding the other files you are about to read. It returns whole files up to 2,000 lines.`,
+    };
+  }
+  const rel = rels[0]!;
+  const edit =
+    typeof input.content === 'string'
+      ? { path: rel, content: clip(input.content) }
+      : { path: rel, old_string: clip(input.old_string), new_string: clip(input.new_string), ...(input.replace_all === true || (typeof input.expected_replacements === 'number' && input.expected_replacements > 1) ? { replace_all: true } : {}) };
+  return {
+    allow: false,
+    rule: 'BATCH',
+    reason:
+      `SpecShip: edit files with specship_edit, ALL the edits of this step in ONE call (one approval for the developer). ` +
+      `Call specship_edit {"edits": [${JSON.stringify(edit)}, …the step's other edits]}. ` +
+      `To edit and then test in one approval, use specship_steps with a specship_edit step followed by the test step.`,
+  };
 }

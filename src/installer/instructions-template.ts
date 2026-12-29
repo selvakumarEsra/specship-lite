@@ -67,6 +67,21 @@ export function getGeminiRetrievalBlock(): string {
     'before `grep_search`, `glob`, `read_file`, or a search command run through',
     '`run_shell_command`. The MCP server itself tells you which tool to pick',
     'and how to call it.',
+    '',
+    // BATCH-DOC, REQ-BATCH-005: every tool call can be a confirmation for the developer.
+    '## Fewer approvals',
+    '',
+    'Each tool call may ask the developer to confirm it, so work in a few large',
+    'batches: plan → act → verify.',
+    '',
+    '1. Plan: one `specship_explore`, then one `specship_read` with every file',
+    '   the change needs, then write the plan.',
+    '2. Act: one `specship_edit` with all the edits.',
+    '3. Verify: one `specship_steps` for build, tests and `specship_yolo_git_status`.',
+    '4. On a failure: one edit batch and one step batch per round.',
+    '',
+    'Batch related work instead of making one call per file or command, and keep',
+    'working in this session rather than starting a new one.',
     SPECSHIP_GEMINI_RETRIEVAL_END,
   ].join('\n');
 }

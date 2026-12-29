@@ -28,6 +28,13 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - **Authoring:** new spec documents and requirements carry their criteria counts and git author; the daily inventory counts documents, criteria and ideas.
   - **Activity:** turns carry start, end and the wait before; sessions carry active time; each terminal `specship` command is recorded as `specship.cli/1` (command path, duration, exit code — never its arguments).
 - **Telemetry collection switch (COLLECT-DOC, REQ-COLLECT-001/002).** `specship telemetry collect off` stops every capture and send on this machine; `on` turns it back on, and events queued before are sent then. `SPECSHIP_TELEMETRY_COLLECT=0|1` overrides it for one process. On by default; `install`/`update` keep the setting; `telemetry status` shows it. The agent cannot change it.
+- **Far fewer approval prompts under a no-auto-approve policy (BATCH-DOC, REQ-BATCH-001..006).** Every action still gets a human confirmation, but one confirmation now covers a whole visible batch:
+  - `specship_read` reads up to 30 whole files (2,000 lines each, 400 KB in all) in one call.
+  - `specship_edit` applies edits across up to 30 files in one call. It checks the whole batch first and writes all or nothing, under the same guards as the agent's own edits, and returns a diff per file.
+  - `specship_steps` runs up to 15 SpecShip tool calls in order (e.g. edit → test → git status), stopping at the first failure. Each step keeps its own refusals.
+  - The guard hook redirects Gemini's single-file `read_file`, `read_many_files`, `replace` and `write_file` inside the project to the batch tools before Gemini asks, at no prompt cost. `guard.batchRedirect: false` in `specship.config.json` turns it off.
+  - GEMINI.md, the server instructions and `/specship:spec|start|check` teach plan → act → verify: one explore, one read batch, one edit batch, one step batch.
+  - `specship prompts` counts the confirmations each recent session needed, and how many were batches.
 
 ## [0.33.0] - 2026-12-29
 

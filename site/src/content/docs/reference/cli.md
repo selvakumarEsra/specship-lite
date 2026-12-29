@@ -66,6 +66,7 @@ description: Every SpecShip command and the flags it accepts.
 | `specship jira release <version>` | Set <version> as fixVersion on JIRA issues (creating the project version if missing) with a shipped-in comment. |
 | `specship jira regression-pack` | Generate / refresh the SpecShip Regression Pack in the bound JIRA project. |
 | `specship jira regression-record` | Record a regression pack case result (REQ-JIRAREG-005). |
+| `specship prompts` | How many confirmations the agent's recent sessions needed, and how many were batches |
 | `specship telemetry` | Quality reports and usage events: queue locally, preview, and send to your metrics backend. |
 | `specship telemetry emit <schema>` | Queue one telemetry event (e.g. specship.stage/1) from a hook or workflow step; sends nothing |
 | `specship telemetry hook` | Agent-session capture hook (reads the hook's JSON on stdin; records events, never blocks the agent) |

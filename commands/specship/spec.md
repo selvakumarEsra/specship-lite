@@ -1,10 +1,14 @@
 ---
 description: Intent door — view, list, capture or review ideas, author, fast-path, implement, review, or extend a spec. No arg = the spec funnel; a SPEC_ID = that spec's detail; `idea`/`ideas`/`list`/`new`/`fast`/`design`/`implement`/`review`/`triage`/`behaviour`/`domain` run the matching flow.
 argument-hint: "<SPEC_ID> | idea <one-liner> | ideas | list | new <desc> | fast <desc> | implement <ID> | review <ID> | triage <prompt> | behaviour <ID> | domain"
-allowed-tools: Read, Edit, Write, Bash, mcp__specship__specship_sync, mcp__specship__specship_lint, mcp__specship__specship_cli_run, mcp__specship__specship_spec, mcp__specship__specship_node, mcp__specship__specship_explore, mcp__specship__specship_search, mcp__specship__specship_link_assert, mcp__specship__specship_link_verify, mcp__specship__specship_drifted
+allowed-tools: Read, Edit, Write, Bash, mcp__specship__specship_sync, mcp__specship__specship_lint, mcp__specship__specship_cli_run, mcp__specship__specship_spec, mcp__specship__specship_node, mcp__specship__specship_explore, mcp__specship__specship_search, mcp__specship__specship_link_assert, mcp__specship__specship_link_verify, mcp__specship__specship_drifted, mcp__specship__specship_read, mcp__specship__specship_edit, mcp__specship__specship_steps
 ---
 
 # SpecShip Spec: `$ARGUMENTS`
+
+> **Fewer approvals.** Read every file you need in one `mcp__specship__specship_read`
+> call and make all the edits of a step in one `mcp__specship__specship_edit` call —
+> never one file per call. Each call may be a confirmation the developer gives.
 
 The **intent door** — one entry for the whole spec lifecycle. Route on the first
 token of `$ARGUMENTS`; everything the old `ss-spec*` / `ss-implement` / `ss-triage`

@@ -1,10 +1,14 @@
 ---
 description: Start a ticket — fetch the Jira issue (or take a description), open it into the "speccing" state, draft the spec and run the spec gate. Approval 1 is given by the developer in their terminal.
 argument-hint: "<JIRA-KEY> | <one-line description>"
-allowed-tools: Read, Write, Edit, mcp__specship__specship_start, mcp__specship__specship_ready, mcp__specship__specship_spec, mcp__specship__specship_explore
+allowed-tools: Read, Write, Edit, mcp__specship__specship_start, mcp__specship__specship_ready, mcp__specship__specship_spec, mcp__specship__specship_explore, mcp__specship__specship_read, mcp__specship__specship_edit
 ---
 
 # SpecShip Start: `$ARGUMENTS`
+
+> **Fewer approvals.** Read every file you need in one `mcp__specship__specship_read`
+> call and make all the edits of a step in one `mcp__specship__specship_edit` call —
+> never one file per call. Each call may be a confirmation the developer gives.
 
 Stages 1 to 4 of the enterprise workflow. The CLI owns the state; you only
 draft the spec.

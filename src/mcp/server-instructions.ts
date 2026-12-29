@@ -94,6 +94,19 @@ const DEFAULT_HOST_VOCAB: InstructionVocab = vocabForHost(DEFAULT_HOST_TRAITS);
 
 /** Shell commands and the tools that replace them (REQ-SHELL-003). */
 const SHELL_SECTION = shellInstructionsSection();
+/** BATCH-DOC, REQ-BATCH-005: plan first, then act in few, large batches. */
+const BATCH_SECTION = [
+  '## Fewer approvals — plan, then act in batches',
+  '',
+  'Every tool call may be a confirmation the developer has to give. Keep them few:',
+  '',
+  '1. **Plan:** one `specship_explore` call to find the code; one `specship_read` call with every file the change needs (whole files, up to 30); then write the plan.',
+  '2. **Act:** one `specship_edit` call with all the edits, across files. It is checked in full and writes all or nothing.',
+  '3. **Verify:** one `specship_steps` call: build, tests, `specship_yolo_git_status`, in order.',
+  '4. **Fix:** on a failure, one edit batch and one step batch per round — or one `specship_steps` whose first step is the `specship_edit`.',
+  '',
+  'Never read or edit one file per call: single-file reads and edits inside the project are redirected to these tools. Group related commands; stay in the same session instead of starting a new one.',
+].join('\n');
 
 const fullInstructions = (v: InstructionVocab): string => `# Specship — code intelligence over an indexed knowledge graph
 
@@ -171,6 +184,8 @@ Any request about the user's JIRA issues/tasks/tickets goes to these tools by de
 - Cross-file resolution is best-effort name matching; ambiguous calls may return multiple candidates.
 - No live correctness validation — that's still the TypeScript compiler / test suite / linter's job. Specship supplements those with structural context they don't have.
 
+${BATCH_SECTION}
+
 ${SHELL_SECTION}
 `;
 
@@ -212,6 +227,8 @@ ${v.sweepTools} sweep. One call is usually the whole answer.
 - Don't chain \`specship_search\` + \`specship_node\` to understand an area — one \`specship_explore\` covers it.
 - If a response opens with a ⚠️ staleness banner, ${v.readOnlyListed} it lists; everything else is fresh.
 - If a tool says the project isn't initialized, offer to run \`specship init -i\`.
+
+${BATCH_SECTION}
 
 ${SHELL_SECTION}
 `;
