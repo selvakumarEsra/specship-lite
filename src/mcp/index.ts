@@ -301,11 +301,14 @@ export class MCPServer {
       this.session.stop();
       this.session = null;
     }
-    if (this.engine) {
-      this.engine.stop();
-      this.engine = null;
-    }
-    process.exit(0);
+    const engine = this.engine;
+    this.engine = null;
+    if (!engine) process.exit(0);
+    // One last telemetry send, bounded to 2 s (REQ-DEVPORTAL-011), then exit.
+    void engine.flushTelemetry().finally(() => {
+      engine.stop();
+      process.exit(0);
+    });
   }
 
   /** Single-process stdio MCP session — the pre-issue-#411 code path. */

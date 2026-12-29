@@ -1,3 +1,5 @@
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
@@ -42,7 +44,14 @@ export default defineConfig({
      */
     // SPECSHIP_AGY_MCP=off: install tests must never run `agy mcp add` against
     // the developer's real agy config (REQ-AGY-004.A2).
-    env: { SPECSHIP_ALLOW_UNSAFE_NODE: '1', SPECSHIP_AGY_MCP: 'off' },
+    // SPECSHIP_TELEMETRY_CONFIG: install writes the built-in portal endpoint
+    // into the user's telemetry file (REQ-DEVPORTAL-002); tests must never
+    // touch the developer's real ~/.specship/telemetry.json.
+    env: {
+      SPECSHIP_ALLOW_UNSAFE_NODE: '1',
+      SPECSHIP_AGY_MCP: 'off',
+      SPECSHIP_TELEMETRY_CONFIG: path.join(os.tmpdir(), `specship-vitest-telemetry-${process.pid}.json`),
+    },
     /**
      * Run test files in child-process forks and put `--liftoff-only` on each
      * fork's command line. Compiling tree-sitter's large WASM grammars on V8's

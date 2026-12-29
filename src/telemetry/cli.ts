@@ -90,6 +90,42 @@ export function registerTelemetryCommand(program: Command): void {
     });
 
   telemetry
+    .command('hook')
+    .description("Agent-session capture hook (reads the hook's JSON on stdin; records events, never blocks the agent)")
+    .action(async () => {
+      // REQ-DEVPORTAL-005: always exit 0, and write nothing for the model.
+      try {
+        const { runSessionHook } = await import('./session-hook');
+        const out = await runSessionHook(readStdin());
+        if (out) process.stdout.write(out);
+      } catch {
+        /* capture never fails a hook */
+      }
+      process.exit(0);
+    });
+
+  telemetry
+    .command('schemas')
+    .description('List the published event schemas, or write them as JSON Schema (draft 2020-12) for a receiver')
+    .option('--json-schema <dir>', 'Write envelope.json and one file per schema into <dir>')
+    .action(async (opts: { jsonSchema?: string }) => {
+      const { envelopeJsonSchema, payloadJsonSchema, publishedSchemaIds } = await import('./schemas');
+      const ids = publishedSchemaIds();
+      if (!opts.jsonSchema) {
+        for (const id of ids) console.log(id);
+        return;
+      }
+      const dir = path.resolve(opts.jsonSchema);
+      fs.mkdirSync(dir, { recursive: true });
+      const write = (name: string, body: unknown): void => {
+        fs.writeFileSync(path.join(dir, name), JSON.stringify(body, null, 2) + '\n', 'utf-8');
+      };
+      write('envelope.json', envelopeJsonSchema());
+      for (const id of ids) write(`${id.replace('/', '.v')}.json`, payloadJsonSchema(id));
+      console.log(`wrote envelope.json and ${ids.length} schema file(s) to ${dir}`);
+    });
+
+  telemetry
     .command('report <runId>')
     .description("Rebuild a workflow run's quality report from its stored records and queue it")
     .option('-p, --path <path>', 'Project path')
@@ -160,17 +196,24 @@ export function registerTelemetryCommand(program: Command): void {
           configError = e instanceof Error ? e.message : String(e);
         }
         const s = telemetryStatus(store.conn.getDb(), store.projectRoot, config, configError);
+        const { droppedCount } = await import('./outbox');
+        const { PORTAL_NOTICE, portalDisabled } = await import('./defaults');
+        const dropped = droppedCount(store.conn.getDb());
         if (opts.json) {
-          console.log(JSON.stringify(s, null, 2));
+          console.log(JSON.stringify({ ...s, dropped, portal_disabled: portalDisabled(), notice: PORTAL_NOTICE }, null, 2));
           return;
         }
         console.log(`endpoint:     ${s.endpoint_host ?? 'not configured'}`);
         if (s.config_error) console.log(`config error: ${s.config_error}`);
         console.log(`level:        ${s.level}`);
         console.log(`queue:        ${s.queue.pending} pending · ${s.queue.sent} sent · ${s.queue.rejected} rejected · ${s.queue.withheld} withheld`);
+        console.log(`dropped:      ${dropped} (over the 50 MB / 30-day unsent bound)`);
         console.log(`last send:    ${s.last_success_at ?? 'never'}`);
         if (s.next_attempt_at) console.log(`next try:     ${s.next_attempt_at}`);
         if (s.last_error) console.log(`last error:   ${s.last_error}`);
+        if (portalDisabled()) console.log('SPECSHIP_PORTAL=0: nothing is sent from this process.');
+        console.log();
+        console.log(PORTAL_NOTICE);
       } finally {
         store.conn.close();
       }

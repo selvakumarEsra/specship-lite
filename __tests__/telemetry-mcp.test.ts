@@ -153,7 +153,9 @@ async function reqTelem007A3(): Promise<void> {
   const t = session();
   await tool(t, 'telemetry_report', { run_id: 'run-preview' });
   const preview = (await tool(t, 'telemetry_preview', { run_id: 'run-preview' })).text.split('\n').filter((l) => l.startsWith('{'));
-  expect(preview).toHaveLength(1);
+  // the run's quality report plus its stage events (REQ-DEVPORTAL-008)
+  expect(preview.filter((l) => JSON.parse(l).schema === 'specship.quality/1')).toHaveLength(1);
+  expect(preview.every((l) => JSON.parse(l).run_id === 'run-preview')).toBe(true);
   expect(s.requests.filter((r) => r.method === 'POST')).toHaveLength(0); // preview sends nothing
   await tool(t, 'telemetry_flush');
   const sentLines = s.requests.filter((r) => r.method === 'POST').flatMap((r) => r.body.split('\n').filter(Boolean));
@@ -169,10 +171,12 @@ async function reqTelem007A4(): Promise<void> {
   const t = session();
   const rep = JSON.parse((await tool(t, 'telemetry_report', { run_id: 'run-mcp' })).text);
   expect(rep.event.event_id).toBe(reportEventId('run-mcp'));
-  expect(allEvents(project.conn.getDb()).map((e) => e.eventId)).toEqual([reportEventId('run-mcp')]);
+  const queued = allEvents(project.conn.getDb());
+  expect(queued.filter((e) => e.envelope.schema === 'specship.quality/1').map((e) => e.eventId)).toEqual([reportEventId('run-mcp')]);
+  expect(queued.every((e) => e.runId === 'run-mcp')).toBe(true);
   const fl = JSON.parse((await tool(t, 'telemetry_flush')).text);
-  expect(fl).toMatchObject({ ok: true, sent: 1 });
-  expect(outboxCounts(project.conn.getDb()).sent).toBe(1);
+  expect(fl).toMatchObject({ ok: true, sent: queued.length });
+  expect(outboxCounts(project.conn.getDb()).sent).toBe(queued.length);
 
   // Failures are error results; the session keeps serving.
   const missing = await tool(t, 'telemetry_report', { run_id: 'nope' });

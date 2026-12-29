@@ -19,7 +19,8 @@
     "nexus-tooling.json"
   ],
   "scripts": {
-    "build": "tsc && npm run copy-assets && node scripts/build-gemini-extension.mjs && node -e \"require('fs').chmodSync('dist/bin/specship.js', 0o755)\"",
+    "build": "tsc && npm run copy-assets && node scripts/build-gemini-extension.mjs && node scripts/bake-portal-env.mjs && node -e \"require('fs').chmodSync('dist/bin/specship.js', 0o755)\"",
+    "prepack": "node scripts/bake-portal-env.mjs",
     "build:core": "tsc && npm run copy-assets && node -e \"require('fs').chmodSync('dist/bin/specship.js', 0o755)\"",
     "preuninstall": "node dist/bin/uninstall.js",
     "copy-assets": "node scripts/copy-assets.mjs",

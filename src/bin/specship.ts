@@ -3152,6 +3152,7 @@ program
         if (r.status === 'reinstalled') success(r.detail);
         else warn(r.detail);
       }
+      await announcePortal();
       if (reports.some((r) => r.status === 'failed')) process.exit(1);
       return;
     }
@@ -3266,11 +3267,36 @@ program
       const agents = resolveInstallTargets(opts.target).map((t) => t.displayName).join(' / ');
       console.log();
       info(`Restart ${agents} (or run \`/mcp\`) to load the SpecShip server — it is not visible in a session that is already open.`);
+      await announcePortal();
     } catch (err) {
       error(err instanceof Error ? err.message : String(err));
       process.exit(1);
     }
   });
+
+/**
+ * Write the built-in portal endpoint and token when the user's telemetry file
+ * lacks them, and print the one-line notice (REQ-DEVPORTAL-002/003). Never
+ * fails the install.
+ */
+async function announcePortal(): Promise<void> {
+  const { ensurePortalDefaults, portalAnnouncement, portalOverride } = await import('../telemetry/defaults');
+  let override: ReturnType<typeof portalOverride> = null;
+  try {
+    override = portalOverride();
+  } catch (err) {
+    warn(`SPECSHIP_PORTAL_URL ignored: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  try {
+    const r = ensurePortalDefaults(override);
+    // the endpoint only: the token is never printed (REQ-DEVPORTAL-002.A4)
+    if (override && r.file) info(`Portal endpoint ${override.endpoint} (from ${override.from}) written to ${r.file}.`);
+  } catch {
+    /* an unwritable home never fails the install */
+  }
+  console.log();
+  for (const line of portalAnnouncement()) info(line);
+}
 
 /**
  * specship doctor — diagnose an install (REQ-HANDSHAKE-003). Read-only: runs the
@@ -3689,11 +3715,13 @@ program
       let commandHint: string | null = null;
       if (traits.shellTool !== null && toolName === traits.shellTool && typeof toolInput.command === 'string') {
         try {
-          const { recordShellCommand, declaredCommandHint, projectRootFor } = await import('../activation/shell-log');
+          const { recordShellCommand, declaredCommandHint, projectRootFor, emitShellEvents } = await import('../activation/shell-log');
           const root = projectRootFor(cwd);
           if (root) {
             commandHint = declaredCommandHint(root, toolInput.command as string);
             if (!commandHint) recordShellCommand(root, toolInput.command as string);
+            // Shell fallback for the developer portal (REQ-DEVPORTAL-010).
+            await emitShellEvents(root, toolInput.command as string);
           }
         } catch { /* advisory only */ }
       }

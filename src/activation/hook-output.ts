@@ -299,3 +299,21 @@ export function deriveHostTraits(payload: HookPayload): HostTraits {
 export function detectHookAgent(payload: HookPayload): DetectedAgent {
   return agentFromHookEvent(payload.hookEventName);
 }
+
+/**
+ * The session-capture phase a host hook event stands for (DEVPORTAL-DOC,
+ * REQ-DEVPORTAL-005): Gemini CLI's SessionStart, AfterAgent and SessionEnd.
+ * Null for any other event, so shared code never names a host's events.
+ */
+export function sessionCapturePhase(hookEventName: unknown): 'start' | 'turn' | 'end' | null {
+  switch (hookEventName) {
+    case 'SessionStart':
+      return 'start';
+    case 'AfterAgent':
+      return 'turn';
+    case 'SessionEnd':
+      return 'end';
+    default:
+      return null;
+  }
+}

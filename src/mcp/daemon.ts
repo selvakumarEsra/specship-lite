@@ -40,6 +40,7 @@
  *   - The MCP protocol state machine — that's `./session.ts`.
  */
 
+import { setToolCaptureTransport } from '../telemetry/tool-capture';
 import * as fs from 'fs';
 import * as net from 'net';
 import * as path from 'path';
@@ -111,6 +112,8 @@ export class Daemon {
     this.idleTimeoutMs = opts.idleTimeoutMs ?? resolveIdleTimeoutMs();
     this.engine = new MCPEngine();
     this.engine.setProjectPathHint(projectRoot);
+    // Tool events from this process say they were served by the daemon (REQ-DEVPORTAL-007).
+    setToolCaptureTransport('daemon');
   }
 
   /**
@@ -195,6 +198,7 @@ export class Daemon {
       await new Promise<void>((resolve) => this.server!.close(() => resolve()));
       this.server = null;
     }
+    await this.engine.flushTelemetry();
     this.engine.stop();
     this.cleanupLockfile();
     if (process.platform !== 'win32') {

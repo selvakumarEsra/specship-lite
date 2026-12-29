@@ -108,7 +108,16 @@ export const MAX_UNPACKED_BYTES = 6_900_000;
 // Raised 764 → 768 (2026-12-29, CMD-DOC): declared command tools add
 // dist/mcp/command-tools and dist/activation/shell-log, a .js and a .d.ts
 // each. Decided with the spec.
-export const MAX_FILE_COUNT = 768;
+// Raised 768 → 782 (2026-12-29, DEVPORTAL-DOC REQ-DEVPORTAL-001..012): a clean
+// build (`npm run clean && npm run build`) packs exactly 782 files; the growth is
+// the 7 new telemetry modules (defaults, metrics, sender, session-capture,
+// session-hook, spec-capture, tool-capture), each a .js + .d.ts = 14 files /
+// 68,216 B unpacked. No stale dist assets; packed 2,288,616 B and unpacked
+// 6,797,817 B stay within their budgets.
+// Raised 782 → 783 (2026-12-29, REQ-DEVPORTAL-002.A5): the portal endpoint and
+// token baked from the checkout's .env (dist/telemetry/portal-defaults.json,
+// 73 B). `npm pack` of a clean build lists exactly 783 files.
+export const MAX_FILE_COUNT = 783;
 
 /** REQ-SLIM-002.A4's own ceiling, independent of the ratchet above. */
 export const SLIM_A4_UNPACKED_CEILING = 7_000_000;

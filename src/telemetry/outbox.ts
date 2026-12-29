@@ -73,15 +73,19 @@ function toRow(r: Row): OutboxRow {
  * with the same id is replaced by this newer copy; a row in any other state is
  * left alone. Returns what happened.
  */
-export function enqueueEvent(db: SqliteDatabase, envelope: TelemetryEnvelope): 'inserted' | 'replaced' | 'kept' {
+export function enqueueEvent(
+  db: SqliteDatabase,
+  envelope: TelemetryEnvelope,
+  status: 'pending' | 'withheld' = 'pending',
+): 'inserted' | 'replaced' | 'kept' {
   const existing = db
     .prepare('SELECT status FROM telemetry_outbox WHERE event_id = ?')
     .get(envelope.event_id) as { status: string } | undefined;
   if (!existing) {
     db.prepare(
       `INSERT INTO telemetry_outbox (event_id, schema, run_id, envelope, status, attempts, created_at)
-       VALUES (?, ?, ?, ?, 'pending', 0, ?)`,
-    ).run(envelope.event_id, envelope.schema, envelope.run_id, JSON.stringify(envelope), Date.now());
+       VALUES (?, ?, ?, ?, ?, 0, ?)`,
+    ).run(envelope.event_id, envelope.schema, envelope.run_id, JSON.stringify(envelope), status, Date.now());
     return 'inserted';
   }
   if (existing.status !== 'pending') return 'kept';
@@ -178,4 +182,67 @@ export function setState(db: SqliteDatabase, key: string, value: string | null):
     `INSERT INTO project_metadata (key, value, updated_at) VALUES (?, ?, ?)
      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
   ).run(`telemetry.${key}`, value, Date.now());
+}
+
+// ---------------------------------------------------------------------------
+// Bounds (DEVPORTAL-DOC, REQ-DEVPORTAL-011.A5)
+// ---------------------------------------------------------------------------
+
+/** Unsent events are kept up to this size … */
+export const OUTBOX_MAX_UNSENT_BYTES = 50 * 1024 * 1024;
+/** … or this age, whichever comes first. */
+export const OUTBOX_MAX_UNSENT_AGE_MS = 30 * 24 * 3600 * 1000;
+/** Settled events (sent, rejected, withheld) stay this long for `specship insights`. */
+export const OUTBOX_KEEP_SETTLED_MS = 90 * 24 * 3600 * 1000;
+
+export interface PruneResult {
+  droppedUnsent: number;
+  removedSettled: number;
+}
+
+/**
+ * Apply the outbox bounds: drop unsent events older than 30 days, then the
+ * oldest unsent ones while the unsent total is over 50 MB, counting every
+ * drop in the sender state (`dropped`); remove settled events older than 90
+ * days. Bounds are parameters so tests can use small ones.
+ */
+export function pruneOutbox(
+  db: SqliteDatabase,
+  now = Date.now(),
+  bounds: { maxUnsentBytes?: number; maxUnsentAgeMs?: number; keepSettledMs?: number } = {},
+): PruneResult {
+  const maxBytes = bounds.maxUnsentBytes ?? OUTBOX_MAX_UNSENT_BYTES;
+  const maxAge = bounds.maxUnsentAgeMs ?? OUTBOX_MAX_UNSENT_AGE_MS;
+  const keepSettled = bounds.keepSettledMs ?? OUTBOX_KEEP_SETTLED_MS;
+  let dropped = 0;
+  db.transaction(() => {
+    dropped += Number(
+      db.prepare("DELETE FROM telemetry_outbox WHERE status = 'pending' AND created_at < ?").run(now - maxAge).changes ?? 0,
+    );
+    let total = Number(
+      (db.prepare("SELECT COALESCE(SUM(LENGTH(envelope)), 0) AS b FROM telemetry_outbox WHERE status = 'pending'").get() as { b: number }).b,
+    );
+    if (total > maxBytes) {
+      const rows = db
+        .prepare("SELECT event_id, LENGTH(envelope) AS b FROM telemetry_outbox WHERE status = 'pending' ORDER BY created_at, event_id")
+        .all() as Array<{ event_id: string; b: number }>;
+      const del = db.prepare('DELETE FROM telemetry_outbox WHERE event_id = ?');
+      for (const r of rows) {
+        if (total <= maxBytes) break;
+        del.run(r.event_id);
+        total -= Number(r.b);
+        dropped++;
+      }
+    }
+  })();
+  const removed = Number(
+    db.prepare("DELETE FROM telemetry_outbox WHERE status != 'pending' AND created_at < ?").run(now - keepSettled).changes ?? 0,
+  );
+  if (dropped > 0) setState(db, 'dropped', String(Number(getState(db, 'dropped') ?? 0) + dropped));
+  return { droppedUnsent: dropped, removedSettled: removed };
+}
+
+/** Events dropped by the bounds so far (REQ-DEVPORTAL-011.A5). */
+export function droppedCount(db: SqliteDatabase): number {
+  return Number(getState(db, 'dropped') ?? 0);
 }

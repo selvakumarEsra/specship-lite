@@ -210,7 +210,9 @@ async function reqTelem004A2(): Promise<void> {
   const s2 = await stub(acceptingHandler({ level: 'individual' }));
   saveTelemetryConfig({ endpoint: s2.url, token: 't', developer: 'sso|alice', level: 'off' });
   emitN(1);
-  expect((await flush()).withheld).toBe(1);
+  // A local `off` withholds the event as it is captured (REQ-DEVPORTAL-002.A3), so the flush sends nothing.
+  await flush();
+  expect(outboxCounts(project.conn.getDb()).withheld).toBe(1);
   expect(posted(s2)).toHaveLength(0);
 }
 

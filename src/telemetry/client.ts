@@ -193,9 +193,16 @@ export async function flushOutbox(opts: FlushOptions): Promise<FlushResult> {
     }
 
     const items: WireItem[] = [];
+    const notSent: string[] = [];
     for (const row of pending) {
       const line = toWireLine(row.envelope, policy, config);
       if (line) items.push({ eventId: row.eventId, line });
+      else notSent.push(row.eventId);
+    }
+    // Events the policy does not let out (session text at `team`, or with text off) are withheld for good.
+    if (notSent.length) {
+      markWithheld(db, notSent);
+      result.withheld += notSent.length;
     }
     const { batches, oversize } = buildBatches(items, policy);
     for (const o of oversize) {

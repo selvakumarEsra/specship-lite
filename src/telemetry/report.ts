@@ -16,7 +16,7 @@ import { getSpecShipDir } from '../directory';
 import { SpecShipPackageVersion } from '../mcp/version';
 import { readTestReport } from '../verify/report-ingest';
 import { resolveTelemetryConfig } from './config';
-import { emitEvent, type EmitResult } from './emit';
+import { emitEvent, stableEventId, type EmitResult } from './emit';
 import { resolveIdentity } from './identity';
 import { QUALITY_SCHEMA } from './schemas';
 
@@ -125,6 +125,7 @@ export function buildRunReport(db: SqliteDatabase, projectRoot: string, runId: s
   runId: string;
   occurredAt: string;
   payload: Record<string, unknown>;
+  stageEvents: StageEvent[];
 } {
   const run = findRun(db, runId);
   const inputs = parseJson(run.inputs);
@@ -141,9 +142,29 @@ export function buildRunReport(db: SqliteDatabase, projectRoot: string, runId: s
   const humanApproved = new Set<string>();
   let rejections = 0;
   let model: string | undefined;
+  // REQ-DEVPORTAL-008: gate attempts, and the wait from each approval request to its answer.
+  const gateFails = new Map<string, Array<{ attempt: number; at: number }>>();
+  const approvalAsked = new Map<string, number>();
+  const approvals = new Map<string, { decision: 'approved' | 'rejected'; waitMs: number; at: number }>();
   for (const e of events) {
     const d = parseJson(e.data);
     const stepId = str(d.stepId) ?? str(d.nodeId);
+    if (e.event_type === 'approval_requested' && stepId) approvalAsked.set(stepId, e.created_at);
+    if ((e.event_type === 'approval_granted' || e.event_type === 'approval_rejected') && stepId) {
+      const asked = approvalAsked.get(stepId);
+      approvals.set(stepId, {
+        decision: e.event_type === 'approval_granted' ? 'approved' : 'rejected',
+        waitMs: asked !== undefined ? Math.max(0, e.created_at - asked) : 0,
+        at: e.created_at,
+      });
+      approvalAsked.delete(stepId);
+    }
+    if (e.event_type === 'agent_message' && str(d.gate) && d.result === 'fail' && typeof d.attempt === 'number') {
+      const g = str(d.gate)!;
+      const list = gateFails.get(g) ?? [];
+      list.push({ attempt: d.attempt, at: e.created_at });
+      gateFails.set(g, list);
+    }
     if (e.event_type === 'approval_granted' && stepId) humanApproved.add(stepId);
     if (e.event_type === 'approval_rejected') rejections++;
     if (!stepId || !['step_started', 'step_completed', 'step_failed', 'step_skipped'].includes(e.event_type)) continue;
@@ -183,6 +204,15 @@ export function buildRunReport(db: SqliteDatabase, projectRoot: string, runId: s
   const stageList = [...stages.values()].sort((a, b) => a.firstAt - b.firstAt);
   const approvalStages = stageList.filter((s) => s.kind === 'approval' && s.status === 'completed');
   const autoApprovals = approvalStages.filter((s) => !humanApproved.has(s.id)).length;
+  const humanWaitMs = [...approvals.values()].reduce((n, a) => n + a.waitMs, 0);
+  const gateFailed = stageList.some((s) => s.kind === 'gate' && (gateFails.get(s.id)?.length ?? 0) > 0);
+  const failedStage = stageList.find((s) => s.status === 'failed')?.id;
+  const gates: Record<string, { attempts: number; status: string }> = {};
+  for (const s of stageList) {
+    if (s.kind !== 'gate') continue;
+    const fails = gateFails.get(s.id)?.length ?? 0;
+    gates[s.id] = { attempts: s.status === 'completed' ? fails + 1 : Math.max(fails, 1), status: s.status === 'completed' ? 'pass' : 'fail' };
+  }
 
   const requirement = str(inputs.SPEC_ID);
   const jiraMeta = meta.jira && typeof meta.jira === 'object' ? (meta.jira as Record<string, unknown>) : {};
@@ -208,6 +238,8 @@ export function buildRunReport(db: SqliteDatabase, projectRoot: string, runId: s
     requirement,
     workflow: run.workflow_name,
     run_status: run.status,
+    first_pass: run.status === 'completed' ? !gateFailed && rejections === 0 : false,
+    failed_stage: failedStage,
     agent: str(meta.agent),
     model,
     specship_version: SpecShipPackageVersion,
@@ -228,7 +260,9 @@ export function buildRunReport(db: SqliteDatabase, projectRoot: string, runId: s
       human: humanApproved.size,
       auto: autoApprovals,
       rejections,
+      human_wait_ms: humanWaitMs,
     },
+    gates: Object.keys(gates).length ? gates : undefined,
     tests: testTotals(projectRoot, verifyReportPath(projectRoot, run.id)),
     cost: cost.size ? Object.fromEntries(cost) : undefined,
   };
@@ -237,12 +271,69 @@ export function buildRunReport(db: SqliteDatabase, projectRoot: string, runId: s
   for (const s of payload.stages as Array<Record<string, unknown>>) {
     for (const k of Object.keys(s)) if (s[k] === undefined) delete s[k];
   }
-  return { runId: run.id, occurredAt: new Date(completed ?? Date.now()).toISOString(), payload };
+  // One `specship.stage/1` per stage attempt (REQ-DEVPORTAL-008).
+  const stageEvents: StageEvent[] = [];
+  for (const s of stageList) {
+    const base = { workflow: run.workflow_name, stage: s.id, kind: s.kind, model: s.model };
+    if (s.kind === 'gate') {
+      const fails = gateFails.get(s.id) ?? [];
+      for (const f of fails) {
+        stageEvents.push({ attempt: f.attempt, at: f.at, payload: { ...base, status: 'failed', attempt: f.attempt, gate_outcome: 'fail' } });
+      }
+      if (s.status === 'completed') {
+        const attempt = fails.length + 1;
+        stageEvents.push({
+          attempt,
+          at: s.firstAt + (s.duration_ms ?? 0),
+          payload: { ...base, status: 'completed', attempt, gate_outcome: 'pass', duration_ms: s.duration_ms },
+        });
+      }
+      continue;
+    }
+    const a = approvals.get(s.id);
+    if (s.kind === 'approval') {
+      stageEvents.push({
+        attempt: 1,
+        at: a?.at ?? s.firstAt,
+        payload: {
+          ...base,
+          status: s.status,
+          attempt: 1,
+          decision: a?.decision ?? (s.status === 'completed' ? 'auto' : undefined),
+          human_wait_ms: a?.waitMs ?? 0,
+        },
+      });
+      continue;
+    }
+    stageEvents.push({
+      attempt: s.attempts,
+      at: s.firstAt + (s.duration_ms ?? 0),
+      payload: { ...base, status: s.status, attempts: s.attempts, attempt: s.attempts, duration_ms: s.duration_ms },
+    });
+  }
+  for (const e of stageEvents) for (const k of Object.keys(e.payload)) if (e.payload[k] === undefined) delete e.payload[k];
+  return { runId: run.id, occurredAt: new Date(completed ?? Date.now()).toISOString(), payload, stageEvents };
+}
+
+/** One stage attempt, as `specship.stage/1` (REQ-DEVPORTAL-008). */
+export interface StageEvent {
+  attempt: number;
+  at: number;
+  payload: Record<string, unknown>;
 }
 
 /** Build a run's report and queue it under its stable event id. */
 export function queueRunReport(db: SqliteDatabase, projectRoot: string, runId: string): EmitResult {
-  const { runId: id, occurredAt, payload } = buildRunReport(db, projectRoot, runId);
+  const { runId: id, occurredAt, payload, stageEvents } = buildRunReport(db, projectRoot, runId);
+  for (const e of stageEvents) {
+    emitEvent(db, projectRoot, {
+      schema: 'specship.stage/1',
+      payload: e.payload,
+      runId: id,
+      eventId: stableEventId(id, 'stage', String(e.payload.stage), e.attempt),
+      occurredAt: new Date(e.at).toISOString(),
+    });
+  }
   return emitEvent(db, projectRoot, {
     schema: QUALITY_SCHEMA,
     payload,

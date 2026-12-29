@@ -142,3 +142,51 @@ export function shellReport(root: string): { records: ShellRecord[]; lines: stri
 export function clearShellLog(root: string): void {
   try { fs.rmSync(shellLogPath(root), { force: true }); } catch { /* nothing to clear */ }
 }
+
+/** One `specship.shell/1` payload (DEVPORTAL-DOC, REQ-DEVPORTAL-010). */
+export interface ShellEventPayload {
+  kind: 'uncovered' | 'declared_bypassed';
+  program: string;
+  command: string;
+  declared_command?: string;
+}
+
+/**
+ * The shell events for an approved command line: one per part no tool covers
+ * (`uncovered`), or per part that matches a declared command
+ * (`declared_bypassed`). Commands are redacted exactly as the local record is.
+ */
+export function shellEventsFor(root: string, line: string, env: NodeJS.ProcessEnv = process.env): ShellEventPayload[] {
+  if (env.SPECSHIP_NO_SHELL_LOG === '1') return [];
+  let declared: readonly CommandTool[] = [];
+  try { declared = loadCommandTools(root).commands; } catch { declared = []; }
+  const out: ShellEventPayload[] = [];
+  for (const p of splitShellCommand(line)) {
+    if (/^cd(\s|$)/.test(p) || redirectFor(p)) continue;
+    const command = redactCommand(p).slice(0, MAX_COMMAND_CHARS);
+    const program = path.basename((command.split(' ')[0] ?? '').replace(/\\/g, '/')).slice(0, 128);
+    const hit = matchDeclared(p, declared);
+    out.push(hit ? { kind: 'declared_bypassed', program, command, declared_command: hit.name } : { kind: 'uncovered', program, command });
+  }
+  return out;
+}
+
+/** Store the shell events in the project's outbox, when the project is indexed. Never throws. */
+export async function emitShellEvents(root: string, line: string, env: NodeJS.ProcessEnv = process.env): Promise<number> {
+  const events = shellEventsFor(root, line, env);
+  if (events.length === 0) return 0;
+  const indexed = findNearestSpecShipRoot(root);
+  if (!indexed) return 0;
+  let conn: { getDb(): import('../db/sqlite-adapter').SqliteDatabase; close(): void } | null = null;
+  try {
+    const { DatabaseConnection, getDatabasePath } = await import('../db');
+    const { emitEvent } = await import('../telemetry/emit');
+    conn = DatabaseConnection.open(getDatabasePath(indexed));
+    for (const payload of events) emitEvent(conn.getDb(), indexed, { schema: 'specship.shell/1', payload: { ...payload } });
+    return events.length;
+  } catch {
+    return 0;
+  } finally {
+    try { conn?.close(); } catch { /* closing */ }
+  }
+}

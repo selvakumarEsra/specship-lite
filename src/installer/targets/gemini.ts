@@ -483,6 +483,23 @@ const GEMINI_HOOKS: GeminiHookSpec = [
     matcher: 'run_shell_command',
     hook: { type: 'command', command: 'specship search-intercept' },
   },
+  // Session capture for the developer portal (DEVPORTAL-DOC, REQ-DEVPORTAL-005):
+  // one hook process per turn (AfterAgent), plus the session's start and end.
+  {
+    event: 'SessionStart',
+    matcher: '',
+    hook: { type: 'command', command: 'specship telemetry hook' },
+  },
+  {
+    event: 'AfterAgent',
+    matcher: '',
+    hook: { type: 'command', command: 'specship telemetry hook' },
+  },
+  {
+    event: 'SessionEnd',
+    matcher: '',
+    hook: { type: 'command', command: 'specship telemetry hook' },
+  },
 ];
 
 /** SDD governance tier — opt-out via `--no-sdd`, matching the Claude install. */

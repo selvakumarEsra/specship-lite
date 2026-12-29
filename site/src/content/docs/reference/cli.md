@@ -68,6 +68,8 @@ description: Every SpecShip command and the flags it accepts.
 | `specship jira regression-record` | Record a regression pack case result (REQ-JIRAREG-005). |
 | `specship telemetry` | Quality reports and usage events: queue locally, preview, and send to your metrics backend. |
 | `specship telemetry emit <schema>` | Queue one telemetry event (e.g. specship.stage/1) from a hook or workflow step; sends nothing |
+| `specship telemetry hook` | Agent-session capture hook (reads the hook's JSON on stdin; records events, never blocks the agent) |
+| `specship telemetry schemas` | List the published event schemas, or write them as JSON Schema (draft 2020-12) for a receiver |
 | `specship telemetry report <runId>` | Rebuild a workflow run's quality report from its stored records and queue it |
 | `specship telemetry preview [runId]` | Show the exact NDJSON lines queued to leave this machine; sends nothing |
 | `specship telemetry status` | Telemetry queue depth, last successful send and the active reporting level |
@@ -372,13 +374,20 @@ Every `SPECSHIP_*` variable the shipped code reads:
 - `SPECSHIP_NO_DAEMON`
 - `SPECSHIP_NO_PULSE`
 - `SPECSHIP_NO_RELAUNCH`
+- `SPECSHIP_NO_SENDER`
 - `SPECSHIP_NO_SHELL_LOG`
 - `SPECSHIP_NO_STATUSLINE_TIPS`
 - `SPECSHIP_NO_STEERING`
+- `SPECSHIP_NO_TOOL_CAPTURE`
 - `SPECSHIP_NO_WATCH`
 - `SPECSHIP_PATHSPEC`
+- `SPECSHIP_PORTAL`
+- `SPECSHIP_PORTAL_FILE`
+- `SPECSHIP_PORTAL_TOKEN`
+- `SPECSHIP_PORTAL_URL`
 - `SPECSHIP_PPID_POLL_MS`
 - `SPECSHIP_PREFIX`
+- `SPECSHIP_PREFIXES`
 - `SPECSHIP_RESOLVER_CACHE_SIZE`
 - `SPECSHIP_SDD_SECTION_END`
 - `SPECSHIP_SDD_SECTION_START`
@@ -394,6 +403,7 @@ Every `SPECSHIP_*` variable the shipped code reads:
 - `SPECSHIP_TELEMETRY_LEVEL`
 - `SPECSHIP_TELEMETRY_TEAM`
 - `SPECSHIP_TELEMETRY_TOKEN`
+- `SPECSHIP_TEST`
 - `SPECSHIP_UNICODE`
 - `SPECSHIP_USAGE_FILE`
 - `SPECSHIP_UV_BIN`

@@ -42,3 +42,5 @@ signals:
   "spec:word:REQ-TELEM-002:only": COVERED BY P1
   "spec:number:REQ-TELEM-002.A2:256 characters": COVERED BY P1
   "spec:word:REQ-TELEM-002.A4:only": EXAMPLE — the developer id source is one configured value
+  "spec:number:REQ-TELEM-002.A2:up to 32,768 characters": COVERED BY P1
+  "spec:word:REQ-TELEM-002.A3:only": EXAMPLE — the text schema is sent only under one policy flag; REQ-DEVPORTAL-006.A3 pins it

@@ -5,14 +5,17 @@
  */
 
 import * as path from 'path';
-import { randomUUID } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import type { SqliteDatabase } from '../db/sqlite-adapter';
 import { DatabaseConnection, getDatabasePath } from '../db';
 import { findNearestSpecShipRoot } from '../directory';
 import { resolveTelemetryConfig, type TelemetryConfig } from './config';
 import { resolveIdentity, type TelemetryIdentity } from './identity';
 import { enqueueEvent } from './outbox';
-import { isPlainObject, sanitizePayload, schemaFields, type TelemetryEnvelope } from './schemas';
+import { isPlainObject, sanitizePayload, schemaFields, type EventSource, type TelemetryEnvelope } from './schemas';
+import { detectSource, portalDisabled } from './defaults';
+import { GEMINI_CLI_TRAITS } from '../activation/hook-output';
+import { SpecShipPackageVersion } from '../mcp/version';
 
 export class TelemetryEmitError extends Error {
   constructor(message: string) {
@@ -27,6 +30,25 @@ export interface EmitInput {
   runId?: string | null;
   eventId?: string;
   occurredAt?: string;
+  /** The coding-agent session the event belongs to (REQ-DEVPORTAL-001). */
+  sessionId?: string | null;
+}
+
+/** The envelope fields DEVPORTAL-DOC adds, stamped on every event (REQ-DEVPORTAL-001). */
+export interface EnvelopeContext {
+  branch?: string | null;
+  host?: string | null;
+  specshipVersion?: string | null;
+  source?: EventSource;
+}
+
+/**
+ * A deterministic event id in UUID form, for events several processes or
+ * clones may observe (REQ-DEVPORTAL-005.A3, REQ-DEVPORTAL-009.A3).
+ */
+export function stableEventId(...parts: Array<string | number>): string {
+  const h = createHash('sha256').update(parts.map(String).join('\u0000')).digest('hex');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-${((parseInt(h[16]!, 16) & 0x3) | 0x8).toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
 export interface EmitResult {
@@ -47,7 +69,8 @@ export function configForEmit(projectRoot: string): TelemetryConfig | null {
 /** Build the envelope (allowlisted) without storing it. */
 export function buildEnvelope(
   input: EmitInput,
-  identity: Pick<TelemetryIdentity, 'repo' | 'team' | 'developer'>,
+  identity: Pick<TelemetryIdentity, 'repo' | 'team' | 'developer'> & Partial<Pick<TelemetryIdentity, 'branch'>>,
+  context: EnvelopeContext = {},
 ): { envelope: TelemetryEnvelope; dropped: string[] } {
   const fields = schemaFields(input.schema);
   if (!fields) {
@@ -67,15 +90,24 @@ export function buildEnvelope(
       developer: identity.developer,
       run_id: input.runId ?? null,
       payload,
+      branch: context.branch !== undefined ? context.branch : (identity.branch ?? null),
+      session_id: input.sessionId ?? null,
+      host: context.host !== undefined ? context.host : GEMINI_CLI_TRAITS.id,
+      specship_version: context.specshipVersion !== undefined ? context.specshipVersion : SpecShipPackageVersion,
+      source: context.source ?? detectSource(),
     },
     dropped,
   };
 }
 
 export function emitEvent(db: SqliteDatabase, projectRoot: string, input: EmitInput): EmitResult {
-  const identity = resolveIdentity(projectRoot, configForEmit(projectRoot));
+  const config = configForEmit(projectRoot);
+  const identity = resolveIdentity(projectRoot, config);
   const { envelope, dropped } = buildEnvelope(input, identity);
-  const outcome = enqueueEvent(db, envelope);
+  // Delivery off for this process or this machine: record for `specship
+  // insights`, and never send it later (REQ-DEVPORTAL-002.A3).
+  const withhold = portalDisabled() || config?.localLevel === 'off';
+  const outcome = enqueueEvent(db, envelope, withhold ? 'withheld' : 'pending');
   return { envelope, dropped, outcome };
 }
 

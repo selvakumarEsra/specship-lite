@@ -21,12 +21,14 @@ export interface TelemetryFileConfig {
   endpoint?: string;
   token?: string;
   team?: string;
-  /** SSO subject — never the git email (REQ-TELEM-002.A4). */
+  /** The developer id; without one, events carry the repository's git user.email (REQ-DEVPORTAL-004). */
   developer?: string;
   /** A local ceiling: can lower the central level, never raise it. */
   level?: TelemetryLevel;
   caCertPath?: string;
   insecureTls?: boolean;
+  /** When the one-line notice was first shown on this machine (REQ-DEVPORTAL-003). */
+  noticeShownAt?: string;
 }
 
 /** Effective config after env overrides. */

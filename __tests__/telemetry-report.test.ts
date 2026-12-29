@@ -80,9 +80,13 @@ function reqTelem006A2(): void {
   expect(a.envelope.event_id).toBe(reportEventId('run-twice'));
   expect(b.envelope.event_id).toBe(a.envelope.event_id);
   expect(b.outcome).toBe('replaced');
-  expect(allEvents(db)).toHaveLength(1);
+  // one quality report per run; its stage events (REQ-DEVPORTAL-008) are replaced in place too
+  const quality = () => allEvents(db).filter((e) => e.envelope.schema === 'specship.quality/1');
+  expect(quality()).toHaveLength(1);
+  const total = allEvents(db).length;
   expect(() => queueRunReport(db, project.dir, 'no-such-run')).toThrow(RunReportError);
-  expect(allEvents(db)).toHaveLength(1);
+  expect(quality()).toHaveLength(1);
+  expect(allEvents(db)).toHaveLength(total);
 }
 
 function reqTelem006A3(): void {
@@ -122,7 +126,7 @@ async function reqTelem006A4(): Promise<void> {
     const failed = await executor.start(FAILING, { projectRoot: dir });
     expect(sq.getWorkflowRunById(ok.run.id)!.status).toBe('completed');
     expect(sq.getWorkflowRunById(failed.run.id)!.status).toBe('failed');
-    const events = allEvents(db);
+    const events = allEvents(db).filter((e) => e.envelope.schema === 'specship.quality/1');
     expect(events.map((e) => e.eventId).sort()).toEqual([reportEventId(ok.run.id), reportEventId(failed.run.id)].sort());
     const okReport = events.find((e) => e.runId === ok.run.id)!.envelope.payload;
     expect(okReport).toMatchObject({ run_status: 'completed', tests: { example: { total: 2, passed: 2 } } });

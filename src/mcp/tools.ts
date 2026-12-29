@@ -4,6 +4,7 @@
  * Defines the tools exposed by the SpecShip MCP server.
  */
 
+import { errorClassOf, recordToolCall, toolCaptureEnabled } from '../telemetry/tool-capture';
 import type SpecShip from '../index';
 import { findNearestSpecShipRoot } from '../directory';
 import { initSession, recordCall } from '../statusline';
@@ -1453,6 +1454,33 @@ export class ToolHandler {
    * Execute a tool by name
    */
   async execute(toolName: string, args: Record<string, unknown>): Promise<ToolResult> {
+    // Server-measured tool event (REQ-DEVPORTAL-007): timed here, recorded on
+    // the next tick so the response is never delayed or changed by capture.
+    const started = performance.now();
+    const result = await this.executeTool(toolName, args);
+    const cg = this.cg;
+    if (cg && toolCaptureEnabled()) {
+      const durationMs = performance.now() - started;
+      setImmediate(() => {
+        try {
+          const text = result.content?.map((c) => c.text ?? '').join('\n') ?? '';
+          const refused = result.isError === true && /^\s*(✗\s*)?Refused\b/.test(text);
+          recordToolCall(cg.telemetryDb(), cg.getProjectRoot(), {
+            tool: toolName,
+            durationMs,
+            isError: result.isError === true,
+            refused,
+            errorClass: result.isError ? errorClassOf(text) : undefined,
+            responseBytes: Buffer.byteLength(text, 'utf-8'),
+            declaredCommand: toolName === COMMAND_TOOL_NAME && typeof args.name === 'string' ? args.name : undefined,
+          });
+        } catch { /* capture never affects a tool call */ }
+      });
+    }
+    return result;
+  }
+
+  private async executeTool(toolName: string, args: Record<string, unknown>): Promise<ToolResult> {
     try {
       // Block the first tool call on the engine's post-open reconcile so we
       // never serve rows for files deleted/edited while no MCP server was

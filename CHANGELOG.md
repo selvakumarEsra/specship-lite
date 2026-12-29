@@ -9,6 +9,17 @@ and adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### SpecShip-lite
+
+- **Usage and session metrics go to the SpecShip developer portal (DEVPORTAL-DOC, REQ-DEVPORTAL-001..012).**
+  - **On by default:** `specship install` writes the built-in portal endpoint and token to `~/.specship/telemetry.json` (owner-only) when the file has none, and prints a one-line notice that metrics and session text may be collected. `SPECSHIP_PORTAL=0` turns delivery off for a process; `specship telemetry status` shows the notice and the state.
+  - **Envelope:** every event now carries `branch`, `session_id`, `host`, `specship_version` and `source` (`developer`, `ci` or `test`). The developer is the configured id, else the repository's git `user.email`; on a CI agent the git email is never used.
+  - **Agent sessions:** three Gemini CLI hooks record session start and end, each turn's tokens per model, and each tool call with its group. Prompts, responses and tool inputs go in their own `specship.text/1` events when the central policy allows text.
+  - **SpecShip tools, runs and specs:** each SpecShip tool call records its duration and outcome. Workflow runs report gate attempts, human approval waits and first-pass success. `specship sync` records each requirement's lifecycle steps (authored → implemented → verified, drift and repair) and a daily traceability inventory. Shell commands no tool covers are reported, redacted.
+  - **Delivery:** the MCP server sends the outbox in the background every 30 s and once more on shutdown, under a lock so only one process sends. The unsent queue is bounded (50 MB, 30 days), and drops are counted.
+  - **Metric catalogue:** `computeFigures` defines every portal figure (adoption, retrieval, lead time, first-pass rate, rework, traceability, cost, developer time, tool health), with a 5-sample floor. A shared fixture holds the portal's Java implementation to the same numbers.
+  - `specship telemetry schemas --json-schema <dir>` writes the published schemas as JSON Schema for a receiver.
+
 ## [0.33.0] - 2026-12-29
 
 ### SpecShip-lite
