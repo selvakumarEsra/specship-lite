@@ -11,7 +11,7 @@ or once in the spec's frontmatter to cover every requirement in the file:
 properties: none — copy change only; no input domain to quantify over
 ```
 
-A waiver with no reason is not a waiver: `specship lint` still reports `prop_missing`.
+A waiver with no reason is not a waiver: `mcp__specship__specship_lint` still reports `prop_missing`.
 
 ## Format
 
@@ -65,7 +65,7 @@ the word "never" to appear.
 | `stateful` | A random sequence of commands keeps a model and the system in agreement | Account lifecycle, workflow states |
 
 The framework follows the target's language: jqwik for Java, fast-check for
-TypeScript and React, Hypothesis for Python, rapid for Go. `specship ready`
+TypeScript and React, Hypothesis for Python, rapid for Go. `mcp__specship__specship_ready`
 lists each property with its framework, a suggested test name and a generator.
 
 ## Discovery, in five steps
@@ -75,15 +75,15 @@ relevant property the walk finds. There is no limit on their number: never
 trim properties to shorten the list. Merge only true duplicates (same target,
 kind and oracle).
 
-1. **Harvest.** `specship properties harvest <REQ-ID>` lists numbered signals
+1. **Harvest.** `mcp__specship__specship_cli_run` with `{command: "properties", args: ["harvest", "<REQ-ID>"]}` lists numbered signals
    S1..Sn from the spec, the linked domain facts and (with an index) the code
    of the targets. Deterministic; no model.
-2. **Derive.** `specship properties prompt <REQ-ID>` prints the discovery
+2. **Derive.** `mcp__specship__specship_cli_run` with `{command: "properties", args: ["prompt", "<REQ-ID>"]}` prints the discovery
    prompt below with its inputs gathered. Run it at high thinking effort.
-3. **Ledger.** `specship properties ledger <REQ-ID> --write` writes
+3. **Ledger.** `mcp__specship__specship_cli_run` with `{command: "properties", args: ["ledger", "<REQ-ID>", "--write"]}` writes
    `specs/ledgers/<REQ-ID>.yaml` with every required row; fill each one.
-   `specship properties ledger <REQ-ID>` lists the rows still open.
-4. **Critic.** `specship properties prompt <REQ-ID> --critic` prints the critic
+   `mcp__specship__specship_cli_run` with `{command: "properties", args: ["ledger", "<REQ-ID>"]}` lists the rows still open.
+4. **Critic.** `mcp__specship__specship_cli_run` with `{command: "properties", args: ["prompt", "<REQ-ID>", "--critic"]}` prints the critic
    prompt with the ledger. Run it in a fresh context — not the one that wrote
    the properties — and apply what it finds.
 5. **Developer.** Business properties are shown first at approval, with at
@@ -227,7 +227,7 @@ Code signals are required rows only when the project is indexed.
 
 ## The ten lint rules
 
-`specship lint` and the readiness gate run them. An error blocks approval.
+`mcp__specship__specship_lint` and the readiness gate run them. An error blocks approval.
 
 | Rule | Fails when | Severity |
 | --- | --- | --- |

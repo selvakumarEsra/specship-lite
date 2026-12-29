@@ -406,7 +406,9 @@ function reqDevportal005A1(): void {
 
 function reqDevportal005A2(): void {
   captureTurns(db(), project.dir, hook('AfterAgent'));
-  const byTurn = new Map(sessionEvents('turn').map((e) => [e.payload.turn, e.payload.tokens]));
+  // The three DEVPORTAL counts; REQ-USAGE-001 adds thoughts, tool and total beside them.
+  const three = (t: unknown) => Object.fromEntries(Object.entries(t as Record<string, Record<string, number>>).map(([m, c]) => [m, { input_tokens: c.input_tokens, cached_tokens: c.cached_tokens, output_tokens: c.output_tokens }]));
+  const byTurn = new Map(sessionEvents('turn').map((e) => [e.payload.turn, three(e.payload.tokens)]));
   expect(byTurn.get(1)).toEqual({ 'gemini-3.8-flash': { input_tokens: 19_602, cached_tokens: 54_800, output_tokens: 2_987 } });
   expect(byTurn.get(2)).toEqual({
     'gemini-3.8-flash': { input_tokens: 1_044, cached_tokens: 29_500, output_tokens: 360 },

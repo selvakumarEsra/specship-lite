@@ -10,8 +10,9 @@ import * as os from 'os';
 import * as path from 'path';
 import picomatch from 'picomatch';
 import type { WorkState, WorkStateName } from './work-state';
+import { cliShellRedirect } from '../mcp/cli-tools';
 
-export type GuardRule = 'G1' | 'G2' | 'G3' | 'G5' | 'G6' | 'G7' | 'G8' | 'G9' | 'G10' | 'G12';
+export type GuardRule = 'G1' | 'G2' | 'G3' | 'G5' | 'G6' | 'G7' | 'G8' | 'G9' | 'G10' | 'G12' | 'SHELL';
 
 export interface GuardDecision {
   allow: boolean;
@@ -262,6 +263,9 @@ export function decideShell(command: string, credentialFiles: readonly string[] 
         };
       }
       if (sub === 'ship') return g9('`specship ship` is stage 12, run by the build workflow after approval 2');
+      // A command SpecShip has an MCP tool for: name the call (REQ-CLITOOLS-005).
+      const redirect = cliShellRedirect(t);
+      if (redirect) return { allow: false, rule: 'SHELL', reason: redirect };
     }
     for (const a of t.slice(1)) {
       if (decideRead(a, credentialFiles).allow === false) {

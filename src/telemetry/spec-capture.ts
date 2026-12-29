@@ -16,8 +16,9 @@
 
 import { execFileSync } from 'child_process';
 import type { SqliteDatabase } from '../db/sqlite-adapter';
-import type { FunnelLookup } from '../resolution/brief-link-resolver';
+import { summarizeBriefFunnel, type FunnelLookup } from '../resolution/brief-link-resolver';
 import { inventoryRows } from '../mcp/spec-tools';
+import { SpecQueries } from '../db/spec-queries';
 import { emitEvent, configForEmit, stableEventId } from './emit';
 import { getState, setState } from './outbox';
 import { resolveIdentity } from './identity';
@@ -36,6 +37,16 @@ export function lifecycleStateOf(status: string): LifecycleState {
   if (status === 'implemented') return 'implemented';
   if (status === 'needs-attention') return 'drifted';
   return 'authored'; // authored, in-progress
+}
+
+/** A requirement's lifecycle state in the local index, or null when it is not indexed (REQ-USAGE-002). */
+export function lifecycleStateFor(db: SqliteDatabase, requirement: string): LifecycleState | null {
+  try {
+    const row = inventoryRows(new SpecQueries(db)).find((r) => r.id === requirement);
+    return row ? lifecycleStateOf(row.status) : null;
+  } catch {
+    return null;
+  }
 }
 
 export interface Transition {
@@ -88,8 +99,18 @@ export function transitionsFor(prev: StoredState | null, next: LifecycleState): 
 
 /** Author time of the first commit that contains the requirement's id marker, or null. */
 export function authoredAtFromGit(projectRoot: string, file: string, id: string): string | null {
+  return firstCommitOf(projectRoot, file, id)?.at ?? null;
+}
+
+/** Author email of the commit that added the id marker to its file, or null when uncommitted (REQ-USAGE-004). */
+export function authorFromGit(projectRoot: string, file: string, id: string): string | null {
+  return firstCommitOf(projectRoot, file, id)?.author ?? null;
+}
+
+/** The first commit holding `id: <id> -->` in `file`: its author time and email. */
+function firstCommitOf(projectRoot: string, file: string, id: string): { at: string; author: string | null } | null {
   try {
-    const out = execFileSync('git', ['log', '--reverse', '--format=%aI', '-S', `id: ${id} -->`, '--', file], {
+    const out = execFileSync('git', ['log', '--reverse', '--format=%aI%x09%ae', '-S', `id: ${id} -->`, '--', file], {
       cwd: projectRoot,
       encoding: 'utf-8',
       stdio: ['ignore', 'pipe', 'ignore'],
@@ -98,14 +119,17 @@ export function authoredAtFromGit(projectRoot: string, file: string, id: string)
     }).trim();
     const first = out.split('\n')[0]?.trim();
     if (!first) return null;
-    const t = Date.parse(first);
-    return Number.isNaN(t) ? null : new Date(t).toISOString();
+    const [when, email] = first.split('\t');
+    const t = Date.parse(when ?? '');
+    if (Number.isNaN(t)) return null;
+    return { at: new Date(t).toISOString(), author: email && email.length <= 256 ? email : null };
   } catch {
     return null;
   }
 }
 
 const STATE_KEY = 'spec_states';
+const DOCUMENTS_KEY = 'spec_documents';
 const INVENTORY_KEY = 'inventory_date';
 
 export interface SpecCaptureResult {
@@ -121,11 +145,28 @@ export function captureSpecLifecycle(
   sq: FunnelLookup,
   now = new Date(),
   gitAuthoredAt: (file: string, id: string) => string | null = (f, id) => authoredAtFromGit(projectRoot, f, id),
+  gitAuthor: (file: string, id: string) => string | null = (f, id) => authorFromGit(projectRoot, f, id),
 ): SpecCaptureResult {
   const result: SpecCaptureResult = { baseline: false, events: 0, inventory: false };
   try {
     const rows = inventoryRows(sq);
-    const files = new Map(sq.getAllSpecs().map((s) => [s.id, s.sourcePath]));
+    const all = sq.getAllSpecs();
+    const files = new Map(all.map((s) => [s.id, s.sourcePath]));
+    // REQ-USAGE-004: each requirement's top-level document and criteria count.
+    const byId = new Map(all.map((s) => [s.id, s]));
+    const topDocument = (id: string): string | null => {
+      let doc: string | null = null;
+      let cur = byId.get(id);
+      for (let hops = 0; cur?.parentId && hops < 20; hops++) {
+        cur = byId.get(cur.parentId);
+        if (cur?.kind === 'document') doc = cur.id;
+      }
+      return doc;
+    };
+    const criteriaOf = new Map<string, number>();
+    for (const sp of all) if (sp.kind === 'acceptance' && sp.parentId) criteriaOf.set(sp.parentId, (criteriaOf.get(sp.parentId) ?? 0) + 1);
+    const documents = all.filter((sp) => sp.kind === 'document' && !(sp.parentId && byId.get(sp.parentId)?.kind === 'document'));
+    const docOf = new Map(rows.map((r) => [r.id, topDocument(r.id)]));
     const raw = getState(db, STATE_KEY);
     let stored: Record<string, StoredState> | null = null;
     try { stored = raw ? (JSON.parse(raw) as Record<string, StoredState>) : null; } catch { stored = null; }
@@ -145,6 +186,8 @@ export function captureSpecLifecycle(
         if (events.length === 0) continue;
         const file = files.get(r.id) ?? '';
         const authoredAt = gitAuthoredAt(file, r.id) ?? now.toISOString();
+        const authored = events.some((t) => t.event === 'authored');
+        const author = authored ? gitAuthor(file, r.id) : null;
         for (const t of events) {
           emitEvent(db, projectRoot, {
             schema: 'specship.spec/1',
@@ -155,6 +198,8 @@ export function captureSpecLifecycle(
               prior_state: t.prior,
               cycle: t.cycle,
               authored_at: authoredAt,
+              document: docOf.get(r.id) ?? undefined,
+              ...(t.event === 'authored' ? { criteria: criteriaOf.get(r.id) ?? 0, author } : {}),
             },
             eventId: stableEventId(repo, r.id, t.event, t.cycle),
             occurredAt: t.event === 'authored' && prev === null ? authoredAt : now.toISOString(),
@@ -164,6 +209,40 @@ export function captureSpecLifecycle(
       }
     }
     setState(db, STATE_KEY, JSON.stringify(next));
+
+    // REQ-USAGE-004: one `document_authored` the first time sync sees a document.
+    let seenDocs: string[] | null = null;
+    try { const v = getState(db, DOCUMENTS_KEY); seenDocs = v ? (JSON.parse(v) as string[]) : null; } catch { seenDocs = null; }
+    // Older clones stored requirement states but no documents: their documents are the baseline too.
+    if (seenDocs !== null || stored === null) {
+      const known = new Set(seenDocs ?? []);
+      for (const d of documents) {
+        if (known.has(d.id)) continue;
+        known.add(d.id);
+        if (seenDocs === null) continue;
+        const reqs = rows.filter((r) => docOf.get(r.id) === d.id);
+        const file = d.sourcePath;
+        const authoredAt = gitAuthoredAt(file, d.id) ?? now.toISOString();
+        emitEvent(db, projectRoot, {
+          schema: 'specship.spec/1',
+          payload: {
+            event: 'document_authored',
+            document: d.id,
+            spec_file: file.slice(0, 256),
+            requirements: reqs.length,
+            criteria: reqs.reduce((n, r) => n + (criteriaOf.get(r.id) ?? 0), 0),
+            author: gitAuthor(file, d.id),
+            authored_at: authoredAt,
+          },
+          eventId: stableEventId(repo, d.id, 'document_authored'),
+          occurredAt: authoredAt,
+        });
+        result.events++;
+      }
+      setState(db, DOCUMENTS_KEY, JSON.stringify([...known]));
+    } else {
+      setState(db, DOCUMENTS_KEY, JSON.stringify(documents.map((d) => d.id)));
+    }
 
     // The first sync of each UTC day: one inventory per repository (A5).
     const day = now.toISOString().slice(0, 10);
@@ -180,6 +259,10 @@ export function captureSpecLifecycle(
           authored: count((s) => s === 'authored' || s === 'in-progress'),
           drifted: count((s) => s === 'needs-attention'),
           unlinked: count((s) => s === 'authored'),
+          // REQ-USAGE-004
+          documents: documents.length,
+          criteria: rows.reduce((n, r) => n + (criteriaOf.get(r.id) ?? 0), 0),
+          ideas: all.filter((sp) => sp.kind === 'brief').map((b) => summarizeBriefFunnel(sq, b)).filter((e) => e.state === 'idea').length,
         },
         eventId: stableEventId('inventory', repo, developer, day),
         occurredAt: now.toISOString(),

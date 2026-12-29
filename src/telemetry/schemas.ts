@@ -45,7 +45,18 @@ export const TOOL_GROUPS = [
 ] as const;
 export type ToolGroup = (typeof TOOL_GROUPS)[number];
 
-const TOKENS: FieldType = { map: { object: { input_tokens: 'integer', output_tokens: 'integer', cached_tokens: 'integer' } } };
+/** One model's token counts (REQ-USAGE-001): a count the host did not record is absent. */
+const TOKEN_COUNTS: SchemaFields = {
+  input_tokens: 'integer',
+  output_tokens: 'integer',
+  cached_tokens: 'integer',
+  thoughts_tokens: 'integer',
+  tool_tokens: 'integer',
+  total_tokens: 'integer',
+};
+const TOKENS: FieldType = { map: { object: TOKEN_COUNTS } };
+
+const WORK_STATES = ['idle', 'speccing', 'approved', 'building', 'awaiting-final', 'shipped'] as const;
 
 const STAGE_STATUS = { enum: ['completed', 'failed', 'skipped', 'cancelled', 'paused', 'running', 'pending'] } as const;
 const TEST_COUNTS: SchemaFields = {
@@ -177,11 +188,10 @@ const QUALITY_V1: SchemaFields = {
       time_to_pr_ms: 'integer',
     },
   },
-  cost: {
-    map: {
-      object: { input_tokens: 'integer', output_tokens: 'integer', cached_tokens: 'integer' },
-    },
-  },
+  // Keyed by stage id (REQ-BASE-007.A2).
+  cost: TOKENS,
+  // Keyed by model (REQ-USAGE-003).
+  tokens_by_model: TOKENS,
 };
 
 /** `specship.stage/1` — one workflow stage as it settles. */
@@ -198,6 +208,10 @@ const STAGE_V1: SchemaFields = {
   gate_outcome: { enum: ['pass', 'fail'] },
   decision: { enum: ['approved', 'rejected', 'auto'] },
   human_wait_ms: 'integer',
+  // REQ-USAGE-003
+  requirement: 'string',
+  work_state: { enum: WORK_STATES },
+  tokens: TOKENS,
 };
 
 /** `specship.session/1` — agent session, command and tool-call events. */
@@ -227,6 +241,21 @@ const SESSION_V1: SchemaFields = {
   turns: 'integer',
   reason: 'string',
   transcript_unreadable: 'boolean',
+  // REQ-USAGE-002: what the turn was spent on
+  requirement: 'string',
+  attribution: { enum: ['work_state', 'inferred', 'none'] },
+  work_state: { enum: WORK_STATES },
+  stage: 'string',
+  run_id: 'string',
+  spec_state: { enum: ['authored', 'implemented', 'verified', 'drifted'] },
+  spec_refs: { array: 'string' },
+  spec_files: { array: 'string' },
+  captured_late: 'boolean',
+  // REQ-USAGE-005: when
+  started_at: 'string',
+  ended_at: 'string',
+  wait_before_ms: 'integer',
+  active_ms: 'integer',
 };
 
 /** `specship.text/1` — one piece of session text (REQ-DEVPORTAL-006). */
@@ -258,10 +287,15 @@ const SPEC_STATES = ['none', 'authored', 'implemented', 'verified', 'drifted'] a
 const SPEC_V1: SchemaFields = {
   requirement: 'string',
   spec_file: 'string',
-  event: { enum: ['authored', 'implemented', 'verified', 'drifted', 'repaired'] },
+  event: { enum: ['authored', 'implemented', 'verified', 'drifted', 'repaired', 'document_authored'] },
   prior_state: { enum: SPEC_STATES },
   cycle: 'integer',
   authored_at: 'string',
+  // REQ-USAGE-004
+  document: 'string',
+  criteria: 'integer',
+  requirements: 'integer',
+  author: 'string',
 };
 
 /** `specship.inventory/1` — requirement counts by state, once per UTC day (REQ-DEVPORTAL-009). */
@@ -273,6 +307,19 @@ const INVENTORY_V1: SchemaFields = {
   authored: 'integer',
   drifted: 'integer',
   unlinked: 'integer',
+  // REQ-USAGE-004
+  documents: 'integer',
+  criteria: 'integer',
+  ideas: 'integer',
+};
+
+/** `specship.cli/1` — one specship CLI command in a SpecShip project (REQ-USAGE-005). Never its arguments. */
+const CLI_V1: SchemaFields = {
+  command: 'string',
+  started_at: 'string',
+  duration_ms: 'integer',
+  exit_code: 'integer',
+  in_agent: 'boolean',
 };
 
 /** `specship.shell/1` — an approved shell command no tool covers (REQ-DEVPORTAL-010). */
@@ -304,7 +351,7 @@ const GUARD_V1: SchemaFields = {
   event: { enum: ['deny', 'bypass', 'bypass_used', 'guard_error'] },
   rule: 'string',
   tool: 'string',
-  state: { enum: ['idle', 'speccing', 'approved', 'building', 'awaiting-final', 'shipped'] },
+  state: { enum: WORK_STATES },
   error_class: { enum: ['malformed-payload', 'over-budget', 'exception'] },
 };
 
@@ -323,6 +370,7 @@ export const TELEMETRY_SCHEMAS: Readonly<Record<string, { major: number; fields:
   'specship.spec': { major: 1, fields: SPEC_V1 },
   'specship.inventory': { major: 1, fields: INVENTORY_V1 },
   'specship.shell': { major: 1, fields: SHELL_V1 },
+  'specship.cli': { major: 1, fields: CLI_V1 },
 };
 
 export const QUALITY_SCHEMA = 'specship.quality/1';

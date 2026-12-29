@@ -18,7 +18,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { SqliteDatabase } from '../db/sqlite-adapter';
 import { getSpecShipDir } from '../directory';
-import { readGeminiTurns, type GeminiTurn } from '../analytics/ingest/transcripts/gemini';
+import { readGeminiTurns, type GeminiTurn, type TurnTokenCounts } from '../analytics/ingest/transcripts/gemini';
+import { readWorkState, type WorkState } from '../guard/work-state';
+import { lifecycleStateFor, type LifecycleState } from './spec-capture';
 import { specshipServerName } from '../analytics/canonical-tools';
 import { GEMINI_CLI_TRAITS } from '../activation/hook-output';
 import { emitEvent, stableEventId } from './emit';
@@ -72,6 +74,87 @@ interface SessionState {
   turnsCaptured: number;
   toolCalls: number;
   startedAt: number | null;
+  /** REQ-USAGE-001/005: the session's per-model sums and active time so far. */
+  tokens: Record<string, TurnTokenCounts>;
+  activeMs: number;
+  lastEndedAt: number | null;
+}
+
+// ---------------------------------------------------------------------------
+// Tokens (REQ-USAGE-001)
+// ---------------------------------------------------------------------------
+
+const TOKEN_FIELDS = ['input_tokens', 'output_tokens', 'cached_tokens', 'thoughts_tokens', 'tool_tokens', 'total_tokens'] as const;
+export type TokenMap = Record<string, Partial<Record<(typeof TOKEN_FIELDS)[number], number>>>;
+
+/**
+ * Per-model sums of several token maps. A field is present in the result only
+ * when some input had it, so a count no turn recorded stays absent.
+ */
+export function sumTokens(maps: readonly TokenMap[]): TokenMap {
+  const out: TokenMap = {};
+  for (const m of maps) {
+    for (const [model, counts] of Object.entries(m)) {
+      const t = (out[model] ??= {});
+      for (const f of TOKEN_FIELDS) {
+        const v = counts[f];
+        if (typeof v === 'number' && Number.isFinite(v)) t[f] = (t[f] ?? 0) + v;
+      }
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// What a turn was spent on (REQ-USAGE-002)
+// ---------------------------------------------------------------------------
+
+export type Attribution = 'work_state' | 'inferred' | 'none';
+
+/** The three attribution rules, first match wins. */
+export function attributeTurn(
+  work: Pick<WorkState, 'state' | 'requirement'>,
+  specRefs: readonly string[],
+): { requirement: string | null; attribution: Attribution } {
+  if (work.state !== 'idle' && work.requirement) return { requirement: work.requirement, attribution: 'work_state' };
+  const distinct = [...new Set(specRefs)];
+  if (distinct.length === 1) return { requirement: distinct[0]!, attribution: 'inferred' };
+  return { requirement: null, attribution: 'none' };
+}
+
+const MAX_REFS = 50;
+const REQ_ID = /\bREQ-[A-Z0-9]+(?:-[A-Z0-9]+)*\b/g;
+
+/** Requirement ids named in the turn's SpecShip tool calls' arguments, first-use order, at most 50. */
+export function specRefsOf(t: GeminiTurn): string[] {
+  const seen = new Set<string>();
+  const visit = (v: unknown, depth: number): void => {
+    if (seen.size >= MAX_REFS || depth > 6) return;
+    if (typeof v === 'string') {
+      for (const m of v.matchAll(REQ_ID)) {
+        if (seen.size >= MAX_REFS) return;
+        seen.add(m[0]);
+      }
+    } else if (Array.isArray(v)) v.forEach((x) => visit(x, depth + 1));
+    else if (v && typeof v === 'object') Object.values(v).forEach((x) => visit(x, depth + 1));
+  };
+  for (const c of t.toolCalls) if (specshipToolName(c.rawName) !== null) visit(c.args, 0);
+  return [...seen];
+}
+
+/** Files under specs/ the turn's edit tools wrote, repository-relative, at most 50. */
+export function specFilesOf(t: GeminiTurn, projectRoot: string): string[] {
+  const out: string[] = [];
+  for (const c of t.toolCalls) {
+    if (!EDIT_TOOLS.has(c.rawName) || !c.args) continue;
+    for (const key of ['file_path', 'path', 'absolute_path']) {
+      const v = c.args[key];
+      if (typeof v !== 'string' || !v) continue;
+      const rel = path.relative(projectRoot, path.resolve(projectRoot, v)).split(path.sep).join('/');
+      if (rel.startsWith('specs/') && !out.includes(rel) && out.length < MAX_REFS) out.push(rel.slice(0, 256));
+    }
+  }
+  return out;
 }
 
 function statePath(projectRoot: string, sessionId: string): string {
@@ -85,9 +168,12 @@ function readState(projectRoot: string, sessionId: string): SessionState {
       turnsCaptured: Number.isInteger(v.turnsCaptured) ? v.turnsCaptured! : 0,
       toolCalls: Number.isInteger(v.toolCalls) ? v.toolCalls! : 0,
       startedAt: typeof v.startedAt === 'number' ? v.startedAt : null,
+      tokens: v.tokens && typeof v.tokens === 'object' ? v.tokens : {},
+      activeMs: typeof v.activeMs === 'number' ? v.activeMs : 0,
+      lastEndedAt: typeof v.lastEndedAt === 'number' ? v.lastEndedAt : null,
     };
   } catch {
-    return { turnsCaptured: 0, toolCalls: 0, startedAt: null };
+    return { turnsCaptured: 0, toolCalls: 0, startedAt: null, tokens: {}, activeMs: 0, lastEndedAt: null };
   }
 }
 
@@ -114,20 +200,43 @@ export interface CaptureResult {
 
 const iso = (ms: number): string => new Date(ms).toISOString();
 
-function emitTurn(db: SqliteDatabase, projectRoot: string, sessionId: string, t: GeminiTurn): number {
+/** The work context a batch of turns is captured under (REQ-USAGE-002). */
+interface TurnContext {
+  work: WorkState;
+  projectRoot: string;
+  /** Lifecycle state per requirement, looked up once per batch. */
+  specState: (id: string) => LifecycleState | null;
+}
+
+function emitTurn(db: SqliteDatabase, ctx: TurnContext, sessionId: string, t: GeminiTurn, prevEndedAt: number | null, capturedLate: boolean): number {
+  const { projectRoot, work } = ctx;
   let n = 0;
-  const emit = (schema: string, eventId: string, occurredAt: number, payload: Record<string, unknown>): void => {
-    emitEvent(db, projectRoot, { schema, payload, sessionId, eventId, occurredAt: iso(occurredAt) });
+  const emit = (schema: string, eventId: string, occurredAt: number, payload: Record<string, unknown>, runId?: string): void => {
+    emitEvent(db, projectRoot, { schema, payload, sessionId, eventId, occurredAt: iso(occurredAt), runId });
     n++;
   };
+  const specRefs = specRefsOf(t);
+  const { requirement, attribution } = attributeTurn(work, specRefs);
   emit('specship.session/1', stableEventId(sessionId, t.promptId, 'turn'), t.endedAt, {
     event: 'turn',
     turn: t.index,
+    started_at: iso(t.startedAt),
+    ended_at: iso(t.endedAt),
     duration_ms: Math.max(0, t.endedAt - t.startedAt),
+    wait_before_ms: prevEndedAt !== null ? Math.max(0, t.startedAt - prevEndedAt) : null,
     tokens: t.tokens,
     tool_calls: t.toolCalls.length,
     transcript_unreadable: false,
-  });
+    requirement,
+    attribution,
+    work_state: work.state,
+    stage: work.stage,
+    run_id: work.runId,
+    spec_state: requirement ? ctx.specState(requirement) : null,
+    spec_refs: specRefs,
+    spec_files: specFilesOf(t, projectRoot),
+    captured_late: capturedLate,
+  }, work.runId);
   for (const c of t.toolCalls) {
     emit('specship.session/1', stableEventId(sessionId, c.id, 'tool_call'), c.ts, {
       event: 'tool_call',
@@ -189,13 +298,28 @@ export function captureTurns(db: SqliteDatabase, projectRoot: string, input: Ses
   }
   let events = 0;
   let turns = 0;
-  for (const t of parsed.turns) {
-    if (t.index <= state.turnsCaptured) continue;
-    events += emitTurn(db, projectRoot, sessionId, t);
+  // The work context as it is now (REQ-USAGE-002); an unreadable work.json reads as idle.
+  const states = new Map<string, LifecycleState | null>();
+  const ctx: TurnContext = {
+    work: readWorkState(projectRoot),
+    projectRoot,
+    specState: (id) => {
+      if (!states.has(id)) states.set(id, lifecycleStateFor(db, id));
+      return states.get(id)!;
+    },
+  };
+  const fresh = parsed.turns.filter((t) => t.index > state.turnsCaptured);
+  fresh.forEach((t, i) => {
+    const prev = parsed.turns.find((x) => x.index === t.index - 1);
+    // Every turn but the newest in a batch was missed by an earlier hook run (A6).
+    events += emitTurn(db, ctx, sessionId, t, prev ? prev.endedAt : null, i < fresh.length - 1);
     state.turnsCaptured = t.index;
     state.toolCalls += t.toolCalls.length;
+    state.tokens = sumTokens([state.tokens, t.tokens]) as Record<string, TurnTokenCounts>;
+    state.activeMs += Math.max(0, t.endedAt - t.startedAt);
+    state.lastEndedAt = Math.max(state.lastEndedAt ?? 0, t.endedAt);
     turns++;
-  }
+  });
   if (state.startedAt === null && parsed.startedAt) state.startedAt = parsed.startedAt;
   writeState(projectRoot, sessionId, state);
   return { events, turns, unreadable: false };
@@ -231,6 +355,11 @@ export function captureSessionEnd(db: SqliteDatabase, projectRoot: string, input
       tool_calls: state.toolCalls,
       duration_ms: state.startedAt !== null ? Math.max(0, at - state.startedAt) : 0,
       reason: (input.reason ?? 'exit').slice(0, 64),
+      // REQ-USAGE-001/005
+      tokens: state.tokens,
+      started_at: state.startedAt !== null ? iso(state.startedAt) : null,
+      ended_at: iso(at),
+      active_ms: state.activeMs,
     },
     sessionId: input.session_id,
     eventId: stableEventId(input.session_id, 'session_end'),

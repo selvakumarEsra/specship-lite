@@ -73,7 +73,9 @@ describe('/specship:learn points at a surface that exists (REQ-SURF-002.A2)', ()
   }
 
   function learnNamesTheCliReviewPath(): void {
-    expect(read('learn.md')).toContain('specship reflect');
+    // CLITOOLS-DOC: the agent reaches `specship reflect` through specship_cli_run.
+    expect(read('learn.md')).toContain('specship_cli_run');
+    expect(read('learn.md')).toContain('{command: "reflect"');
   }
 
   it('no longer sends the user to a dashboard Improvements page', learnNamesNoImprovementsPage);

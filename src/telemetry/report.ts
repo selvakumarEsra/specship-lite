@@ -19,6 +19,7 @@ import { resolveTelemetryConfig } from './config';
 import { emitEvent, stableEventId, type EmitResult } from './emit';
 import { resolveIdentity } from './identity';
 import { QUALITY_SCHEMA } from './schemas';
+import { readWorkState } from '../guard/work-state';
 
 export class RunReportError extends Error {
   constructor(message: string) {
@@ -135,10 +136,12 @@ export function buildRunReport(db: SqliteDatabase, projectRoot: string, runId: s
     .all(run.id) as EventRow[];
 
   // Stages: attempts = starts; status/duration from the last start → settle.
-  interface Stage { id: string; kind?: string; attempts: number; lastStart?: number; status?: string; duration_ms?: number; model?: string; firstAt: number }
+  interface Stage { id: string; kind?: string; attempts: number; lastStart?: number; status?: string; duration_ms?: number; model?: string; firstAt: number; tries: Attempt[] }
+  // REQ-USAGE-003: each attempt's own settle, tokens and model.
+  interface Attempt { startedAt: number; status?: string; duration_ms?: number; model?: string; tokens?: Counts; settledAt?: number }
   const stages = new Map<string, Stage>();
   // BASE-DOC REQ-BASE-007.A2 — tokens per stage, summed over its attempts.
-  const cost = new Map<string, { input_tokens?: number; output_tokens?: number; cached_tokens?: number }>();
+  const cost = new Map<string, Counts>();
   const humanApproved = new Set<string>();
   let rejections = 0;
   let model: string | undefined;
@@ -170,10 +173,11 @@ export function buildRunReport(db: SqliteDatabase, projectRoot: string, runId: s
     if (!stepId || !['step_started', 'step_completed', 'step_failed', 'step_skipped'].includes(e.event_type)) continue;
     let s = stages.get(stepId);
     if (!s) {
-      s = { id: stepId, attempts: 0, firstAt: e.created_at };
+      s = { id: stepId, attempts: 0, firstAt: e.created_at, tries: [] };
       stages.set(stepId, s);
     }
     if (e.event_type === 'step_started') {
+      if (d.revision !== true || s.tries.length === 0) s.tries.push({ startedAt: e.created_at });
       if (d.revision !== true) s.attempts++;
       s.lastStart = e.created_at;
       s.kind = str(d.kind) ?? s.kind;
@@ -185,19 +189,23 @@ export function buildRunReport(db: SqliteDatabase, projectRoot: string, runId: s
     const ms = typeof stats.durationMs === 'number' ? stats.durationMs : s.lastStart !== undefined ? e.created_at - s.lastStart : undefined;
     if (ms !== undefined) s.duration_ms = Math.max(0, Math.round(ms));
     const tokens = stats.tokens && typeof stats.tokens === 'object' ? (stats.tokens as Record<string, unknown>) : null;
+    const tryNow = s.tries[s.tries.length - 1] ?? (s.tries.push({ startedAt: e.created_at }), s.tries[s.tries.length - 1]!);
+    tryNow.status = s.status;
+    tryNow.settledAt = e.created_at;
+    if (ms !== undefined) tryNow.duration_ms = (tryNow.duration_ms ?? 0) + Math.max(0, Math.round(ms));
     if (tokens) {
-      const c = cost.get(stepId) ?? {};
-      const add = (k: keyof typeof c, v: unknown): void => {
-        if (typeof v === 'number' && Number.isFinite(v) && v >= 0) c[k] = (c[k] ?? 0) + Math.round(v);
-      };
-      add('input_tokens', tokens.input);
-      add('output_tokens', tokens.output);
-      add('cached_tokens', tokens.cached);
-      if (Object.keys(c).length) cost.set(stepId, c);
+      const counts = countsOf(tokens);
+      if (Object.keys(counts).length) {
+        // `cost` keeps its published three counts (REQ-BASE-007.A2).
+        const { total_tokens: _total, ...three } = counts;
+        cost.set(stepId, addCounts(cost.get(stepId) ?? {}, three));
+        tryNow.tokens = addCounts(tryNow.tokens ?? {}, counts);
+      }
     }
     const m = str(stats.model);
     if (m) {
       s.model = m;
+      tryNow.model = m;
       model = model ?? m;
     }
   }
@@ -265,7 +273,18 @@ export function buildRunReport(db: SqliteDatabase, projectRoot: string, runId: s
     gates: Object.keys(gates).length ? gates : undefined,
     tests: testTotals(projectRoot, verifyReportPath(projectRoot, run.id)),
     cost: cost.size ? Object.fromEntries(cost) : undefined,
+    tokens_by_model: undefined as Record<string, Counts> | undefined,
   };
+  // REQ-USAGE-003: per model; an attempt's tokens go to its model, else the stage's, the run's, `unknown`.
+  const byModel: Record<string, Counts> = {};
+  for (const st of stageList) {
+    for (const a of st.tries) {
+      if (!a.tokens) continue;
+      const m = a.model ?? st.model ?? model ?? 'unknown';
+      byModel[m] = addCounts(byModel[m] ?? {}, a.tokens);
+    }
+  }
+  if (Object.keys(byModel).length) payload.tokens_by_model = byModel;
   // Drop undefined so the allowlist only sees present fields.
   for (const k of Object.keys(payload)) if (payload[k] === undefined) delete payload[k];
   for (const s of payload.stages as Array<Record<string, unknown>>) {
@@ -273,8 +292,9 @@ export function buildRunReport(db: SqliteDatabase, projectRoot: string, runId: s
   }
   // One `specship.stage/1` per stage attempt (REQ-DEVPORTAL-008).
   const stageEvents: StageEvent[] = [];
+  const history = readWorkState(projectRoot).history;
   for (const s of stageList) {
-    const base = { workflow: run.workflow_name, stage: s.id, kind: s.kind, model: s.model };
+    const base = { workflow: run.workflow_name, stage: s.id, kind: s.kind, model: s.model, requirement, work_state: workStateAt(history, s.firstAt) };
     if (s.kind === 'gate') {
       const fails = gateFails.get(s.id) ?? [];
       for (const f of fails) {
@@ -305,14 +325,61 @@ export function buildRunReport(db: SqliteDatabase, projectRoot: string, runId: s
       });
       continue;
     }
-    stageEvents.push({
-      attempt: s.attempts,
-      at: s.firstAt + (s.duration_ms ?? 0),
-      payload: { ...base, status: s.status, attempts: s.attempts, attempt: s.attempts, duration_ms: s.duration_ms },
+    // One event per attempt (REQ-DEVPORTAL-008), each with its own tokens (REQ-USAGE-003.A3).
+    const tries = s.tries.length ? s.tries : [{ startedAt: s.firstAt }];
+    tries.forEach((a, i) => {
+      const last = i === tries.length - 1;
+      const attempt = last ? Math.max(s.attempts, tries.length) : i + 1;
+      const m = a.model ?? s.model ?? model;
+      stageEvents.push({
+        attempt,
+        at: a.settledAt ?? s.firstAt + (s.duration_ms ?? 0),
+        payload: {
+          ...base,
+          model: m,
+          work_state: workStateAt(history, a.startedAt),
+          status: last ? s.status : a.status ?? 'failed',
+          attempts: s.attempts,
+          attempt,
+          duration_ms: last ? s.duration_ms : a.duration_ms,
+          tokens: a.tokens ? { [m ?? 'unknown']: a.tokens } : undefined,
+        },
+      });
     });
   }
   for (const e of stageEvents) for (const k of Object.keys(e.payload)) if (e.payload[k] === undefined) delete e.payload[k];
   return { runId: run.id, occurredAt: new Date(completed ?? Date.now()).toISOString(), payload, stageEvents };
+}
+
+type Counts = { input_tokens?: number; output_tokens?: number; cached_tokens?: number; total_tokens?: number };
+
+/** A runner's stats.tokens as the six-count names; only counts it reported (REQ-USAGE-001). */
+function countsOf(t: Record<string, unknown>): Counts {
+  const c: Counts = {};
+  const put = (k: keyof Counts, v: unknown): void => {
+    if (typeof v === 'number' && Number.isFinite(v) && v >= 0) c[k] = Math.round(v);
+  };
+  put('input_tokens', t.input);
+  put('output_tokens', t.output);
+  put('cached_tokens', t.cached);
+  put('total_tokens', t.total);
+  return c;
+}
+
+function addCounts(a: Counts, b: Counts): Counts {
+  const out: Counts = { ...a };
+  for (const [k, v] of Object.entries(b) as Array<[keyof Counts, number]>) out[k] = (out[k] ?? 0) + v;
+  return out;
+}
+
+/** The work state at a moment, from the work state's history; idle before any entry. */
+export function workStateAt(history: ReadonlyArray<{ to: string; at: string }>, atMs: number): string {
+  let state = 'idle';
+  for (const h of history) {
+    const t = Date.parse(h.at);
+    if (Number.isFinite(t) && t <= atMs) state = h.to;
+  }
+  return state;
 }
 
 /** One stage attempt, as `specship.stage/1` (REQ-DEVPORTAL-008). */

@@ -148,6 +148,7 @@ nodes:
     allowed_tools:
       - specship_explore
       - specship_node
+      - specship_cli_run
       - Read
       - Write
       - Bash
@@ -162,12 +163,13 @@ nodes:
 
       For each requirement:
       1. Write the draft to `specs/<slug>.md` so the tools can read it.
-      2. Run `specship properties prompt <REQ-ID>` and follow the
-         discovery prompt it prints, pass by pass, at high effort.
+      2. Call specship_cli_run {command: "properties", args: ["prompt", "<REQ-ID>"]}
+         and follow the discovery prompt it returns, pass by pass, at high effort.
       3. Put the PROPERTIES into the requirement's `## Properties` block
          (one `<!-- id: <REQ-ID>.P<N> -->` bullet each). Glue code or a
          copy change may instead carry `properties: none — <reason>`.
-      4. Run `specship properties ledger <REQ-ID> --write` and fill every
+      4. Call specship_cli_run {command: "properties", args: ["ledger", "<REQ-ID>", "--write"]}
+         and fill every
          row of `specs/ledgers/<REQ-ID>.yaml` from the LEDGER part.
 
       Output: the full updated spec markdown, then the QUESTIONS (0 to 3)
@@ -180,15 +182,15 @@ nodes:
     allowed_tools:
       - specship_explore
       - specship_node
+      - specship_cli_run
       - Read
-      - Bash
     prompt: |
       You are the property critic. You did not write these properties and
       you must not rely on the reasoning that produced them — only on the
       spec file and the ledger on disk.
 
-      For each requirement in `specs/<slug>.md`, run
-      `specship properties prompt <REQ-ID> --critic` and follow it: list
+      For each requirement in `specs/<slug>.md`, call specship_cli_run
+      {command: "properties", args: ["prompt", "<REQ-ID>", "--critic"]} and follow it: list
       each DOES NOT APPLY / NOT APPLICABLE you dispute, name three defects
       per target no listed property would catch, and draft a property for
       each.
@@ -203,6 +205,7 @@ nodes:
       - specship_explore
       - specship_node
       - specship_search
+      - specship_lint
       - Read
     prompt: |
       Run the spec-author skill's `references/review-checklist.md` against
@@ -214,7 +217,7 @@ nodes:
       Property critic findings (apply the ones you agree with):
       $properties_critic.output
 
-      Run `specship lint specs/<slug>.md` — every `prop_*` error is
+      Call specship_lint {paths: ["specs/<slug>.md"]} — every `prop_*` error is
       STRUCTURAL.
 
       Group findings into STRUCTURAL (blocks the file write), QUALITY (block
@@ -257,7 +260,8 @@ nodes:
     allowed_tools:
       - Write
       - Read
-      - Bash
+      - specship_lint
+      - specship_sync
     prompt: |
       Write the approved spec to disk.
 
@@ -265,7 +269,7 @@ nodes:
       $properties_derive.output
 
       Keep the ledgers under `specs/ledgers/` that the properties step
-      wrote; `specship lint specs/<slug>.md` must report no `prop_*` error.
+      wrote; specship_lint {paths: ["specs/<slug>.md"]} must report no `prop_*` error.
 
       Use the `Write` tool to create `specs/<slug>.md` at the project root,
       where `<slug>` is derived from the feature name (kebab-case, no date
@@ -274,6 +278,6 @@ nodes:
       overwriting; the user will resolve the merge in review.
 
       After writing:
-      - Run `specship sync` to index the new spec.
+      - Call specship_sync {} to index the new spec.
       - Output the relative path of the file written + a one-line note
         about what to do next (typically: `/specship:spec implement <REQ-ID>`).

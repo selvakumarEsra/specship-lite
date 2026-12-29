@@ -207,6 +207,20 @@ program.hook('preAction', (_root, actionCommand) => {
   }
 });
 
+// REQ-USAGE-005: one specship.cli/1 event per command, recorded as the process exits.
+program.hook('preAction', (_root, actionCommand) => {
+  const names: string[] = [];
+  for (let c: typeof actionCommand | null = actionCommand; c && c !== program; c = c.parent) names.unshift(c.name());
+  const commandPath = names.join(' ');
+  const startedAt = Date.now();
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { recordsCommand, recordCliCommand } = require('../telemetry/cli-capture') as typeof import('../telemetry/cli-capture');
+  if (!recordsCommand(commandPath)) return;
+  process.once('exit', (code) => {
+    recordCliCommand(commandPath, startedAt, typeof code === 'number' ? code : Number(process.exitCode ?? 0));
+  });
+});
+
 // =============================================================================
 // Helper Functions
 // =============================================================================

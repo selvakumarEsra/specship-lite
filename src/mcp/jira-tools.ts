@@ -2791,7 +2791,7 @@ export async function handleSpecshipJiraReconcile(
         `Applied ${issueKeyArg} → ${pub.specRelPath}:`,
         ...notes.map((n) => `- ${n}`),
         '',
-        'Run `specship sync` so the index reflects the spec edits.',
+        'Call specship_sync so the index reflects the spec edits.',
       ].join('\n'),
     );
   }

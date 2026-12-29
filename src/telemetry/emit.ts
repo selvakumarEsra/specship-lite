@@ -9,7 +9,7 @@ import { createHash, randomUUID } from 'crypto';
 import type { SqliteDatabase } from '../db/sqlite-adapter';
 import { DatabaseConnection, getDatabasePath } from '../db';
 import { findNearestSpecShipRoot } from '../directory';
-import { resolveTelemetryConfig, type TelemetryConfig } from './config';
+import { collectionEnabled, resolveTelemetryConfig, type TelemetryConfig } from './config';
 import { resolveIdentity, type TelemetryIdentity } from './identity';
 import { enqueueEvent } from './outbox';
 import { isPlainObject, sanitizePayload, schemaFields, type EventSource, type TelemetryEnvelope } from './schemas';
@@ -52,9 +52,10 @@ export function stableEventId(...parts: Array<string | number>): string {
 }
 
 export interface EmitResult {
+  /** Null when collection is off and nothing was built (REQ-COLLECT-001). */
   envelope: TelemetryEnvelope;
   dropped: string[];
-  outcome: 'inserted' | 'replaced' | 'kept';
+  outcome: 'inserted' | 'replaced' | 'kept' | 'not-collected';
 }
 
 /** Config for stamping identity; a config error never blocks a local emit. */
@@ -101,6 +102,10 @@ export function buildEnvelope(
 }
 
 export function emitEvent(db: SqliteDatabase, projectRoot: string, input: EmitInput): EmitResult {
+  // Collection off (REQ-COLLECT-001): record nothing, before any identity lookup.
+  if (!collectionEnabled()) {
+    return { envelope: { schema: input.schema, event_id: input.eventId ?? '', occurred_at: input.occurredAt ?? new Date().toISOString(), repo: null, team: null, developer: null, run_id: input.runId ?? null, payload: {} }, dropped: [], outcome: 'not-collected' };
+  }
   const config = configForEmit(projectRoot);
   const identity = resolveIdentity(projectRoot, config);
   const { envelope, dropped } = buildEnvelope(input, identity);

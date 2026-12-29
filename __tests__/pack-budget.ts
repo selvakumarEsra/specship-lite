@@ -117,7 +117,11 @@ export const MAX_UNPACKED_BYTES = 6_900_000;
 // Raised 782 → 783 (2026-12-29, REQ-DEVPORTAL-002.A5): the portal endpoint and
 // token baked from the checkout's .env (dist/telemetry/portal-defaults.json,
 // 73 B). `npm pack` of a clean build lists exactly 783 files.
-export const MAX_FILE_COUNT = 783;
+// Raised 783 → 789 (2026-12-29, REQ-BUILD-017, CLITOOLS-DOC, REQ-USAGE-005):
+// three new modules, each a .js and a .d.ts — dist/build/test-results,
+// dist/mcp/cli-tools and dist/telemetry/cli-capture. `npm pack --dry-run`
+// of a clean build lists exactly 789 files; nothing else was added.
+export const MAX_FILE_COUNT = 789;
 
 /** REQ-SLIM-002.A4's own ceiling, independent of the ratchet above. */
 export const SLIM_A4_UNPACKED_CEILING = 7_000_000;

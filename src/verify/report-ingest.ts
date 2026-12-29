@@ -136,6 +136,8 @@ export interface ReportedTestCase {
   fullName: string;
   status: 'passed' | 'failed' | 'skipped';
   failureMessage?: string;
+  /** JUnit XML only: whether a failed case was an assertion `failure` or an `error`. */
+  failureKind?: 'failure' | 'error';
 }
 
 /** What one link's state move was, for reporting. */

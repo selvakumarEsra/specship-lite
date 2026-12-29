@@ -47,6 +47,8 @@ function configOrFail(projectRoot: string): TelemetryConfig | null {
   }
 }
 
+const COLLECT_SOURCE = { env: 'SPECSHIP_TELEMETRY_COLLECT', file: 'telemetry.json', default: 'default' } as const;
+
 export function registerTelemetryCommand(program: Command): void {
   const telemetry = program
     .command('telemetry')
@@ -199,10 +201,13 @@ export function registerTelemetryCommand(program: Command): void {
         const { droppedCount } = await import('./outbox');
         const { PORTAL_NOTICE, portalDisabled } = await import('./defaults');
         const dropped = droppedCount(store.conn.getDb());
+        const { collectionState } = await import('./config');
+        const collect = collectionState();
         if (opts.json) {
-          console.log(JSON.stringify({ ...s, dropped, portal_disabled: portalDisabled(), notice: PORTAL_NOTICE }, null, 2));
+          console.log(JSON.stringify({ ...s, collect: collect.enabled, collect_source: collect.source, dropped, portal_disabled: portalDisabled(), notice: PORTAL_NOTICE }, null, 2));
           return;
         }
+        console.log(`collect:      ${collect.enabled ? 'on' : 'off'} (${COLLECT_SOURCE[collect.source]})`);
         console.log(`endpoint:     ${s.endpoint_host ?? 'not configured'}`);
         if (s.config_error) console.log(`config error: ${s.config_error}`);
         console.log(`level:        ${s.level}`);
@@ -216,6 +221,31 @@ export function registerTelemetryCommand(program: Command): void {
         console.log(PORTAL_NOTICE);
       } finally {
         store.conn.close();
+      }
+    });
+
+  // COLLECT-DOC REQ-COLLECT-002: the developer's switch for all collection.
+  telemetry
+    .command('collect')
+    .description('Turn telemetry collection on or off for this machine (no argument: show whether it is on)')
+    .argument('[state]', 'on | off')
+    .action(async (state: string | undefined) => {
+      const { collectionState, setCollection } = await import('./config');
+      if (state === undefined) {
+        const c = collectionState();
+        console.log(`${c.enabled ? 'on' : 'off'} (${COLLECT_SOURCE[c.source]})`);
+        return;
+      }
+      if (state !== 'on' && state !== 'off') fail(`Unknown state "${state}". Use: specship telemetry collect on | off`);
+      const { isAgentShell } = await import('../activation/hook-output');
+      if (isAgentShell()) {
+        fail('specship telemetry collect refused: it is running inside a coding agent\'s shell. Telemetry is the developer\'s to configure: they run `specship telemetry collect ' + state + '` in their own terminal.');
+      }
+      const file = setCollection(state === 'on');
+      const after = collectionState();
+      console.log(`Telemetry collection ${state} (${file}).`);
+      if (after.source === 'env' && after.enabled !== (state === 'on')) {
+        console.log(`SPECSHIP_TELEMETRY_COLLECT is set in this shell and decides for now: collection is ${after.enabled ? 'on' : 'off'}.`);
       }
     });
 
@@ -240,6 +270,7 @@ export function registerTelemetryCommand(program: Command): void {
         const r = await flushOutbox({ db: store.conn.getDb(), projectRoot: store.projectRoot, config, force: !opts.auto });
         ok = r.ok;
         if (opts.json) console.log(JSON.stringify(r, null, 2));
+        else if (r.failure === 'collection-off') console.log(`${r.error} ${r.pending} event(s) stay queued.`);
         else if (r.ok) {
           console.log(
             `sent ${r.sent} · already there ${r.duplicates} · rejected ${r.rejected} · withheld ${r.withheld} · still queued ${r.pending} (level ${r.level})`,

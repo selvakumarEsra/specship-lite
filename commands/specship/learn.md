@@ -24,12 +24,12 @@ applies it.
 2. **Choose a short imperative title** (≤60 chars), e.g. "Release a new
    SpecShip version" or "Add a tree-sitter language".
 
-3. **Submit it** via the capture CLI (content on stdin):
+3. **Submit it** with `mcp__specship__specship_cli_run`; the routine goes in
+   `input` (the command's stdin):
 
-   ```bash
-   specship reflect --capture --title "<title>" <<'ROUTINE'
-   <the distilled routine>
-   ROUTINE
+   ```
+   {command: "reflect", args: ["--capture", "--title", "<title>"],
+    input: "<the distilled routine>"}
    ```
 
 ### Lanes (ALEARN-DOC)
@@ -48,15 +48,14 @@ The capture has three lanes — pick by what the lesson IS:
   sentences. On apply it lands as a draft fact under `specs/domain/`
   (the apply IS the human confirmation — DOM-SPECSHIP-003).
 
-```bash
-specship reflect --capture --lane style --title "<rule name>" <<'RULE'
-<the convention>
-RULE
+```
+{command: "reflect", args: ["--capture", "--lane", "style", "--title", "<rule name>"],
+ input: "<the convention>"}
 ```
 
 4. **Tell the user** the proposal id from the output and that they can review
-   the open proposals with `specship reflect` (add `--json` for the full
-   bodies). Nothing lands until they apply it. The CLI is the only review
+   the open proposals: `mcp__specship__specship_cli_run` with
+   `{command: "reflect"}` lists them (`args: ["--json"]` for the full bodies). Nothing lands until they apply it. The CLI is the only review
    surface today — there is no dashboard page for proposals yet, so don't send
    them looking for one (REQ-SURF-002.A2).
 

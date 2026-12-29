@@ -24,8 +24,8 @@ import { GEMINI_CLI_TRAITS } from '../src/activation/hook-output';
 import { CHEATSHEET_TEXT, buildCheatsheetPayload, cheatsheetText } from '../src/activation/cheatsheet';
 
 /** sha256 of the Gemini-shaped default instruction text (SpecShip-lite, REQ-LITE-010.A5). */
-const SHIPPED_FULL_SHA = '558e7173894f5f973a81da226496544745a067370be7fd9e76eb181655870ad8';
-const SHIPPED_LITE_SHA = '11b3c1f414b7a887239332d20af30b5d8763296d6670b7c6c1bdee85b7019f1b';
+const SHIPPED_FULL_SHA = '55934d28723b362e958dca2544a25c4e3ff0b84aecf66b71d716ebc00428366d';
+const SHIPPED_LITE_SHA = '9a299bdc520ac4c7fb0adadfce461240d58633a0bce53c37dba6e85894175986';
 const sha = (s: string): string => createHash('sha256').update(s).digest('hex');
 
 function fakeTransport() {

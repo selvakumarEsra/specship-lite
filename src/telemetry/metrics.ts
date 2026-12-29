@@ -156,6 +156,37 @@ export function tokenCost(t: TokenMap | undefined, prices: Record<string, ModelP
   return c;
 }
 
+/**
+ * A run report's tokens per model (REQ-USAGE-003). `tokens_by_model` when the
+ * client sent it. Otherwise `cost`, which is keyed by stage (REQ-BASE-007.A2):
+ * a key naming a stage counts under that stage's model, else the run's model,
+ * else `unknown`; a key naming no stage is read as a model, as older clients
+ * sent it.
+ */
+export function runTokensByModel(payload: Record<string, unknown>): TokenMap | undefined {
+  const byModel = payload.tokens_by_model;
+  if (byModel && typeof byModel === 'object') return byModel as TokenMap;
+  const cost = payload.cost;
+  if (!cost || typeof cost !== 'object') return undefined;
+  const stages = new Map<string, string | null>();
+  if (Array.isArray(payload.stages)) {
+    for (const st of payload.stages as Array<Record<string, unknown>>) {
+      const id = str(st?.id);
+      if (id) stages.set(id, str(st.model));
+    }
+  }
+  const runModel = str(payload.model);
+  const out: TokenMap = {};
+  for (const [key, counts] of Object.entries(cost as TokenMap)) {
+    const model = stages.has(key) ? stages.get(key) ?? runModel ?? 'unknown' : key;
+    const t = (out[model] ??= { input_tokens: 0, output_tokens: 0, cached_tokens: 0 });
+    t.input_tokens = num(t.input_tokens) + num(counts.input_tokens);
+    t.output_tokens = num(t.output_tokens) + num(counts.output_tokens);
+    t.cached_tokens = num(t.cached_tokens) + num(counts.cached_tokens);
+  }
+  return out;
+}
+
 /** De-duplicate by id and keep developer-sourced events only. */
 export function countableEvents(events: readonly TelemetryEnvelope[]): TelemetryEnvelope[] {
   const seen = new Set<string>();
@@ -310,7 +341,10 @@ export function computeFigures(allEvents: readonly TelemetryEnvelope[], opts: Fi
   // ---- cost -------------------------------------------------------------------------
   const sessionList = [...sessions.values()];
   const tokensTotalSessions = sessionList.reduce((n, s) => n + s.tokens, 0);
-  const runCosts = runList.map((r) => ({ r, cost: tokenCost(p(r).cost as TokenMap | undefined, prices, unpriced), tokens: tokenTotal(p(r).cost as TokenMap | undefined) }));
+  const runCosts = runList.map((r) => {
+    const byModel = runTokensByModel(p(r));
+    return { r, cost: tokenCost(byModel, prices, unpriced), tokens: tokenTotal(byModel) };
+  });
   const pricesKnown = Object.keys(prices).length > 0;
   const sessionCost = sessionList.reduce((n, s) => n + s.cost, 0);
   const runCost = runCosts.reduce((n, x) => n + x.cost, 0);

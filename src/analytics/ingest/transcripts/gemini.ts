@@ -437,9 +437,23 @@ export interface GeminiTurn {
   startedAt: number;
   endedAt: number;
   responseText: string;
-  /** Per model: uncached input, output (thoughts included) and cached tokens. */
-  tokens: Record<string, { input_tokens: number; output_tokens: number; cached_tokens: number }>;
+  /**
+   * Per model: uncached input, cached input, output (thoughts included), and
+   * — only when the host recorded them — thoughts, tool and total
+   * (REQ-USAGE-001).
+   */
+  tokens: Record<string, TurnTokenCounts>;
   toolCalls: GeminiTurnToolCall[];
+}
+
+/** One model's token counts for a turn; a count the host did not record is absent. */
+export interface TurnTokenCounts {
+  input_tokens: number;
+  output_tokens: number;
+  cached_tokens: number;
+  thoughts_tokens?: number;
+  tool_tokens?: number;
+  total_tokens?: number;
 }
 
 export interface GeminiTurns {
@@ -501,6 +515,13 @@ export function readGeminiTurns(text: string): GeminiTurns | null {
       t.input_tokens += Math.max(0, num(tokens['input']) - cached);
       t.cached_tokens += cached;
       t.output_tokens += num(tokens['output']) + num(tokens['thoughts']);
+      // Recorded counts only: absent stays absent, never zero (REQ-USAGE-001.A3).
+      const extra = (k: 'thoughts_tokens' | 'tool_tokens' | 'total_tokens', v: unknown): void => {
+        if (typeof v === 'number' && Number.isFinite(v) && v >= 0) t[k] = (t[k] ?? 0) + Math.round(v);
+      };
+      extra('thoughts_tokens', tokens['thoughts']);
+      extra('tool_tokens', tokens['tool']);
+      extra('total_tokens', tokens['total']);
     }
     const calls = m['toolCalls'];
     if (!Array.isArray(calls)) continue;

@@ -678,3 +678,109 @@ verifies:
   - __tests__/build-tools.test.ts:reqBuild016A3
   - __tests__/build-tools.test.ts:reqBuild016A4
   - __tests__/build-tools.test.ts:reqBuild016A5
+
+<!-- id: REQ-BUILD-017 -->
+## `specship_yolo_mvn_test` MUST run Maven tests once and return a parsed result
+
+`specship_yolo_mvn_run` can run `["test"]`, but it returns raw Maven output,
+which the agent has to read itself, so agents asked to run the tests reach for
+the shell. `specship_yolo_mvn_test` runs the `test` phase in batch mode with the
+project's Maven wrapper when present (the same command choice as
+REQ-BUILD-009). Inputs:
+
+- `test`: optional; one test class, class#method, or pattern, passed as
+  `-Dtest=…`;
+- `module`: optional; a module folder, passed as `-pl <module> -am`;
+- `args`: optional; extra Maven flags, checked as goals are in REQ-BUILD-009;
+- `projectPath`: optional.
+
+It returns JSON:
+
+- `exitCode`;
+- `tests`, `failures`, `errors` and `skipped`, summed from the Surefire
+  and Failsafe JUnit XML reports this run wrote (reports older than the run
+  are ignored);
+- `failed[]`: each failing or erroring test's class, name and the first
+  2,000 characters of its message;
+- the last 200 lines of Maven output.
+
+A `test` value that is not a Java-identifier pattern (letters, digits, `_`,
+`$`, `.`, `#`, `*`, `,`, `+`) is refused, so nothing but a test filter
+reaches Maven.
+
+properties: none — reuses REQ-BUILD-009's goal check; the examples pin the filter, the summary and the refusals
+
+implementations:
+  - src/mcp/build-tools.ts:handleBuildTool
+  - src/build/policy.ts:decideMvnGoals
+  - src/build/policy.ts:mavenCommand
+  - src/verify/junit-xml.ts:parseJunitXmlReport
+  - src/build/test-results.ts:summarizeTestReports
+  - src/build/test-results.ts:isTestFilter
+  - src/mcp/shell-redirects.ts:SHELL_REDIRECTS
+
+verifies:
+  - __tests__/build-test-tools.test.ts:reqBuild017A1
+  - __tests__/build-test-tools.test.ts:reqBuild017A2
+  - __tests__/build-test-tools.test.ts:reqBuild017A3
+  - __tests__/build-test-tools.test.ts:reqBuild017A4
+  - __tests__/build-test-tools.test.ts:reqBuild017A5
+  - __tests__/build-test-tools.test.ts:reqBuild017A6
+  - __tests__/build-test-tools.test.ts:realMavenRun
+  - __tests__/build-test-tools.test.ts:summaryIgnoresUnreadableReports
+
+## Acceptance
+<!-- id: REQ-BUILD-017.A1 -->
+- In a Maven project with `CalcTest` (3 passing) and `RefundTest` (1 passing, 1 failing with message `expected 10 but was 12`), `{}` returns `tests` 5, `failures` 1 and `exitCode` non-zero. `failed` holds `RefundTest` with that message.
+<!-- id: REQ-BUILD-017.A2 -->
+- `{test: "CalcTest"}` runs only `CalcTest` and returns `tests` 3 and `failures` 0. Surefire reports left from an earlier run of `RefundTest` are not counted.
+<!-- id: REQ-BUILD-017.A3 -->
+- `{test: "CalcTest; rm -rf /"}` and `{args: ["deploy"]}` are refused, and Maven does not start.
+<!-- id: REQ-BUILD-017.A4 -->
+- In a multi-module project, `{module: "payments"}` runs `-pl payments -am`, and the summary counts only that run's reports.
+<!-- id: REQ-BUILD-017.A5 -->
+- With a `mvnw` wrapper present, the wrapper runs instead of `mvn` on PATH.
+<!-- id: REQ-BUILD-017.A6 -->
+- The agent running `mvn test` or `./mvnw test -Dtest=CalcTest` in the shell is denied, and the message names `specship_yolo_mvn_test` and the matching `test` input.
+
+<!-- id: REQ-BUILD-018 -->
+## `specship_yolo_gradle_test` MUST run Gradle tests once and return a parsed result
+
+The Gradle counterpart of REQ-BUILD-017. It runs the `test` task with the
+project's Gradle wrapper when present, without the daemon and in plain console
+mode. Inputs:
+
+- `test`: optional; a filter, passed as `--tests <filter>`;
+- `module`: optional; a project path, so the task becomes `:<module>:test`;
+- `args`: optional; checked as tasks are in REQ-SHELL-009;
+- `projectPath`: optional.
+
+It returns the same JSON as REQ-BUILD-017, read from `build/test-results/`
+reports this run wrote. Continuous builds (`-t`, `--continuous`) are refused,
+as are filters outside the pattern of REQ-BUILD-017.
+
+properties: none — reuses REQ-SHELL-009's task check; the examples pin the filter, the summary and the refusals
+
+implementations:
+  - src/mcp/build-tools.ts:handleBuildTool
+  - src/build/policy.ts:decideGradleTasks
+  - src/verify/junit-xml.ts:parseJunitXmlReport
+  - src/build/test-results.ts:summarizeTestReports
+  - src/build/test-results.ts:isTestFilter
+  - src/mcp/shell-redirects.ts:SHELL_REDIRECTS
+
+verifies:
+  - __tests__/build-test-tools.test.ts:reqBuild018A1
+  - __tests__/build-test-tools.test.ts:reqBuild018A2
+  - __tests__/build-test-tools.test.ts:reqBuild018A3
+  - __tests__/build-test-tools.test.ts:reqBuild018A4
+
+## Acceptance
+<!-- id: REQ-BUILD-018.A1 -->
+- In a Gradle project with the same two test classes as REQ-BUILD-017.A1, `{}` returns `tests` 5 and `failures` 1, and `failed` names `RefundTest` with its message.
+<!-- id: REQ-BUILD-018.A2 -->
+- `{test: "CalcTest", module: "app"}` runs `:app:test --tests CalcTest` and returns `tests` 3.
+<!-- id: REQ-BUILD-018.A3 -->
+- `{args: ["--continuous"]}` is refused, and Gradle does not start.
+<!-- id: REQ-BUILD-018.A4 -->
+- The agent running `./gradlew test` in the shell is denied, and the message names `specship_yolo_gradle_test`.

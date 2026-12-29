@@ -73,6 +73,7 @@ description: Every SpecShip command and the flags it accepts.
 | `specship telemetry report <runId>` | Rebuild a workflow run's quality report from its stored records and queue it |
 | `specship telemetry preview [runId]` | Show the exact NDJSON lines queued to leave this machine; sends nothing |
 | `specship telemetry status` | Telemetry queue depth, last successful send and the active reporting level |
+| `specship telemetry collect` | Turn telemetry collection on or off for this machine (no argument: show whether it is on) |
 | `specship telemetry flush` | Send the queued telemetry now (runs headless on Jenkins from environment variables alone) |
 | `specship telemetry configure` | Save the metrics endpoint and token to ~/.specship/telemetry.json (0600) |
 | `specship telemetry serve` | Run the specship-telemetry MCP server (stdio) |
@@ -395,6 +396,7 @@ Every `SPECSHIP_*` variable the shipped code reads:
 - `SPECSHIP_SERVER_TOOL`
 - `SPECSHIP_START`
 - `SPECSHIP_TELEMETRY_CA_CERT`
+- `SPECSHIP_TELEMETRY_COLLECT`
 - `SPECSHIP_TELEMETRY_CONFIG`
 - `SPECSHIP_TELEMETRY_DEVELOPER`
 - `SPECSHIP_TELEMETRY_DRAIN_MS`

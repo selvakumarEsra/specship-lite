@@ -603,6 +603,7 @@ import {
 } from './health-tool';
 import { gitReadToolDefinitions, gitWriteToolDefinitions, handleGitRead, handleGitWrite } from './git-tools';
 import { buildToolDefinitions, handleBuildTool } from './build-tools';
+import { CLI_TOOL_DEFINITIONS, handleCliTool } from './cli-tools';
 import { serviceToolDefinitions, handleServiceTool } from './service-tools';
 import { commandToolDefinition, handleCommandRun, watchCommandTools, withCommandTools, COMMAND_TOOL_NAME } from './command-tools';
 import {
@@ -817,6 +818,9 @@ export const tools: ToolDefinition[] = [
   ...gitWriteToolDefinitions,
   // Yolo build tools (BUILD-DOC): node, npx, npm and Maven as SpecShip tools.
   ...buildToolDefinitions,
+  // SpecShip's own CLI as tools (CLITOOLS-DOC): the agent calls these
+  // instead of running `specship …` in the shell.
+  ...CLI_TOOL_DEFINITIONS,
   // Yolo service tools (SVC-DOC): run, call and inspect local services.
   ...serviceToolDefinitions,
   // Commands the developer declared (CMD-DOC): one tool whose definition
@@ -1625,6 +1629,8 @@ export class ToolHandler {
         case 'specship_yolo_npm_outdated':
         case 'specship_yolo_npm_audit':
         case 'specship_yolo_gradle_run':
+        case 'specship_yolo_mvn_test':
+        case 'specship_yolo_gradle_test':
         case 'specship_yolo_npm_install':
         case 'specship_yolo_toolchain':
           return await handleBuildTool(toolName, args, this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd());
@@ -1644,6 +1650,19 @@ export class ToolHandler {
         case 'specship_yolo_visual_diff':
         case 'specship_yolo_port_info':
           return await handleServiceTool(toolName, args, this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd());
+        // SpecShip CLI tools (CLITOOLS-DOC): run the real CLI as a child process.
+        case 'specship_help':
+        case 'specship_work':
+        case 'specship_start':
+        case 'specship_sync':
+        case 'specship_lint':
+        case 'specship_ready':
+        case 'specship_postcheck':
+        case 'specship_check':
+        case 'specship_coverage':
+        case 'specship_verify':
+        case 'specship_cli_run':
+          return await handleCliTool(toolName, args, this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd());
         // Declared commands (REQ-CMD-005): the config is read on each call.
         case COMMAND_TOOL_NAME:
           return await handleCommandRun(args, this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd());

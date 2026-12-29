@@ -1,6 +1,6 @@
 # Spec format reference
 
-The SpecShip parser at `src/extraction/specs/markdown-spec-extractor.ts` accepts a strict Markdown subset. This file is the contract — if your draft doesn't match what's described here, `specship sync` will emit `spec_missing_id`, `spec_stranded_id`, or `spec_bad_frontmatter` errors and the spec won't enter the graph.
+The SpecShip parser at `src/extraction/specs/markdown-spec-extractor.ts` accepts a strict Markdown subset. This file is the contract — if your draft doesn't match what's described here, `mcp__specship__specship_sync` will emit `spec_missing_id`, `spec_stranded_id`, or `spec_bad_frontmatter` errors and the spec won't enter the graph.
 
 ## File location
 
