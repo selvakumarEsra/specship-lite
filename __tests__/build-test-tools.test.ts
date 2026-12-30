@@ -1,6 +1,6 @@
 /**
- * BUILD-DOC REQ-BUILD-017/018: specship_yolo_mvn_test and
- * specship_yolo_gradle_test run the tests once and return a parsed result.
+ * BUILD-DOC REQ-BUILD-017/018: specship_god_mvn_test and
+ * specship_god_gradle_test run the tests once and return a parsed result.
  *
  * The wrappers are small Node scripts standing in for mvnw / gradlew: they
  * record their arguments and write real JUnit XML reports where Surefire and
@@ -48,7 +48,7 @@ function write(rel: string, content: string, mode?: number): void {
 }
 
 async function call(name: string, args: Record<string, unknown> = {}): Promise<{ text: string; isError: boolean; json: Record<string, any> | null }> {
-  const res = await new ToolHandler(null).execute(`specship_yolo_${name}`, args);
+  const res = await new ToolHandler(null).execute(`specship_god_${name}`, args);
   const text = res.content.map((c) => c.text).join('\n');
   const start = text.indexOf('{');
   let json: Record<string, any> | null = null;
@@ -179,10 +179,10 @@ async function reqBuild017A5(): Promise<void> {
 function reqBuild017A6(): void {
   for (const cmd of ['mvn test', './mvnw test -Dtest=CalcTest', 'mvn -pl payments test', 'mvn clean test']) {
     const r = redirectFor(cmd);
-    expect(r?.tool, cmd).toBe('specship_yolo_mvn_test');
-    expect(denyMessageFor(r!)).toMatch(/specship_yolo_mvn_test \{test\?: "CalcTest" \(what -Dtest= held\)/);
+    expect(r?.tool, cmd).toBe('specship_god_mvn_test');
+    expect(denyMessageFor(r!)).toMatch(/specship_god_mvn_test \{test\?: "CalcTest" \(what -Dtest= held\)/);
   }
-  for (const cmd of ['mvn clean install', 'mvn test-compile', 'mvn package -DskipTests']) expect(redirectFor(cmd)?.tool, cmd).toBe('specship_yolo_mvn_run');
+  for (const cmd of ['mvn clean install', 'mvn test-compile', 'mvn package -DskipTests']) expect(redirectFor(cmd)?.tool, cmd).toBe('specship_god_mvn_run');
 }
 
 /** Real Maven, offline: CalcTest 3 passing, RefundTest 1 passing + 1 failing, a stale report ignored. */
@@ -270,10 +270,10 @@ async function reqBuild018A3(): Promise<void> {
 
 function reqBuild018A4(): void {
   for (const cmd of ['./gradlew test', 'gradle :app:test --tests com.acme.CalcTest', '.\\gradlew.bat test']) {
-    expect(redirectFor(cmd)?.tool, cmd).toBe('specship_yolo_gradle_test');
+    expect(redirectFor(cmd)?.tool, cmd).toBe('specship_god_gradle_test');
   }
-  expect(denyMessageFor(redirectFor('./gradlew test')!)).toMatch(/specship_yolo_gradle_test/);
-  expect(redirectFor('./gradlew build')?.tool).toBe('specship_yolo_gradle_run');
+  expect(denyMessageFor(redirectFor('./gradlew test')!)).toMatch(/specship_god_gradle_test/);
+  expect(redirectFor('./gradlew build')?.tool).toBe('specship_god_gradle_run');
 }
 
 function summaryIgnoresUnreadableReports(): void {
@@ -287,7 +287,7 @@ function summaryIgnoresUnreadableReports(): void {
   expect(s.output).toMatch(/^\[… 50 earlier lines cut\]/);
 }
 
-describe.skipIf(!POSIX)('specship_yolo_mvn_test (REQ-BUILD-017)', () => {
+describe.skipIf(!POSIX)('specship_god_mvn_test (REQ-BUILD-017)', () => {
   it('runs all tests and returns the counts and each failure (REQ-BUILD-017.A1)', reqBuild017A1, T);
   it('runs one test and ignores reports from earlier runs (REQ-BUILD-017.A2)', reqBuild017A2, T);
   it('refuses a filter, goal or module that is not a test selection (REQ-BUILD-017.A3)', reqBuild017A3, T);
@@ -298,7 +298,7 @@ describe.skipIf(!POSIX)('specship_yolo_mvn_test (REQ-BUILD-017)', () => {
   it('counts errors and skips apart, skips unreadable reports and keeps the last 200 lines', summaryIgnoresUnreadableReports);
 });
 
-describe.skipIf(!POSIX)('specship_yolo_gradle_test (REQ-BUILD-018)', () => {
+describe.skipIf(!POSIX)('specship_god_gradle_test (REQ-BUILD-018)', () => {
   it('runs all tests and returns the counts and each failure (REQ-BUILD-018.A1)', reqBuild018A1, T);
   it('runs one filter in one project (REQ-BUILD-018.A2)', reqBuild018A2, T);
   it('refuses continuous builds and unsafe filters (REQ-BUILD-018.A3)', reqBuild018A3, T);

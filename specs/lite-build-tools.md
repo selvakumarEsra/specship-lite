@@ -17,8 +17,8 @@ developer trusts the `specship` server once and these tools run without a
 prompt each time.
 
 The trade-off is stated plainly. Five of the tools run project code:
-`specship_yolo_node_run`, `specship_yolo_npx_run`, `specship_yolo_npm_run`,
-`specship_yolo_npm_test` and `specship_yolo_mvn_run`. Once the server is
+`specship_god_node_run`, `specship_god_npx_run`, `specship_god_npm_run`,
+`specship_god_npm_test` and `specship_god_mvn_run`. Once the server is
 trusted, the agent can run any code the project can run without a prompt,
 for example a script it has just written. This was decided on 2026-12-28:
 all twelve tools are auto-approved. The tools still refuse long-running
@@ -34,18 +34,18 @@ Tools:
 
 | Tool | Runs | Kind |
 |---|---|---|
-| `specship_yolo_node_run` | a Node.js script file | runs code |
-| `specship_yolo_npx_run` | a binary installed in the project | runs code |
-| `specship_yolo_npm_run` | an npm script | runs code |
-| `specship_yolo_npm_test` | the npm `test` script | runs code |
-| `specship_yolo_mvn_run` | Maven goals | runs code |
-| `specship_yolo_npm_scripts` | reads `package.json` | read |
-| `specship_yolo_npm_view` | package metadata from the registry | read |
-| `specship_yolo_npm_config_get` | one npm setting | read |
-| `specship_yolo_npm_explain` | why a package is installed | read |
-| `specship_yolo_npm_ls` | the installed dependency tree | read |
-| `specship_yolo_npm_outdated` | dependencies with newer versions | read |
-| `specship_yolo_npm_audit` | known vulnerabilities | read |
+| `specship_god_node_run` | a Node.js script file | runs code |
+| `specship_god_npx_run` | a binary installed in the project | runs code |
+| `specship_god_npm_run` | an npm script | runs code |
+| `specship_god_npm_test` | the npm `test` script | runs code |
+| `specship_god_mvn_run` | Maven goals | runs code |
+| `specship_god_npm_scripts` | reads `package.json` | read |
+| `specship_god_npm_view` | package metadata from the registry | read |
+| `specship_god_npm_config_get` | one npm setting | read |
+| `specship_god_npm_explain` | why a package is installed | read |
+| `specship_god_npm_ls` | the installed dependency tree | read |
+| `specship_god_npm_outdated` | dependencies with newer versions | read |
+| `specship_god_npm_audit` | known vulnerabilities | read |
 
 Non-goals:
 
@@ -69,9 +69,9 @@ Each tool takes an optional `projectPath`. Without it the tool acts on the
 project root the server serves. A relative path is read from the project root.
 After symlinks are followed, the path must be the project's git top level, one
 of its worktrees, or a folder inside either; anything else is refused before
-any program runs. The npm tools other than `specship_yolo_npm_view` and
-`specship_yolo_npm_config_get` also need a `package.json` in that folder, and
-`specship_yolo_mvn_run` needs a `pom.xml`.
+any program runs. The npm tools other than `specship_god_npm_view` and
+`specship_god_npm_config_get` also need a `package.json` in that folder, and
+`specship_god_mvn_run` needs a `pom.xml`.
 
 implementations:
   - src/build/policy.ts:resolveBuildPath
@@ -79,13 +79,13 @@ implementations:
 
 ## Acceptance
 <!-- id: REQ-BUILD-001.A1 -->
-- Without `projectPath`, `specship_yolo_npm_scripts` reads the project root's `package.json`.
+- Without `projectPath`, `specship_god_npm_scripts` reads the project root's `package.json`.
 <!-- id: REQ-BUILD-001.A2 -->
 - `projectPath: "web"` (a subfolder with its own `package.json`) and the absolute path of a worktree of the project are accepted.
 <!-- id: REQ-BUILD-001.A3 -->
 - A folder outside the project, a symlink inside the project that leads outside it, and `../` paths that leave it are refused with a message naming the resolved path, and no program runs.
 <!-- id: REQ-BUILD-001.A4 -->
-- `specship_yolo_npm_run` in a folder with no `package.json`, and `specship_yolo_mvn_run` in a folder with no `pom.xml`, are refused with a message naming the missing file.
+- `specship_god_npm_run` in a folder with no `package.json`, and `specship_god_mvn_run` in a folder with no `pom.xml`, are refused with a message naming the missing file.
 
 ## Properties
 <!-- id: REQ-BUILD-001.P1 -->
@@ -119,13 +119,13 @@ implementations:
 
 ## Acceptance
 <!-- id: REQ-BUILD-002.A1 -->
-- `specship_yolo_node_run` with an argument `a.js; echo injected` passes it to the script as one argument, and nothing named `injected` is printed by a shell.
+- `specship_god_node_run` with an argument `a.js; echo injected` passes it to the script as one argument, and nothing named `injected` is printed by a shell.
 <!-- id: REQ-BUILD-002.A2 -->
 - A script that sleeps past its time limit, after starting a child process that also sleeps, is stopped, both processes are gone, and the tool returns within 5 seconds of the limit.
 <!-- id: REQ-BUILD-002.A3 -->
 - A script that prints 3 MB returns the last 1 MB, ending with the script's final line, and says the output was cut.
 <!-- id: REQ-BUILD-002.A4 -->
-- On Windows, `specship_yolo_mvn_run` with a goal containing `&`, `|`, `>`, `<`, `^`, `%`, `"`, a space or a newline is refused before `cmd.exe` starts.
+- On Windows, `specship_god_mvn_run` with a goal containing `&`, `|`, `>`, `<`, `^`, `%`, `"`, a space or a newline is refused before `cmd.exe` starts.
 <!-- id: REQ-BUILD-002.A5 -->
 - The programs see `CI=true` and have no terminal to prompt on.
 
@@ -169,12 +169,12 @@ properties: none — fixed mapping from an exit code and a command to error or r
 <!-- id: REQ-BUILD-003.A2 -->
 - A Maven build with a failing test returns an error result containing Maven's failure summary.
 <!-- id: REQ-BUILD-003.A3 -->
-- `specship_yolo_npm_outdated` on a project with an outdated dependency, and `specship_yolo_npm_audit` on a project with a known vulnerability, return their reports as results, not errors.
+- `specship_god_npm_outdated` on a project with an outdated dependency, and `specship_god_npm_audit` on a project with a known vulnerability, return their reports as results, not errors.
 <!-- id: REQ-BUILD-003.A4 -->
 - A call stopped at its time limit returns an error naming the limit in seconds.
 
 <!-- id: REQ-BUILD-004 -->
-## `specship_yolo_node_run` MUST run only a script file inside the project
+## `specship_god_node_run` MUST run only a script file inside the project
 
 `args` starts with optional Node.js options from a short list (`--check`, `-c`,
 `--test`, `--enable-source-maps`, `--no-warnings`, `--trace-warnings`,
@@ -208,7 +208,7 @@ implementations:
   tags: security
 
 <!-- id: REQ-BUILD-005 -->
-## `specship_yolo_npx_run` MUST run only a binary already installed in the project
+## `specship_god_npx_run` MUST run only a binary already installed in the project
 
 The tool always adds `--no-install`, so npx never downloads a package. The
 first argument is the binary's name, which must exist in `node_modules/.bin` of
@@ -243,7 +243,7 @@ implementations:
   tags: security
 
 <!-- id: REQ-BUILD-006 -->
-## `specship_yolo_npm_run` MUST run only a defined, finite npm script
+## `specship_god_npm_run` MUST run only a defined, finite npm script
 
 `script` must be a key of `scripts` in the folder's `package.json`. Scripts
 that start servers or watchers are refused by name: `dev`, `start`, `serve`,
@@ -274,7 +274,7 @@ implementations:
   tags: security
 
 <!-- id: REQ-BUILD-007 -->
-## `specship_yolo_npm_test` MUST run the test script once, non-interactively
+## `specship_god_npm_test` MUST run the test script once, non-interactively
 
 The tool runs `npm test`, passing `testPattern` and then `args` after `--`, in
 CI mode so test runners do not watch. It is refused when `package.json` has no
@@ -297,11 +297,11 @@ properties: none — reuses REQ-BUILD-006.P1's decision for the arguments; the e
 - `args: ["--watch"]` is refused.
 
 <!-- id: REQ-BUILD-008 -->
-## `specship_yolo_npm_scripts` MUST list the scripts without running npm
+## `specship_god_npm_scripts` MUST list the scripts without running npm
 
 The tool reads the folder's `package.json` and returns, as JSON, its `name`,
 `version`, `packageManager` and `engines`, and each script with its command and
-whether `specship_yolo_npm_run` would refuse it. It starts no program.
+whether `specship_god_npm_run` would refuse it. It starts no program.
 
 implementations:
   - src/mcp/build-tools.ts:handleBuildTool
@@ -310,12 +310,12 @@ properties: none — a direct read of one file; the examples cover a normal and 
 
 ## Acceptance
 <!-- id: REQ-BUILD-008.A1 -->
-- For a `package.json` with scripts `build` and `dev`, the result lists both with their commands, and marks `dev` as refused by `specship_yolo_npm_run`.
+- For a `package.json` with scripts `build` and `dev`, the result lists both with their commands, and marks `dev` as refused by `specship_god_npm_run`.
 <!-- id: REQ-BUILD-008.A2 -->
 - A `package.json` that is not valid JSON returns an error naming the file.
 
 <!-- id: REQ-BUILD-009 -->
-## `specship_yolo_mvn_run` MUST run Maven in batch mode and refuse publishing and servers
+## `specship_god_mvn_run` MUST run Maven in batch mode and refuse publishing and servers
 
 `goals` are passed to Maven with `-B` (batch mode) added unless already present.
 Goals that publish or start a server are refused: `deploy`, `site-deploy`, any
@@ -352,7 +352,7 @@ implementations:
   tags: security
 
 <!-- id: REQ-BUILD-010 -->
-## `specship_yolo_npm_view` MUST query the registry with bounded output
+## `specship_god_npm_view` MUST query the registry with bounded output
 
 The tool runs `npm view <packageName> [field] --json` against the registry
 configured for the folder (its `.npmrc`). `packageName` must be a valid npm
@@ -391,7 +391,7 @@ implementations:
   tags: security
 
 <!-- id: REQ-BUILD-011 -->
-## `specship_yolo_npm_config_get` MUST never reveal credentials
+## `specship_god_npm_config_get` MUST never reveal credentials
 
 `key` must be one of `registry`, `@<scope>:registry`, `proxy`, `https-proxy`,
 `noproxy`, `strict-ssl`, `cafile`, `prefix`, `cache`, `fetch-timeout` or
@@ -435,11 +435,11 @@ implementations:
 <!-- id: REQ-BUILD-012 -->
 ## The dependency queries MUST leave the project unchanged
 
-`specship_yolo_npm_explain` runs `npm explain <packageName> --json`.
-`specship_yolo_npm_ls` runs `npm ls [packageName] --depth <depth> --json`, with
+`specship_god_npm_explain` runs `npm explain <packageName> --json`.
+`specship_god_npm_ls` runs `npm ls [packageName] --depth <depth> --json`, with
 `depth` from 0 to 3 (default 0); a tree with problems is still a result.
-`specship_yolo_npm_outdated` runs `npm outdated --json`.
-`specship_yolo_npm_audit` runs `npm audit --json` and keeps only vulnerabilities at
+`specship_god_npm_outdated` runs `npm outdated --json`.
+`specship_god_npm_audit` runs `npm audit --json` and keeps only vulnerabilities at
 or above `level` (`info`, `low`, `moderate`, `high` or `critical`; default
 `info`); it never runs `npm audit fix`. None of the four changes
 `package.json`, `package-lock.json` or `node_modules`.
@@ -452,13 +452,13 @@ implementations:
 <!-- id: REQ-BUILD-012.A1 -->
 - After calls to all four tools, `package.json`, `package-lock.json` and the list of entries in `node_modules` are byte-identical to before.
 <!-- id: REQ-BUILD-012.A2 -->
-- `specship_yolo_npm_explain` for an installed transitive dependency names the dependency that requires it.
+- `specship_god_npm_explain` for an installed transitive dependency names the dependency that requires it.
 <!-- id: REQ-BUILD-012.A3 -->
-- `specship_yolo_npm_ls` returns direct dependencies only by default; `depth: 9` is treated as 3.
+- `specship_god_npm_ls` returns direct dependencies only by default; `depth: 9` is treated as 3.
 <!-- id: REQ-BUILD-012.A4 -->
-- `specship_yolo_npm_audit` with `level: "high"` leaves out moderate and low findings.
+- `specship_god_npm_audit` with `level: "high"` leaves out moderate and low findings.
 <!-- id: REQ-BUILD-012.A5 -->
-- `specship_yolo_npm_explain` and `specship_yolo_npm_ls` with an invalid `packageName` (REQ-BUILD-010), and `specship_yolo_npm_audit` with a `level` outside the list, are refused before npm runs.
+- `specship_god_npm_explain` and `specship_god_npm_ls` with an invalid `packageName` (REQ-BUILD-010), and `specship_god_npm_audit` with a `level` outside the list, are refused before npm runs.
 
 ## Properties
 <!-- id: REQ-BUILD-012.P1 -->
@@ -487,9 +487,9 @@ properties: none — one marker name added to a fixed list; the examples run the
 
 ## Acceptance
 <!-- id: REQ-BUILD-013.A1 -->
-- An npm script `approve` whose command is `specship approve`, run with `specship_yolo_npm_run`, returns an error containing the G8 refusal, and the work state is unchanged.
+- An npm script `approve` whose command is `specship approve`, run with `specship_god_npm_run`, returns an error containing the G8 refusal, and the work state is unchanged.
 <!-- id: REQ-BUILD-013.A2 -->
-- A Node.js script run with `specship_yolo_node_run` sees `SPECSHIP_AGENT_TOOL=1` and `CI=true` in its environment.
+- A Node.js script run with `specship_god_node_run` sees `SPECSHIP_AGENT_TOOL=1` and `CI=true` in its environment.
 
 <!-- id: REQ-BUILD-014 -->
 ## Time limits MUST come from `specship.config.json`
@@ -540,7 +540,7 @@ properties: none — the policies are fixed text; the examples check each render
 <!-- id: REQ-BUILD-016 -->
 ## npm scripts MUST NOT start servers or publish, judged by what they run
 
-Before `specship_yolo_npm_run` or `specship_yolo_npm_test` runs a script, it
+Before `specship_god_npm_run` or `specship_god_npm_test` runs a script, it
 collects the commands npm would run: the script itself, its `pre` and `post`
 scripts, and every script those call with `npm run <name>`, `npm run-script
 <name>`, `npm test` or `npm start`, followed until no new script appears. The
@@ -563,7 +563,7 @@ implementations:
 <!-- id: REQ-BUILD-016.A3 -->
 - `"ci": "npm run release"`, where `release` publishes, is refused, and `"build": "tsc"` with `"postbuild": "npm publish"` is refused.
 <!-- id: REQ-BUILD-016.A4 -->
-- With `"test": "jest --watch"`, `specship_yolo_npm_test` is refused and no program runs.
+- With `"test": "jest --watch"`, `specship_god_npm_test` is refused and no program runs.
 <!-- id: REQ-BUILD-016.A5 -->
 - Scripts that call each other in a loop (`"a": "npm run b"`, `"b": "npm run a"`) are judged without hanging.
 
@@ -680,11 +680,11 @@ verifies:
   - __tests__/build-tools.test.ts:reqBuild016A5
 
 <!-- id: REQ-BUILD-017 -->
-## `specship_yolo_mvn_test` MUST run Maven tests once and return a parsed result
+## `specship_god_mvn_test` MUST run Maven tests once and return a parsed result
 
-`specship_yolo_mvn_run` can run `["test"]`, but it returns raw Maven output,
+`specship_god_mvn_run` can run `["test"]`, but it returns raw Maven output,
 which the agent has to read itself, so agents asked to run the tests reach for
-the shell. `specship_yolo_mvn_test` runs the `test` phase in batch mode with the
+the shell. `specship_god_mvn_test` runs the `test` phase in batch mode with the
 project's Maven wrapper when present (the same command choice as
 REQ-BUILD-009). Inputs:
 
@@ -741,10 +741,10 @@ verifies:
 <!-- id: REQ-BUILD-017.A5 -->
 - With a `mvnw` wrapper present, the wrapper runs instead of `mvn` on PATH.
 <!-- id: REQ-BUILD-017.A6 -->
-- The agent running `mvn test` or `./mvnw test -Dtest=CalcTest` in the shell is denied, and the message names `specship_yolo_mvn_test` and the matching `test` input.
+- The agent running `mvn test` or `./mvnw test -Dtest=CalcTest` in the shell is denied, and the message names `specship_god_mvn_test` and the matching `test` input.
 
 <!-- id: REQ-BUILD-018 -->
-## `specship_yolo_gradle_test` MUST run Gradle tests once and return a parsed result
+## `specship_god_gradle_test` MUST run Gradle tests once and return a parsed result
 
 The Gradle counterpart of REQ-BUILD-017. It runs the `test` task with the
 project's Gradle wrapper when present, without the daemon and in plain console
@@ -783,4 +783,4 @@ verifies:
 <!-- id: REQ-BUILD-018.A3 -->
 - `{args: ["--continuous"]}` is refused, and Gradle does not start.
 <!-- id: REQ-BUILD-018.A4 -->
-- The agent running `./gradlew test` in the shell is denied, and the message names `specship_yolo_gradle_test`.
+- The agent running `./gradlew test` in the shell is denied, and the message names `specship_god_gradle_test`.

@@ -1,6 +1,6 @@
 /**
- * REQ-GIT-002 — every yolo git tool acts only on the project or one of its
- * worktrees; REQ-GIT-003 — specship_yolo_git_raw runs only allowlisted
+ * REQ-GIT-002 — every god git tool acts only on the project or one of its
+ * worktrees; REQ-GIT-003 — specship_god_git_raw runs only allowlisted
  * read-only git commands (specs/lite-git-tools.md).
  */
 
@@ -41,7 +41,7 @@ afterEach(() => {
 });
 
 async function call(name: string, args: Record<string, unknown> = {}): Promise<{ text: string; isError: boolean }> {
-  const res = await new ToolHandler(null).execute(`specship_yolo_git_${name}`, args);
+  const res = await new ToolHandler(null).execute(`specship_god_git_${name}`, args);
   return { text: res.content.map((c) => c.text).join('\n'), isError: res.isError === true };
 }
 
@@ -221,14 +221,14 @@ async function reqGit003P1(): Promise<void> {
   );
 }
 
-describe('yolo git scope (REQ-GIT-002)', () => {
+describe('god git scope (REQ-GIT-002)', () => {
   it('REQ-GIT-002.A1: no repoPath acts on the project root', reqGit002A1);
   it('REQ-GIT-002.A2: a worktree of the project is accepted', reqGit002A2);
   it('REQ-GIT-002.A3: outside paths, symlinks out and subfolders are refused', reqGit002A3);
   it('REQ-GIT-002.P1: a repository is accepted only when its git folder belongs to the project', reqGit002P1);
 });
 
-describe('yolo git raw (REQ-GIT-003)', () => {
+describe('god git raw (REQ-GIT-003)', () => {
   it('REQ-GIT-003.A1: allowlisted read commands run', reqGit003A1);
   it('REQ-GIT-003.A2: write commands and refused options are refused; nothing changes', reqGit003A2);
   it('REQ-GIT-003.A3: an empty or missing args list is refused', reqGit003A3);

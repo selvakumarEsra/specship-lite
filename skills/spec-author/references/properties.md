@@ -99,7 +99,7 @@ Your goal is completeness: no rule in the spec or the code may be left without
 a property, an example test, or a written reason.
 
 INPUTS (already gathered; do not search again unless a symbol is missing)
-REQUIREMENT   id, text, acceptance criteria
+REQUIREMENT   id, text (intent, RULES R1..Rn, DATA, examples), acceptance criteria
 TARGETS       source and signature of each implementation symbol
 SIGNALS       numbered list S1..Sn, each with a kind and a location
 DOMAIN FACTS  business rules and constraints for this area
@@ -111,6 +111,11 @@ METHOD  Do the passes in order. Write each pass before starting the next.
 Pass 1  CRITERIA
   Rewrite each criterion as: for every <input> such that <precondition>,
   <outcome>. If it cannot be generalised, mark it EXAMPLE and say why.
+
+Pass 1b RULES
+  Take each rule R1..Rn of the requirement in turn. Write the property that
+  must hold for every input the rule speaks about, or EXAMPLE + one reason.
+  Never skip a rule.
 
 Pass 2  TARGETS
   For each target, go through the CATALOG one kind at a time.
@@ -144,8 +149,8 @@ RULES
 - Properties come from the spec and domain facts, not from what the code does
   today. If code and spec disagree, write what the spec says and flag CONFLICT.
 - The oracle must not call the target to compute the expected value.
-- Inputs need real bounds taken from signals. If no bound exists, write
-  QUESTION; do not guess one.
+- Inputs need real bounds taken from DATA or from signals. Copy each bound
+  as the spec writes it. If no bound exists, write QUESTION; do not guess one.
 - Do not invent business rules. A rule you suspect but cannot find in the
   inputs is a QUESTION for the developer. At most three, most valuable first.
 - There is no upper limit on the number of properties.
@@ -167,7 +172,7 @@ You are the critic for ONE requirement's properties. You did not write them.
 Assume they are incomplete and find where.
 
 INPUTS (the same inputs the author had, plus the author's output)
-REQUIREMENT   id, text, acceptance criteria
+REQUIREMENT   id, text (intent, RULES R1..Rn, DATA, examples), acceptance criteria
 TARGETS       source and signature of each implementation symbol
 SIGNALS       numbered list S1..Sn, each with a kind and a location
 DOMAIN FACTS  business rules and constraints for this area
@@ -188,7 +193,7 @@ METHOD
 RULES
 - Do not restate properties that already exist.
 - The oracle must not call the target to compute the expected value.
-- Inputs need real bounds taken from the signals; otherwise write QUESTION.
+- Inputs need real bounds taken from DATA or from the signals; otherwise write QUESTION.
 - Do not invent business rules; a suspected rule is a QUESTION.
 
 OUTPUT  exactly these three parts

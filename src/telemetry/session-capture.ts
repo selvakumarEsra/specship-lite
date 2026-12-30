@@ -42,7 +42,7 @@ export function specshipToolName(raw: string): string | null {
 /** Which group a tool call belongs to (the table in REQ-DEVPORTAL-005). */
 export function toolGroup(raw: string): ToolGroup {
   const ours = specshipToolName(raw);
-  if (ours) return ours.startsWith(`${specshipServerName}_yolo_`) ? 'specship_action' : 'specship_lookup';
+  if (ours) return ours.startsWith(`${specshipServerName}_god_`) ? 'specship_action' : 'specship_lookup';
   if (READ_TOOLS.has(raw)) return 'builtin_read';
   if (SEARCH_TOOLS.has(raw)) return 'builtin_search';
   if (raw === GEMINI_CLI_TRAITS.shellTool) return 'builtin_shell';

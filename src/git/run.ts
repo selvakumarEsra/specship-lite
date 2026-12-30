@@ -1,5 +1,5 @@
 /**
- * Run the `git` executable for the yolo git tools (GIT-DOC, REQ-GIT-011).
+ * Run the `git` executable for the god git tools (GIT-DOC, REQ-GIT-011).
  *
  * A thin layer over the shared runner (src/exec/run.ts): no shell, no prompts,
  * the whole process group killed at the time or output limit. Git adds no

@@ -18,7 +18,7 @@ import { findProgram, launchCommand } from '../services/manager';
 import { programEnv, runProgram } from '../exec/run';
 import { redirectFor } from './shell-redirects';
 
-export const COMMAND_TOOL_NAME = 'specship_yolo_cmd_run';
+export const COMMAND_TOOL_NAME = 'specship_god_cmd_run';
 const CONFIG_FILE = 'specship.config.json';
 const NAME_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const PLACEHOLDER_RE = /\{([A-Za-z][A-Za-z0-9_]*)\}/g;

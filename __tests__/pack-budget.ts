@@ -74,6 +74,13 @@ export const MAX_PACKED_BYTES = 2_600_000;
 // tools (dist/mcp/batch-tools.*, 18,972 B), the prompts report
 // (dist/analytics/prompt-report.*, 8,433 B), and the redirect, instruction and
 // CLI wiring (13,604 B). Measured with `npm pack --dry-run`; no stale dist assets.
+// Held at 6.95 MB (2026-12-30, DEPTH-DOC + REQ-SLIM-004). The depth contract
+// (dist/spec-depth, the skill's template.md and example.md, longer authoring
+// commands and references) added 125,439 B: a clean build went from
+// 6,937,476 B / 793 files to 7,062,915 B / 807 files. REQ-SLIM-004 then stopped
+// packing the root commands/, agents/ and skills/ directories, which dist/
+// already holds: a clean build (dist/ and gemini-extension/ moved aside first)
+// now packs 6,934,841 B / 789 files. Measured with `npm pack --dry-run`.
 export const MAX_UNPACKED_BYTES = 6_950_000;
 // Raised 530 → 560 (2026-10-26) after investigating a 531-file build: no stale
 // dist assets; the growth is new feature modules (dist/spec-quality/,
@@ -97,10 +104,10 @@ export const MAX_UNPACKED_BYTES = 6_950_000;
 // (report, cli + .d.ts) and nexus-tooling.json, the reviewed tooling list the
 // audit reads by default. Packed 2,136,334 B and unpacked 6,217,376 B stay
 // inside budget; no stale dist files.
-// Raised 740 → 746 (2026-12-28, BUILD-DOC): the yolo build tools add three
+// Raised 740 → 746 (2026-12-28, BUILD-DOC): the god build tools add three
 // modules — dist/exec/run, dist/build/policy and dist/mcp/build-tools, each a
 // .js and a .d.ts. Decided with the spec (one raise for the whole feature).
-// Raised 746 → 760 (2026-12-28, SVC-DOC): the yolo service tools add seven
+// Raised 746 → 760 (2026-12-28, SVC-DOC): the god service tools add seven
 // modules — dist/services/{detect,policy,manager,http,proxy,png} and
 // dist/mcp/service-tools, each a .js and a .d.ts. Decided with the spec (one
 // raise for the whole feature).
@@ -128,7 +135,12 @@ export const MAX_UNPACKED_BYTES = 6_950_000;
 // of a clean build lists exactly 789 files; nothing else was added.
 // Raised 789 → 793 (2026-12-29, BATCH-DOC): dist/mcp/batch-tools and
 // dist/analytics/prompt-report, a .js and a .d.ts each.
-export const MAX_FILE_COUNT = 793;
+// Lowered 793 → 789 (2026-12-30, DEPTH-DOC + REQ-SLIM-004): the depth contract
+// adds dist/spec-depth/{parse,lint,cases,template} (a .js and a .d.ts each, 8
+// files) and two skill references in dist/skills/ and gemini-extension/skills/
+// (4 files); not packing the root commands/, agents/ and skills/ removes 16.
+// `npm pack --dry-run` of a clean build lists exactly 789 files.
+export const MAX_FILE_COUNT = 789;
 
 /** REQ-SLIM-002.A4's own ceiling, independent of the ratchet above. */
 export const SLIM_A4_UNPACKED_CEILING = 7_000_000;

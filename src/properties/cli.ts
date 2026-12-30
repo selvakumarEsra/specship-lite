@@ -16,6 +16,7 @@ import { harvestSignals, formatHarvest, linkedDomainFacts, requirementSlice, res
 import { checkLedger, ledgerSkeleton, loadLedger, writeLedger, type LedgerRequirement } from './ledger';
 import { buildCriticPrompt, buildDiscoveryPrompt, type PromptInputs } from './prompts';
 import type { PropertyCodeView } from './code-view';
+import { requirementOwnProse } from './parse';
 
 export interface PropertiesCliOptions {
   projectRoot: string;
@@ -46,6 +47,18 @@ function ledgerRequirement(slice: RequirementSlice, signals: ReturnType<typeof h
     signals: signals.filter((s) => codeAvailable || !CODE_SOURCES.has(s.source)),
     propertyIds: slice.properties.map((p) => p.id),
   };
+}
+
+/** The requirement's title and own prose, without its link blocks and waiver line. */
+function requirementText(slice: RequirementSlice): string {
+  const prose = requirementOwnProse(slice.lines, slice.requirement, [...slice.criteria, ...slice.properties]).text
+    .split(/\r?\n/)
+    .filter((l) => !/^\s*(implementations|verifies|properties)\s*:/i.test(l) && !/^\s*[-*]\s+\S+:\S+\s*$/.test(l))
+    .filter((l) => !/^\s*#{1,6}\s*(acceptance|properties)\s*$/i.test(l))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return prose ? `${slice.requirement.title}\n${prose}` : slice.requirement.title;
 }
 
 export function runPropertiesCli(args: string[], options: PropertiesCliOptions): CliResult {
@@ -97,7 +110,9 @@ export function runPropertiesCli(args: string[], options: PropertiesCliOptions):
   // prompt
   const inputs: PromptInputs = {
     requirementId,
-    requirementText: slice.requirement.title,
+    // The title plus the requirement's own text: intent, rules, data and
+    // examples are what the properties are derived from (REQ-DEPTH-005.A2).
+    requirementText: requirementText(slice),
     criteria: slice.criteria.map((c) => ({ id: c.id, text: c.body ?? c.title })),
     targets: slice.targets.map((target) => {
       const sym = codeView ? resolveTarget(codeView, target) : null;
@@ -106,7 +121,7 @@ export function runPropertiesCli(args: string[], options: PropertiesCliOptions):
         : { target };
     }),
     signals: harvest.signals,
-    domainFacts: linkedDomainFacts(projectRoot, requirementId).map((d) => ({ id: d.id, title: d.title })),
+    domainFacts: linkedDomainFacts(projectRoot, requirementId).map((d) => ({ id: d.id, title: d.title, body: d.body ?? undefined })),
   };
   if (args.includes('--critic')) {
     inputs.properties = slice.properties.map((p) => `${p.id}\n${p.body}`).join('\n\n');

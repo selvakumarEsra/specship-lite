@@ -48,7 +48,7 @@ import {
   WriteResult,
 } from './types';
 import { agyEntryFromGemini, registerAgyMcp, unregisterAgyMcp, type McpServerEntry } from './agy-mcp';
-import { ReadOnlySpecShipTools, YoloGitWriteTools, YoloBuildRunTools, YoloServiceRunTools, YoloCommandTools } from '../../mcp/readonly-tools';
+import { ReadOnlySpecShipTools, GodGitWriteTools, GodBuildRunTools, GodServiceRunTools, GodCommandTools } from '../../mcp/readonly-tools';
 import {
   atomicWriteFileSync,
   getMcpServerConfig,
@@ -408,7 +408,7 @@ export function removeGeminiCommandsEntries(loc: Location): WriteResult['files']
  */
 const TRUST_POLICY_NOTE =
   'Wrote ~/.gemini/policies/specship.toml (on by default): SpecShip\'s read-only ' +
-  'and yolo tools run without a prompt, and shell commands a SpecShip tool covers ' +
+  'and god tools run without a prompt, and shell commands a SpecShip tool covers ' +
   'are denied with the tool to call; other shell commands still prompt. An ' +
   'administrator policy still overrides this file. Run specship install --no-trust to remove it.';
 
@@ -676,11 +676,11 @@ const SHELL_DENY_PRIORITY = 950;
  * the on-disk content and any future `printConfig` surface cannot drift.
  */
 export function renderGeminiPolicyToml(): string {
-  const toolList = [...READONLY_TOOLS, ...YoloGitWriteTools, ...YoloBuildRunTools, ...YoloServiceRunTools, ...YoloCommandTools].map((t) => `"${t}"`).join(', ');
+  const toolList = [...READONLY_TOOLS, ...GodGitWriteTools, ...GodBuildRunTools, ...GodServiceRunTools, ...GodCommandTools].map((t) => `"${t}"`).join(', ');
   return [
     GEMINI_POLICY_HEADER_MARKER,
-    '# User-tier policy auto-allowing SpecShip\'s read-only MCP tools, its yolo',
-    '# git tools, which enforce their own gates (REQ-GIT-010), and its yolo build',
+    '# User-tier policy auto-allowing SpecShip\'s read-only MCP tools, its god',
+    '# git tools, which enforce their own gates (REQ-GIT-010), and its god build',
     '# tools, which run project code without a prompt (REQ-BUILD-015).',
     '# An administrator policy overrides this file. Shell-command',
     '# confirmations (run_shell_command) are not affected.',
@@ -758,13 +758,13 @@ export function renderGeminiAdminPolicyToml(): string {
     '# Workflow stages write through the specship CLI, not these tools, so the',
     '# deny rules bind the interactive agent only in effect.',
     '',
-    '# Read-only SpecShip tools, the yolo git tools (which enforce their own',
-    '# gates, REQ-GIT-010), the yolo build tools (REQ-BUILD-015) and the yolo',
+    '# Read-only SpecShip tools, the god git tools (which enforce their own',
+    '# gates, REQ-GIT-010), the god build tools (REQ-BUILD-015) and the god',
     '# service tools (REQ-SVC-019) need no',
     '# confirmation.',
     '[[rule]]',
     'mcpName = "specship"',
-    `toolName = ${list([...READONLY_TOOLS, ...ADMIN_READONLY_INTEGRATION_TOOLS, ...YoloGitWriteTools, ...YoloBuildRunTools, ...YoloServiceRunTools, ...YoloCommandTools])}`,
+    `toolName = ${list([...READONLY_TOOLS, ...ADMIN_READONLY_INTEGRATION_TOOLS, ...GodGitWriteTools, ...GodBuildRunTools, ...GodServiceRunTools, ...GodCommandTools])}`,
     'decision = "allow"',
     `priority = ${ADMIN_ALLOW_PRIORITY}`,
     '',

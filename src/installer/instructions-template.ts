@@ -77,7 +77,7 @@ export function getGeminiRetrievalBlock(): string {
     '1. Plan: one `specship_explore`, then one `specship_read` with every file',
     '   the change needs, then write the plan.',
     '2. Act: one `specship_edit` with all the edits.',
-    '3. Verify: one `specship_steps` for build, tests and `specship_yolo_git_status`.',
+    '3. Verify: one `specship_steps` for build, tests and `specship_god_git_status`.',
     '4. On a failure: one edit batch and one step batch per round.',
     '',
     'Batch related work instead of making one call per file or command, and keep',

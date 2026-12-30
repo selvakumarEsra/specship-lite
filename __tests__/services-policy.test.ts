@@ -1,5 +1,5 @@
 /**
- * SVC-DOC — the pure rules of the yolo service tools: detection, ports,
+ * SVC-DOC — the pure rules of the god service tools: detection, ports,
  * start order, commands, stop decisions, HTTP targets, proxy alignment,
  * Docker arguments, bundle ranking and PNG handling. One property per rule
  * plus the examples that need no running service; the tools themselves run in

@@ -396,7 +396,7 @@ function reqDevportal005A1(): void {
   expect(end[0]!.payload).toMatchObject({ turns: 3, tool_calls: 7, reason: 'exit', duration_ms: 468_519 });
   expect(end[0]!.session_id).toBe(SESSION);
   // Group table spot checks.
-  expect(toolGroup('mcp_specship_specship_yolo_git_status')).toBe('specship_action');
+  expect(toolGroup('mcp_specship_specship_god_git_status')).toBe('specship_action');
   expect(toolGroup('read_file')).toBe('builtin_read');
   expect(toolGroup('replace')).toBe('builtin_edit');
   expect(toolGroup('web_fetch')).toBe('builtin_web');

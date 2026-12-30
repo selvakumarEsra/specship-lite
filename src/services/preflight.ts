@@ -183,7 +183,7 @@ export async function checkService(plan: ServicePlan, root: string, env: NodeJS.
     if (m) {
       problems.push(
         `It depends on sibling module${m.missing.length > 1 ? 's' : ''} ${m.missing.join(', ')}, not yet in the local Maven repository: ` +
-        `run mvn install -DskipTests in ${m.parent} first (specship_yolo_mvn_run can).`,
+        `run mvn install -DskipTests in ${m.parent} first (specship_god_mvn_run can).`,
       );
     }
   }

@@ -49,7 +49,7 @@ Gemini reads your existing `CLAUDE.md` in place alongside `GEMINI.md`. The file
 is never copied or rewritten.
 
 The install also writes `~/.gemini/policies/specship.toml`, a policy that
-auto-approves SpecShip's read-only and yolo tools and denies the shell
+auto-approves SpecShip's read-only and god tools and denies the shell
 commands a SpecShip tool covers (`git log`, `mvn test`, `java -version`, …),
 telling the model which tool to call instead. Other shell commands still
 prompt, and an administrator policy still wins. Pass `--no-trust` to skip the
@@ -120,7 +120,7 @@ needs; Gemini Pro gets full output. Set `SPECSHIP_MODEL` to force a tier. See
 | Hooks: per-prompt reminder, session cheat-sheet, sync after edits, search pointer | ✓ (project hooks run only in trusted folders) |
 | `/specship:*` slash commands | ✓ rendered as Gemini TOML commands |
 | Workflow prompt steps (`specship workflow run`, `/specship:spec implement`) | ✓ on `gemini-3.8-flash` by default — a full implement run on the real model has not been measured yet |
-| Auto-approved SpecShip tools | ✓ read-only and yolo tools, on by default (`--no-trust` to opt out); an administrator policy still wins |
+| Auto-approved SpecShip tools | ✓ read-only and god tools, on by default (`--no-trust` to opt out); an administrator policy still wins |
 | `spec-author` skill | ✓ with Gemini CLI 0.28.0 or newer; skipped with a note otherwise |
 | `specship-explorer` subagent | ✓ with Gemini CLI 0.28.0 or newer — Gemini subagents are experimental and off until you set `experimental.enableAgents` |
 <!-- capability-matrix:end -->

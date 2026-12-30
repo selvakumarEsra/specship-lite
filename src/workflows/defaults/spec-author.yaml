@@ -1,5 +1,5 @@
 name: spec-author
-description: Author a new spec. Draft → gap-fill review → quality review → final approval → write file.
+description: Author a new spec. Business questions → draft from the template → properties → review → lint gate → final approval → write file.
 tags: [spec, default]
 requires: [specship, git]
 
@@ -25,10 +25,12 @@ inputs:
     required: false
 
 systemPromptAppend: |
-  You are authoring a SpecShip-compatible Markdown spec. Use the
-  spec-author skill loop and references throughout this workflow.
-  The output of every node should be markdown that is ready for the
-  next stage — do NOT write the file until the `write_file` node.
+  You are authoring a SpecShip-compatible Markdown spec that declares
+  `depth: full`: every requirement states its intent, its business rules
+  with exact values, its inputs with their domains, and worked examples.
+  Never invent a business rule, a limit or an error: an open point is a
+  question for the developer. Follow each step's numbered instructions in
+  order.
 
 nodes:
   - id: ground
@@ -38,35 +40,37 @@ nodes:
       - specship_explore
       - specship_search
       - specship_files
+      - specship_spec
       - Read
     prompt: |
       Feature: $INPUT.DESCRIPTION
 
-      Walk the codebase to find where this feature would live:
+      Find where this feature would live:
 
-      1. Use specship_explore on terms drawn from the description to
-         surface relevant existing symbols.
-      2. Note any existing conventions, similar features, or shared
-         primitives the new spec should align with.
-      3. List candidate file paths + qualified symbol names that the
-         new implementation might touch — these become the `implementations:`
-         block of the spec.
+      1. Call specship_explore on terms from the description to find the
+         existing symbols it touches.
+      2. Call specship_spec with a free-text `query` to find an existing
+         requirement this change belongs to.
+      3. List the file paths and qualified symbol names the implementation
+         will touch. These become the `implementations:` block.
 
-      If this is greenfield (no relevant existing code), say so explicitly
-      and propose a target directory under src/ where the implementation
-      will live.
+      If there is no relevant code yet, say so and propose a target
+      directory.
 
-      Output: a ≤300-word grounding report — paths, conventions, and
-      candidate symbols. Do NOT write the spec yet.
+      Output: a grounding report of at most 300 words — paths, conventions,
+      candidate symbols, and any existing requirement to extend. Do NOT
+      write the spec yet.
 
-  - id: draft
+  # The business interview (DEPTH-DOC, REQ-DEPTH-007). This step turns the
+  # one-line description into a worksheet and the questions only a person
+  # can answer; the first approval shows them to the developer.
+  - id: intent
     kind: prompt
     depends_on: [ground]
-    output_type: spec_draft
+    output_type: spec_intent
     allowed_tools:
       - specship_spec
       - specship_explore
-      - specship_node
       - Read
     prompt: |
       Feature: $INPUT.DESCRIPTION
@@ -77,98 +81,181 @@ nodes:
       Code grounding:
       $ground.output
 
-      Produce a complete first-draft Markdown spec following the spec-author
-      skill's `references/format.md`:
+      Fill this worksheet from the description and the grounding ONLY. Write
+      what they state. Where they state nothing, write OPEN. Never guess a
+      rule, a limit or an error.
 
-      - YAML frontmatter with id/title/owner/priority (use the inputs if
-        provided; mark as `[needs review]` if not).
-      - Embedded `<!-- id: -->` markers above every heading.
-      - RFC 2119 keyword (MUST / SHOULD / MAY) in each requirement title.
-      - One concern per requirement.
-      - `## Acceptance` section with bulleted criteria, each carrying its
-        own `.A<N>` ID. Cover both happy path and failure path.
-      - Optional `implementations:` block, populated from the grounding
-        report (or empty for greenfield).
-      - Wherever the description doesn't tell you something, insert a
-        `[needs user confirmation]` marker — DO NOT invent.
+      WORKSHEET
+      1. actor — who uses or starts this:
+      2. trigger — what event starts it:
+      3. outcome — what must be true afterwards, in business words:
+      4. rules — every limit, calculation, condition and permission, with
+         exact numbers (R1, R2, …):
+      5. data — each input: name, type, lowest and highest allowed value (or
+         allowed values, or length):
+      6. examples — one case that succeeds and one that is refused, with
+         real values:
+      7. failures — for each rule, the exact error, message or state when it
+         is broken:
+      8. out of scope — the nearest things this must NOT do:
 
-      Output: the full spec markdown, ready for the gap-fill review.
+      Then write QUESTIONS: one question for every line marked OPEN, in the
+      worksheet's order, at most 7. Each question can be answered in one
+      line and gives an example answer, like:
+      "data: what is the lowest and highest transfer amount? (e.g. 0.01 to 50000.00 EUR)"
+
+      Output: the WORKSHEET, then the QUESTIONS.
 
   - id: gap_review
     kind: approval
-    depends_on: [draft]
+    depends_on: [intent]
     message: |
-      Draft is ready. The gap-fill questions below identify areas the
-      description didn't cover. Approve with answers (e.g. "owner: security,
-      TTL: 1h, on non-existent email: 200 OK"), or reject with feedback to
-      revise.
+      Before the spec is drafted, please answer the questions below. They
+      are the business rules, limits and error cases the description does
+      not state; the spec cannot pass its gate without them.
 
-      Draft:
-      $draft.output
+      Approve with your answers (one line each), or reject with feedback to
+      redo the worksheet.
 
-      Gap-fill questions for THIS draft — walk references/gap-questions.md
-      and surface only the unanswered ones (max 5):
-      [the agent fills these in based on the draft above]
+      $intent.output
     capture_response: true
     on_reject:
       # The reviewer's rejection reason is appended automatically.
       prompt: |
-        The draft was rejected (feedback follows). Revise the draft to
-        address it. Keep all existing IDs stable so any pre-existing links
-        survive. Output the full revised draft.
+        The worksheet was rejected (feedback follows). Redo the WORKSHEET
+        and the QUESTIONS to address it. Never guess a rule or a limit.
 
-        Current draft:
-        $draft.output
-      revises: draft
+        Current worksheet:
+        $intent.output
+      revises: intent
       max_attempts: 3
 
-  - id: incorporate
+  - id: draft
     kind: prompt
     depends_on: [gap_review]
     output_type: spec_draft
     allowed_tools:
+      - specship_spec
+      - specship_explore
+      - specship_node
+      - specship_lint
       - Read
+      - Write
+      - Edit
     prompt: |
-      Apply the gap-fill answers to the draft. Replace `[needs user
-      confirmation]` markers with the user's answers where given; leave
-      others as `[needs review]` if they explicitly skipped.
+      Feature: $INPUT.DESCRIPTION
+      Optional parent doc: $INPUT.PARENT_DOC
+      Optional owner: $INPUT.OWNER
+      Optional priority: $INPUT.PRIORITY
 
-      Draft:
-      $draft.output
+      Code grounding:
+      $ground.output
 
-      Answers:
+      Worksheet and questions:
+      $intent.output
+
+      The developer's answers:
       $gap_review.output
 
-      Output: the updated spec markdown.
+      Write the spec. Do the steps in order.
+
+      1. Copy this template to `specs/<slug>.md` (slug: the feature name in
+         kebab-case, no date). If the file exists, add the requirement to
+         it; do not overwrite it.
+
+         ---
+         id: <AREA>-DOC
+         title: <feature area>
+         owner: <owner>
+         priority: <high | medium | low>
+         depth: full
+         ---
+
+         <!-- id: <AREA>-DOC -->
+         # <feature area>
+
+         <what this area does for the business>
+
+         Non-goals: <the nearest things this does NOT do>.
+
+         <!-- id: REQ-<AREA>-001 -->
+         ## <Who> MUST <do what>
+
+         <two or three sentences in business words>
+
+         ## Intent
+         - actor: <…>
+         - trigger: <…>
+         - outcome: <…>
+         - out of scope: <…>
+
+         ## Rules
+         - R1: <one business rule with its exact numbers, names or states>
+         - R2: <what happens when a rule is broken: the exact error>
+
+         ## Data
+         - <input>: <type>; <lowest>..<highest>; <unit>
+
+         ## Examples
+         - E1 (R1): given <values>; when <action with values>; then <result with values>
+         - E2 (R2): given <values>; when <a value outside the limit>; then <the exact refusal>
+
+         implementations:
+           - <path>:<Symbol>
+
+         ## Acceptance
+         <!-- id: REQ-<AREA>-001.A1 -->
+         - <exact input and exact result> (rules: R1)
+         <!-- id: REQ-<AREA>-001.A2 -->
+         - <a value outside the limit and the exact refusal> (rules: R2)
+
+      2. Fill every `<…>` from the worksheet and the answers. One concern
+         per requirement. Every rule is checked by a criterion; every
+         criterion ends `(rules: R<n>)`. Both ends of every range appear in
+         an example or a criterion. Types for Data: integer, decimal,
+         number, string, text, enum, boolean, date, datetime, list, id,
+         object. With no input, write `- none — <reason>` under `## Data`.
+      3. A point that is still unanswered stays out of the spec: list it
+         under OPEN QUESTIONS in your output. Never write `[needs review]`
+         and never guess.
+      4. Call specship_lint {paths: ["specs/<slug>.md"]}. For each finding
+         whose code does not start with `prop_`, apply its `hint`. Lint
+         again. Repeat until those findings are gone, for at most 5 rounds.
+         (`prop_` findings are fixed by the next step.)
+
+      Output: the path of the file, the full spec markdown, then OPEN
+      QUESTIONS (the `question` of every finding you could not fix).
 
   - id: properties_derive
     kind: prompt
-    depends_on: [incorporate]
+    depends_on: [draft]
     output_type: spec_draft
     allowed_tools:
       - specship_explore
       - specship_node
       - specship_cli_run
+      - specship_lint
       - Read
       - Write
+      - Edit
       - Bash
     prompt: |
-      Derive the properties for every requirement in this draft
-      (PROP-DOC). Read the spec-author skill's `references/properties.md`
-      first — it holds the property format, the ten-kind catalog, the
-      discovery prompt and the ledger format.
+      Derive the properties for every requirement of the spec the previous
+      step wrote (PROP-DOC).
 
-      Draft:
-      $incorporate.output
+      Draft (already on disk):
+      $draft.output
 
-      For each requirement:
-      1. Write the draft to `specs/<slug>.md` so the tools can read it.
-      2. Call specship_cli_run {command: "properties", args: ["prompt", "<REQ-ID>"]}
+      For each requirement, in order:
+      1. Call specship_cli_run {command: "properties", args: ["prompt", "<REQ-ID>"]}
          and follow the discovery prompt it returns, pass by pass, at high effort.
-      3. Put the PROPERTIES into the requirement's `## Properties` block
-         (one `<!-- id: <REQ-ID>.P<N> -->` bullet each). Glue code or a
-         copy change may instead carry `properties: none — <reason>`.
-      4. Call specship_cli_run {command: "properties", args: ["ledger", "<REQ-ID>", "--write"]}
+         It prints the requirement's rules and data: every rule gets a
+         property or the word EXAMPLE with a reason, and every input bound
+         is copied from DATA.
+      2. Put the PROPERTIES into the requirement's `## Properties` block in
+         the file (one `<!-- id: <REQ-ID>.P<N> -->` bullet each). Glue code
+         or a copy change may instead carry `properties: none — <reason>`.
+      3. Call specship_cli_run {command: "properties", args: ["ledger", "<REQ-ID>", "--write"]}
          and fill every
          row of `specs/ledgers/<REQ-ID>.yaml` from the LEDGER part.
 
@@ -189,7 +276,8 @@ nodes:
       you must not rely on the reasoning that produced them — only on the
       spec file and the ledger on disk.
 
-      For each requirement in `specs/<slug>.md`, call specship_cli_run
+      For each requirement in the spec file under `specs/` that this run
+      wrote, call specship_cli_run
       {command: "properties", args: ["prompt", "<REQ-ID>", "--critic"]} and follow it: list
       each DOES NOT APPLY / NOT APPLICABLE you dispute, name three defects
       per target no listed property would catch, and draft a property for
@@ -208,49 +296,108 @@ nodes:
       - specship_lint
       - Read
     prompt: |
-      Run the spec-author skill's `references/review-checklist.md` against
-      this draft and produce a structured findings list.
+      Review the spec on disk as a tester who has never met its author.
 
-      Updated draft:
+      Spec:
       $properties_derive.output
 
-      Property critic findings (apply the ones you agree with):
+      Property critic findings:
       $properties_critic.output
 
-      Call specship_lint {paths: ["specs/<slug>.md"]} — every `prop_*` error is
-      STRUCTURAL.
+      1. Call specship_lint {paths: ["specs/<slug>.md"]}. Every error is
+         STRUCTURAL. Copy each finding with its `hint`.
+      2. For each rule in `## Rules`: could you write its boundary tests
+         from the spec alone? If you would have to ask for a number, a
+         message or a state, that is a QUALITY finding.
+      3. For each acceptance criterion: does it name the exact input and the
+         exact result? Does a refusal name its exact error?
+      4. Is anything the requirement's prose states missing from its Rules?
+      5. Does each property take its input bounds from `## Data`?
 
-      Group findings into STRUCTURAL (blocks the file write), QUALITY (block
-      on critical, warn on minor), HYGIENE (warn only). For each, give:
-      line number, what's wrong, suggested fix. Don't be polite — sharp
-      signal is more useful than soft language.
+      Group findings into STRUCTURAL (blocks the file), QUALITY (blocks on
+      critical, warns on minor) and HYGIENE (warn only). For each: the line,
+      what is wrong, and the exact text that fixes it.
 
-      If any STRUCTURAL findings exist, propose a corrected version of the
-      affected sections inline.
+  - id: apply_review
+    kind: prompt
+    depends_on: [quality_review]
+    output_type: spec_draft
+    allowed_tools:
+      - specship_lint
+      - specship_cli_run
+      - Read
+      - Write
+      - Edit
+    prompt: |
+      Apply the review to the spec file on disk.
+
+      Review findings:
+      $quality_review.output
+
+      Property critic findings:
+      $properties_critic.output
+
+      1. Apply every STRUCTURAL finding and every critical QUALITY finding
+         to the file. Add the critic's properties you agree with, and give
+         their ledger rows a disposition.
+      2. Call specship_lint {paths: ["specs/<slug>.md"]}. Apply each
+         finding's `hint`. Repeat until there are 0 errors, for at most 5
+         rounds.
+      3. Do not invent a rule, a limit or an error to clear a finding.
+
+      Output: the full spec markdown as it now is on disk, then OPEN
+      QUESTIONS: the `question` of every finding that is still there.
+
+  # The lint gate (REQ-DEPTH-007): the spec files this run wrote must lint
+  # with 0 errors. A failing report goes back to the model with its hints.
+  - id: lint_gate
+    kind: gate
+    depends_on: [apply_review]
+    output_type: spec_lint
+    timeout: 300000
+    max_attempts: 5
+    fix_tools: [Read, Edit, Write, specship_lint, specship_cli_run]
+    run: |
+      if [ -n "$SPECSHIP_CLI_SCRIPT" ]; then ss_cli() { "$SPECSHIP_CLI_NODE" "$SPECSHIP_CLI_SCRIPT" "$@"; }; SS=ss_cli
+      elif command -v specship >/dev/null 2>&1; then SS=specship
+      else echo "SPEC_LINT=unavailable — specship CLI not found"; exit 1; fi
+      FILES=$(git status --porcelain -uall -- specs 2>/dev/null | awk '{print $NF}' | grep '\.md$' | grep -v '^specs/ledgers/' || true)
+      if [ -z "$FILES" ]; then echo "SPEC_LINT=no spec file was written under specs/"; exit 1; fi
+      $SS lint $FILES --path . --no-suggest
+    fix: |
+      The spec lint failed. Each finding has a `fix:` line: apply it to the
+      spec file. A finding with an `ask:` line needs an answer only the
+      developer has — do not guess it; leave that finding and say so.
+
+      $GATE_OUTPUT
 
   - id: finalize
     kind: approval
-    depends_on: [quality_review]
+    depends_on: [lint_gate]
     message: |
-      Quality review complete. Approve to write the spec file, or reject to
-      revise further.
+      The spec is drafted, reviewed and linted. Read its Rules, Data and
+      Examples: they are the contract you approve. Approve to finish, or
+      reject with feedback to revise.
+
+      Lint:
+      $lint_gate.output
 
       Review:
       $quality_review.output
 
-      Final draft (business properties first in each `## Properties`):
-      $properties_derive.output
+      Spec (business properties first in each `## Properties`):
+      $apply_review.output
     capture_response: true
     on_reject:
       # The reviewer's rejection reason is appended automatically.
       prompt: |
-        Final approval was rejected (feedback follows). Revise the draft
-        per the feedback, re-run the quality review pass, and output the
-        full revised draft.
+        Final approval was rejected (feedback follows). Revise the spec per
+        the feedback and output the full revised spec markdown. Keep all
+        existing ids stable. Never guess a rule or a limit.
 
-        Current draft:
-        $incorporate.output
-      revises: incorporate
+        Current spec:
+        $apply_review.output
+      revises: apply_review
       max_attempts: 2
 
   - id: write_file
@@ -259,25 +406,23 @@ nodes:
     output_type: file_path
     allowed_tools:
       - Write
+      - Edit
       - Read
       - specship_lint
       - specship_sync
     prompt: |
-      Write the approved spec to disk.
+      Finish the approved spec.
 
-      Final draft:
-      $properties_derive.output
+      Approved spec:
+      $apply_review.output
 
-      Keep the ledgers under `specs/ledgers/` that the properties step
-      wrote; specship_lint {paths: ["specs/<slug>.md"]} must report no `prop_*` error.
+      1. Make `specs/<slug>.md` on disk equal the approved spec above (it
+         differs only when the final approval asked for a revision). If the
+         file held other requirements before this run, keep them.
+      2. Keep the ledgers under `specs/ledgers/`.
+      3. Call specship_lint {paths: ["specs/<slug>.md"]}. It must report 0
+         errors; apply each finding's `hint` if it does not.
+      4. Call specship_sync {} to index the spec.
 
-      Use the `Write` tool to create `specs/<slug>.md` at the project root,
-      where `<slug>` is derived from the feature name (kebab-case, no date
-      prefix). If a file with that name already exists, APPEND the new
-      requirements to it (preserving any pre-existing content) instead of
-      overwriting; the user will resolve the merge in review.
-
-      After writing:
-      - Call specship_sync {} to index the new spec.
-      - Output the relative path of the file written + a one-line note
-        about what to do next (typically: `/specship:spec implement <REQ-ID>`).
+      Output: the relative path of the file, its depth score, and the next
+      step (`/specship:spec implement <REQ-ID>`).

@@ -27,6 +27,9 @@ import { checkEnforcedRules } from '../knowledge/enforce';
 import { criterionIdsInText } from './criterion-ids';
 import { loadEnforceConfig } from '../enforce/enforce';
 import { loadMutationDeps } from '../enforce/mutation';
+import { MarkdownSpecExtractor } from '../extraction/specs/markdown-spec-extractor';
+import { depthDeclaration, requirementDepth } from '../spec-depth/parse';
+import { exampleIds } from '../spec-depth/cases';
 
 export interface PostcheckFinding {
   check: 'verifies' | 'changelog' | 'command' | 'knowledge' | 'mutation';
@@ -162,6 +165,46 @@ export function checkVerifiesCoverage(projectRoot: string, specSource: string, r
       findings.push({
         check: 'verifies',
         message: `${id} has no test evidence — no verifies-listed test file mentions it (put the id in the it() title)`,
+      });
+    }
+  }
+  return findings;
+}
+
+/**
+ * REQ-DEPTH-006.A4 — under `depth: full`, every worked example `<REQ>.E<n>` is
+ * named in a test file the requirement lists under `verifies:`. An example
+ * nobody tests is a promise, not evidence.
+ */
+export function checkExampleCoverage(projectRoot: string, specSource: string, requirementId: string): PostcheckFinding[] {
+  if (depthDeclaration(specSource).kind !== 'full') return [];
+  const block = requirementBlock(specSource, requirementId);
+  if (!block) return [];
+  let ids: string[];
+  try {
+    const parsed = new MarkdownSpecExtractor('spec.md', specSource).extract();
+    ids = exampleIds(requirementId, requirementDepth(parsed, specSource, requirementId));
+  } catch {
+    return [];
+  }
+  if (ids.length === 0) return [];
+  let tests = '';
+  for (const bullet of linkBullets(block, 'verifies')) {
+    const idx = bullet.lastIndexOf(':');
+    const file = idx > 0 ? bullet.slice(0, idx) : bullet;
+    try {
+      tests += `\n${fs.readFileSync(path.join(projectRoot, file), 'utf-8')}`;
+    } catch {
+      /* a missing file is reported by checkVerifiesCoverage */
+    }
+  }
+  const findings: PostcheckFinding[] = [];
+  for (const id of ids) {
+    const named = new RegExp(`(?<![\\w.-])${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\d)`).test(tests);
+    if (!named) {
+      findings.push({
+        check: 'verifies',
+        message: `${id} has no test — no verifies-listed test file mentions it (write a named test for the example and put the id in its title)`,
       });
     }
   }
@@ -343,9 +386,13 @@ export function runPostcheck(opts: PostcheckOptions): PostcheckResult {
   if (!specFile) {
     findings.push({ check: 'verifies', message: `no spec file under specs/ declares ${opts.requirementId}` });
   } else {
-    const f = checkVerifiesCoverage(opts.projectRoot, fs.readFileSync(specFile, 'utf8'), opts.requirementId);
+    const specSource = fs.readFileSync(specFile, 'utf8');
+    const f = checkVerifiesCoverage(opts.projectRoot, specSource, opts.requirementId);
     ran.push(`verifies coverage: ${f.length === 0 ? 'ok' : `${f.length} finding(s)`}`);
     findings.push(...f);
+    const e = checkExampleCoverage(opts.projectRoot, specSource, opts.requirementId);
+    if (depthDeclaration(specSource).kind === 'full') ran.push(`example coverage: ${e.length === 0 ? 'ok' : `${e.length} finding(s)`}`);
+    findings.push(...e);
   }
 
   const c = checkChangelog(opts);

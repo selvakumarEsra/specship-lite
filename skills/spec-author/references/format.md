@@ -49,6 +49,47 @@ verifies:                                     ← optional test-evidence block
   for that IP.
 ```
 
+## The depth sections: Intent, Rules, Data, Examples
+
+A spec that declares `depth: full` in its frontmatter carries four more
+sections in every requirement. Like `## Acceptance` and `## Properties`, their
+headings need **no id marker**, and their bullets are plain bullets.
+
+```markdown
+## Intent
+- actor: a signed-in retail customer
+- trigger: the customer confirms a transfer
+- outcome: the amount has left the source and arrived in the destination, once
+- out of scope: transfers to another customer
+
+## Rules
+- R1: The amount is from 0.01 to 50000.00 EUR.
+- R2: A refused transfer changes no balance and returns `AMOUNT_OUT_OF_RANGE`.
+
+## Data
+- amount: decimal; 0.01..50000.00; 2 dp; EUR
+- currency: enum; EUR | USD
+- note: string; length 0..140
+
+## Examples
+- E1 (R1): given a source of 100.00; when the customer transfers 0.01; then the source is 99.99
+- E2 (R1, R2): given a source of 100.00; when the customer transfers 50000.01; then it is refused with `AMOUNT_OUT_OF_RANGE`
+```
+
+| Section | Bullet shape | Notes |
+|---|---|---|
+| `## Intent` | `- <key>: <text>` | The four keys are `actor`, `trigger`, `outcome`, `out of scope`. |
+| `## Rules` | `- R<n>: <text>` | One business rule per bullet, with its exact values. |
+| `## Data` | `- <name>: <type>; <domain>; <notes>` | Types: `integer`, `decimal`, `number`, `string`, `text`, `enum`, `boolean`, `date`, `datetime`, `list`, `id`, `object`. No input at all: `- none — <reason>`. |
+| `## Examples` | `- E<n> (R<n>, …): given <…>; when <…>; then <…>` | The rules the example shows go in the brackets. |
+
+An acceptance criterion names the rules it checks in a tag at its end:
+``- A transfer of 0.00 is refused with `AMOUNT_OUT_OF_RANGE` (rules: R1, R2)``.
+
+`depth: legacy — <reason>` in the frontmatter exempts a spec written before
+these sections existed. A spec with no `depth` key gets one lint warning.
+Put the four sections before `## Acceptance`.
+
 ## The five hard rules
 
 ### 1. Every heading needs an embedded ID immediately above it
@@ -117,6 +158,7 @@ All optional except as noted. The parser reads any string-typed field; unknown k
 | `priority` | string | Free-form. Convention: `high` / `medium` / `low`. |
 | `version` | string \| number | Spec version. Convention: integer that increments on contract changes. |
 | `format` | string | Defaults to `markdown`. Don't set unless you know why. |
+| `depth` | string | `full` for a spec held to the depth contract (every new spec); `legacy — <reason>` for one written before it. |
 | `depends_on` | string \| list | Spec IDs this document depends on. Accepts one id, a comma-separated list, or `[a, b]`. |
 | `metadata` | object | Arbitrary nested object. Reserved for future indexing. |
 
@@ -196,7 +238,8 @@ If you find yourself wanting these, write a regular Markdown doc under `docs/` i
 
 ## Quick checklist before writing the file
 
-- [ ] Frontmatter ID set (`id: <AREA>-DOC` or similar).
+- [ ] Frontmatter ID set (`id: <AREA>-DOC` or similar), and `depth: full`.
+- [ ] Every requirement has `## Intent`, `## Rules`, `## Data` and `## Examples`, and every criterion ends `(rules: R<n>)`.
 - [ ] Every heading has `<!-- id: ... -->` immediately above it.
 - [ ] No two ID comments in a row (stranded ID).
 - [ ] No ID declared twice in the file (the last one silently overwrites the first).
@@ -207,4 +250,4 @@ If you find yourself wanting these, write a regular Markdown doc under `docs/` i
 - [ ] No `<div>` / `<table>` / Markdown-extension syntax in the body.
 - [ ] Filename is kebab-case, no date prefix, feature-named.
 
-If all ten pass, the file will index cleanly.
+If all of them pass, the file will index cleanly. The lint checks them for you: run it.

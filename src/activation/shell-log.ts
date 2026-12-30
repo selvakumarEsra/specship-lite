@@ -134,7 +134,7 @@ export function shellReport(root: string): { records: ShellRecord[]; lines: stri
   for (const r of records) {
     lines.push(`  ${String(r.count).padStart(4)}×  ${r.command}`, `         last ${r.last.slice(0, 16).replace('T', ' ')} UTC — ${suggestAdd(r.command)}`);
   }
-  lines.push('', 'Declare one with the suggested line (edit names, and replace changing values with {placeholders}); the model then runs it with specship_yolo_cmd_run, without a prompt.');
+  lines.push('', 'Declare one with the suggested line (edit names, and replace changing values with {placeholders}); the model then runs it with specship_god_cmd_run, without a prompt.');
   return { records, lines };
 }
 

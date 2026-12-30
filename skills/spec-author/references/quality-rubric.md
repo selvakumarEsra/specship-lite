@@ -2,7 +2,28 @@
 
 The spec parser is forgiving — it'll accept anything with the right markers. This rubric is what separates a spec that ships from a spec that wastes everyone's time. Apply it before writing the file.
 
-## Seven properties of a good spec
+## Eight properties of a good spec
+
+### 0. States the business: intent, rules, data, examples
+
+A contract with no numbers is not a contract. A spec is complete when a tester
+who has never met the author can write every test from it. That needs four
+things, and they are sections of every requirement:
+
+| Section | It answers | ❌ Thin | ✅ Complete |
+|---|---|---|---|
+| `## Intent` | Who needs this, what starts it, what must be true afterwards, what it does not do | "Users can transfer money" | actor, trigger, outcome and out of scope, one line each |
+| `## Rules` | The business rules | "The amount is validated" | "R1: The amount is from 0.01 to 50000.00 EUR, with 2 decimal places" |
+| `## Data` | Each input and its allowed values | "amount (number)" | "amount: decimal; 0.01..50000.00; 2 dp; EUR" |
+| `## Examples` | Worked cases with real values | "A valid transfer works" | "E2 (R1): given a source of 50000.00; when the customer transfers 50000.00; then the source is 0.00" |
+
+Rules with concrete values are the contract. They are what the properties
+quantify over and what the tests assert. Do not shorten them, and do not
+replace a number with a word like "valid" or "appropriate". Motivation and
+history still belong in the commit message; the rules belong in the spec.
+
+Test: cover the code. Could a tester write the boundary tests from the spec
+alone? If they would have to ask "what is the maximum?", the spec is thin.
 
 ### 1. Specifies the contract, not the implementation
 
@@ -104,7 +125,7 @@ For greenfield work (no existing code yet), leave `implementations:` empty and o
 
 These are spec-author mistakes that produce specs the team will ignore.
 
-- **Specs that read like product requirements.** "User clicks the login button and sees a friendly error message." Specs are contracts, not UX storyboards. Strip the narrative.
+- **Specs that tell a story but state no rule.** "User clicks the login button and sees a friendly error message" has no value a test can check. Keep the business content and make it exact: who, which input, which limit, which message.
 - **Specs that re-state the obvious.** "MUST not crash" applies to all code; it's not a spec, it's an axiom. Same for "MUST be secure" — too broad to test.
 - **Specs that future-proof aggressively.** "MUST support OAuth, SAML, OIDC, magic link, and passkeys." If you only need email + password today, spec that. Extend the spec when the second method actually lands.
 - **Specs written as TODO lists.** "MUST add a rate limiter, MUST write tests, MUST update docs." That's a task list, not a spec. The spec describes the contract after the work is done.
@@ -114,6 +135,7 @@ These are spec-author mistakes that produce specs the team will ignore.
 
 Answer these for your draft:
 
+0. Does every requirement state its intent, its rules with exact values, its inputs with their domains, and at least 2 worked examples (one a refusal)? (If no, ask the developer; do not guess.)
 1. Could a teammate implement this in two different reasonable ways and both satisfy the spec? (If no, you've over-specified — implementation leak.)
 2. Could a teammate read the acceptance criteria and write the tests without asking you what you meant? (If no, the criteria are vague.)
 3. If a future refactor moves the linked symbol, does the spec still apply unchanged? (If no, the spec depends on implementation, not contract.)
@@ -122,4 +144,4 @@ Answer these for your draft:
 6. Owner and priority in frontmatter? (If not, add.)
 7. Do the `implementations:` paths exist (per `specship_explore` / `specship_node`)? (If unverified, mark `[needs review]`.)
 
-Seven yeses → proceed to gap-fill.
+Eight yeses → run the lint loop.

@@ -262,7 +262,7 @@ verifies:
 ## G8: no MCP tool MAY approve, and the CLI approvals MUST refuse an agent's shell
 
 The agent-shell markers are `GEMINI_CLI`, which Gemini CLI sets on its shell
-commands, and `SPECSHIP_AGENT_TOOL`, which every program started by a yolo
+commands, and `SPECSHIP_AGENT_TOOL`, which every program started by a god
 build, git or service tool carries (REQ-BUILD-013, REQ-SVC-010). `specship workflow approve` checks
 them as well.
 

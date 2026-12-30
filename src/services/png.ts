@@ -1,5 +1,5 @@
 /**
- * PNG reading and writing for `specship_yolo_visual_diff` (SVC-DOC,
+ * PNG reading and writing for `specship_god_visual_diff` (SVC-DOC,
  * REQ-SVC-017), on Node's own zlib so no package is added (REQ-LITE-001).
  *
  * Reads 8-bit, non-interlaced PNGs of every colour type (grey, RGB, palette,

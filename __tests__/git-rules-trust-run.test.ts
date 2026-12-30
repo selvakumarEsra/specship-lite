@@ -1,6 +1,6 @@
 /**
  * REQ-GIT-009 — branch rules come from specship.config.json;
- * REQ-GIT-010 — the trust policies cover every yolo git tool;
+ * REQ-GIT-010 — the trust policies cover every god git tool;
  * REQ-GIT-011 — git failures come back as tool errors and never hang
  * (specs/lite-git-tools.md).
  */
@@ -16,7 +16,7 @@ import { ToolHandler } from '../src/mcp/tools';
 import { loadGitRules, isProtectedBranch, DEFAULT_PROTECTED_BRANCHES } from '../src/git/policy';
 import { runGit } from '../src/git/run';
 import { gitFailure } from '../src/mcp/git-tools';
-import { ReadOnlySpecShipTools, YoloGitReadTools, YoloGitWriteTools } from '../src/mcp/readonly-tools';
+import { ReadOnlySpecShipTools, GodGitReadTools, GodGitWriteTools } from '../src/mcp/readonly-tools';
 import { renderGeminiPolicyToml, renderGeminiAdminPolicyToml } from '../src/installer/targets/gemini';
 
 let base: string;
@@ -52,7 +52,7 @@ const writeConfig = (cfg: unknown): void =>
   fs.writeFileSync(path.join(repo, 'specship.config.json'), JSON.stringify(cfg));
 
 async function status(): Promise<Record<string, unknown>> {
-  const res = await new ToolHandler(null).execute('specship_yolo_git_status', {});
+  const res = await new ToolHandler(null).execute('specship_god_git_status', {});
   expect(res.isError).not.toBe(true);
   return JSON.parse(res.content[0]!.text);
 }
@@ -112,10 +112,10 @@ async function reqGit009P1(): Promise<void> {
 // ------------------------------------------------------------------ REQ-GIT-010
 
 const ALL_GIT = [
-  'specship_yolo_git_repos', 'specship_yolo_git_status', 'specship_yolo_git_diff', 'specship_yolo_git_log', 'specship_yolo_git_show',
-  'specship_yolo_git_blame', 'specship_yolo_git_raw', 'specship_yolo_git_add', 'specship_yolo_git_commit',
-  'specship_yolo_git_smart_commit', 'specship_yolo_git_push',
-  'specship_yolo_git_branch', 'specship_yolo_git_sync', 'specship_yolo_git_stash', 'specship_yolo_git_unstage',
+  'specship_god_git_repos', 'specship_god_git_status', 'specship_god_git_diff', 'specship_god_git_log', 'specship_god_git_show',
+  'specship_god_git_blame', 'specship_god_git_raw', 'specship_god_git_add', 'specship_god_git_commit',
+  'specship_god_git_smart_commit', 'specship_god_git_push',
+  'specship_god_git_branch', 'specship_god_git_sync', 'specship_god_git_stash', 'specship_god_git_unstage',
 ];
 
 /** The tool names of every `decision = "allow"` rule for mcpName specship. */
@@ -139,14 +139,14 @@ async function reqGit010A2(): Promise<void> {
 }
 
 async function reqGit010A3(): Promise<void> {
-  expect([...YoloGitReadTools, ...YoloGitWriteTools].sort()).toEqual([...ALL_GIT].sort());
-  for (const t of YoloGitReadTools) expect(ReadOnlySpecShipTools).toContain(t);
-  for (const t of YoloGitWriteTools) expect(ReadOnlySpecShipTools).not.toContain(t);
+  expect([...GodGitReadTools, ...GodGitWriteTools].sort()).toEqual([...ALL_GIT].sort());
+  for (const t of GodGitReadTools) expect(ReadOnlySpecShipTools).toContain(t);
+  for (const t of GodGitWriteTools) expect(ReadOnlySpecShipTools).not.toContain(t);
   // Every read tool named in the policies exists on the server.
   const served = new Set((await import('../src/mcp/tools')).tools.map((t) => t.name));
-  for (const t of YoloGitReadTools) expect(served.has(t), t).toBe(true);
+  for (const t of GodGitReadTools) expect(served.has(t), t).toBe(true);
   // The write tools are served too, except push (REQ-GIT-008, not built yet).
-  for (const t of YoloGitWriteTools.filter((x) => x !== 'specship_yolo_git_push')) expect(served.has(t), t).toBe(true);
+  for (const t of GodGitWriteTools.filter((x) => x !== 'specship_god_git_push')) expect(served.has(t), t).toBe(true);
 }
 
 // ------------------------------------------------------------------ REQ-GIT-011
@@ -179,7 +179,7 @@ async function reqGit011A2(): Promise<void> {
   const small = await runGit(repo, ['diff', '--staged'], { maxBytes: 500 });
   expect(small.truncated).toBe(true);
   expect(Buffer.byteLength(small.stdout)).toBe(500);
-  const res = await new ToolHandler(null).execute('specship_yolo_git_diff', { staged: true });
+  const res = await new ToolHandler(null).execute('specship_god_git_diff', { staged: true });
   expect(res.isError).not.toBe(true);
   const text = res.content[0]!.text;
   expect(text).toMatch(/\[output truncated at 1 MB\]$/);
@@ -212,7 +212,7 @@ async function reqGit011A3(): Promise<void> {
 }
 
 async function reqGit011Errors(): Promise<void> {
-  const res = await new ToolHandler(null).execute('specship_yolo_git_show', { revision: 'no-such-rev' });
+  const res = await new ToolHandler(null).execute('specship_god_git_show', { revision: 'no-such-rev' });
   expect(res.isError).toBe(true);
   const text = res.content[0]!.text;
   expect(text).toMatch(/^git show failed: /);
@@ -220,20 +220,20 @@ async function reqGit011Errors(): Promise<void> {
   expect(text).not.toMatch(/\bat .*\.(ts|js):\d+/);
 }
 
-describe('yolo git branch rules (REQ-GIT-009)', () => {
+describe('god git branch rules (REQ-GIT-009)', () => {
   it('REQ-GIT-009.A1: defaults protect main, master, develop, release/*', reqGit009A1);
   it('REQ-GIT-009.A2: git.protectedBranches replaces the defaults', reqGit009A2);
   it('REQ-GIT-009.A3: an invalid git section falls back with a warning', reqGit009A3);
   it('REQ-GIT-009.P1: protected exactly when named or under a prefix/* rule', reqGit009P1);
 });
 
-describe('yolo git trust policies (REQ-GIT-010)', () => {
+describe('god git trust policies (REQ-GIT-010)', () => {
   it('REQ-GIT-010.A1: both policies allow all fifteen git tools', reqGit010A1);
   it('REQ-GIT-010.A2: the admin policy still denies git push in the shell', reqGit010A2);
   it('REQ-GIT-010.A3: the seven read tools are read-only, the eight write tools are not', reqGit010A3);
 });
 
-describe('yolo git runner (REQ-GIT-011)', () => {
+describe('god git runner (REQ-GIT-011)', () => {
   it('REQ-GIT-011.A1: a git call over its time limit is stopped and named', reqGit011A1);
   it('REQ-GIT-011.A2: output over the limit is cut with a note', reqGit011A2);
   it('REQ-GIT-011.A3: a remote asking for credentials fails instead of waiting', reqGit011A3, 30_000);

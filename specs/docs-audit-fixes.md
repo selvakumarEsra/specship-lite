@@ -209,6 +209,6 @@ implementations:
 <!-- id: REQ-AUDFIX-009.A1 -->
 - On a project under 500 files with ≥1 indexed spec, the spec-layer tools (spec, link assert/verify, drifted, and the JIRA tools when enabled) are advertised.
 <!-- id: REQ-AUDFIX-009.A2 -->
-- On a project under 500 files with no indexed specs, the advertised list is the four code-graph tools plus the `specship_yolo_*` tools, which no trim hides (REQ-SHELL-013), and no spec-layer tool.
+- On a project under 500 files with no indexed specs, the advertised list is the four code-graph tools plus the `specship_god_*` tools, which no trim hides (REQ-SHELL-013), and no spec-layer tool.
 <!-- id: REQ-AUDFIX-009.A3 -->
 - The code-graph tools trimmed today (callers, callees, impact, files, health) stay trimmed under 500 files either way, and the lite-tier trim still applies on top.

@@ -171,15 +171,24 @@ the write (step 3) the spec points back at the brief so the funnel promotes it.
 1. **Scope + ground.** Confirm it's one feature area (refuse "spec the whole
    app"). Call `specship_explore` on terms from the description to find where
    similar features live and which files the work will touch.
-2. **Diverge.** Propose 2–3 distinct approaches with trade-offs, lead with a
-   recommendation, and clarify the things the graph can't tell you (UX, edge
-   cases, non-goals) **one question at a time**. Iterate until the direction is
-   settled.
+2. **Business interview, then diverge.** Ask the developer about the business
+   before you draft, at most 7 questions in one message, in this order:
+   **actor** (who uses it), **trigger** (what starts it), **outcome** (what
+   must be true afterwards), **rules** (every limit, calculation, condition
+   and permission, with exact numbers), **data** (each input with its lowest
+   and highest allowed value), **examples** (one success and one refusal, with
+   real values), **failures** (the exact error for each broken rule), **out of
+   scope**. Skip a question the description or the brief already answers.
+   Never invent a business rule or a limit: ask. When the design itself is
+   open, propose 2–3 approaches with trade-offs and lead with a recommendation.
 3. **Draft + write.** On confirmation, `Write` `specs/<slug>.md` in the
-   `spec-author` format: frontmatter (id/title/owner/priority), `<!-- id: -->`
-   markers above every heading, an RFC-2119 keyword per requirement title, one
-   concern per requirement, `## Acceptance` with `.A<N>` bullets (happy +
-   failure). Mark genuinely-unknowable points `[needs review]`. Declare code and
+   depth format (*Depth format* below): frontmatter (id/title/owner/priority
+   and `depth: full`), `<!-- id: -->` markers above every document and
+   requirement heading, an RFC-2119 keyword per requirement title, one concern
+   per requirement, then `## Intent`, `## Rules`, `## Data`, `## Examples`,
+   and `## Acceptance` with `.A<N>` bullets that each end `(rules: R<n>)`.
+   Never write `[needs review]`: an open point is a question for the
+   developer. Declare code and
    test evidence in the two link blocks (**REQ-REVINT-001**) — same
    `path:Symbol` bullet syntax, one block per requirement:
    ```markdown
@@ -206,12 +215,66 @@ the write (step 3) the spec points back at the brief so the funnel promotes it.
    `specs/<slug>.md` names `<brief-slug>/brief.md` (A2). After the step-4 sync,
    the funnel's brief↔spec reconciliation flips that brief to `specified` and it
    drops out of the `ideas` view automatically — no extra bookkeeping.
-4. **Sync + review:** call `mcp__specship__specship_sync`, then run the shared **Post-write review**
-   (see below) — it is automatic, not optional. Then hand off with
-   `/specship:spec implement <ID>`.
+4. **Lint loop, sync, review:** run the *Lint loop* below until the spec has
+   0 errors, call `mcp__specship__specship_sync`, then run the shared
+   **Post-write review** (see below) — it is automatic, not optional. Then
+   hand off with `/specship:spec implement <ID>`.
 
-(If a richer authoring skill — e.g. `spec-author` — is available in this
-environment, prefer it; this inline flow is the always-present fallback.)
+(If the **spec-author** skill is available in this environment, activate it and
+follow its loop: it has the fill-in template and a finished example. This
+inline flow is the always-present fallback.)
+
+## Depth format (every spec you write)
+
+A new spec declares `depth: full` in its frontmatter. Each requirement then
+carries these sections, whose headings need no id:
+
+```markdown
+<!-- id: REQ-PAY-014 -->
+## A customer MUST be able to move money between two of their own accounts
+
+## Intent
+- actor: a signed-in retail customer
+- trigger: the customer confirms a transfer
+- outcome: the amount has left the source and arrived in the destination, once
+- out of scope: transfers to another customer
+
+## Rules
+- R1: The amount is from 0.01 to 50000.00 EUR.
+- R2: A refused transfer changes no balance and returns `AMOUNT_OUT_OF_RANGE`.
+
+## Data
+- amount: decimal; 0.01..50000.00; 2 dp; EUR
+
+## Examples
+- E1 (R1): given a source of 100.00; when the customer transfers 0.01; then the source is 99.99
+- E2 (R1, R2): given a source of 100.00; when the customer transfers 50000.01; then it is refused with `AMOUNT_OUT_OF_RANGE`
+
+## Acceptance
+<!-- id: REQ-PAY-014.A1 -->
+- A transfer of 0.01 and a transfer of 50000.00 each succeed (rules: R1)
+<!-- id: REQ-PAY-014.A2 -->
+- A transfer of 0.00 or of 50000.01 is refused with `AMOUNT_OUT_OF_RANGE` (rules: R1, R2)
+```
+
+- **Rules carry the values.** Each rule states its exact numbers, names or states.
+- **Every input has a domain**: `lowest..highest` for a number, `length a..b`
+  for a string, `a | b | c` for an enum. With no input, write `- none — <reason>`.
+- **Every rule is checked by a criterion**, and every criterion ends with its rules.
+- **Both ends of every range** appear in an example or a criterion.
+- **At least 2 examples**, one of them a refusal with its exact error.
+- **Property input bounds are copied from `## Data`.**
+
+## Lint loop (every authoring path)
+
+1. Call `mcp__specship__specship_lint` with `{paths: ["specs/<slug>.md"]}`.
+2. For each finding, apply its `hint`. When the finding has a `question`, ask
+   the developer that question and use the answer; put the questions of one
+   round in one message, at most 7.
+3. Run the lint again. Repeat until there are 0 errors, for at most 5 rounds.
+4. If errors remain after 5 rounds, stop and show the developer what is left.
+
+The report's depth score runs from 0 to 100; a finished spec scores 100.
 
 ## Review (`review <SPEC_ID>`)
 
@@ -220,7 +283,8 @@ Read-only — do NOT modify the file. Fetch the spec (`specship_spec`), verify e
 spec's file for the mechanical half, then walk the rubric and output
 a numbered findings list grouped **STRUCTURAL** (the lint's findings: embedded id
 markers, no stranded ids, unique ids, valid frontmatter, valid
-`implementations:`, every requirement has acceptance criteria, plus test-evidence
+`implementations:`, every requirement has acceptance criteria, the depth
+findings (`depth_…`: intent, rules, data, examples and their traceability), plus test-evidence
 declared via `verifies:` or explicitly deferred), **QUALITY**
 (RFC-2119 keywords, no weasel words, no implementation leak, testable acceptance,
 one concern per REQ, failure-path coverage), **HYGIENE** (owner/priority set, no
@@ -239,10 +303,11 @@ just-written spec:
    headings with no id marker, `.A<N>` ids whose parent requirement is missing,
    requirements with zero acceptance criteria, bare-path link bullets, and
    leftover `[needs review]` markers. The tool returns the findings as JSON.
-2. **Every error-severity lint finding is structural: fix it or block.** Fix
+2. **Every error-severity lint finding is fixed or blocks.** Fix
    automatically where the fix is unambiguous (id markers, frontmatter, a
-   `path:Symbol` bullet that lost its symbol), then re-run the lint and
-   re-`sync`. Do not hand off a spec that still lints with errors — say what is
+   `path:Symbol` bullet that lost its symbol, a missing `(rules: R<n>)` tag),
+   follow each finding's `hint`, ask the developer each `question`, then
+   re-run the lint and re-`sync`. Do not hand off a spec that still lints with errors — say what is
    unfixable and stop. Lint *warnings* are advisory: mention them, don't block.
    Test evidence is part of this check (REQ-REVINT-001.A2): every requirement
    either declares `verifies:` with `path:Symbol` bullets, or the deferral is
@@ -329,13 +394,14 @@ gap-question interview (REQ-DOORS-002):
    non-goal answer becomes the document's non-goals line. If the user declines
    to answer, say what you are assuming for each and draft on.
 2. Ground briefly with `specship_explore` on terms from the description (one call).
-3. Draft a complete spec in memory following the `spec-author` format — frontmatter
-   (id/title/owner/priority), `<!-- id: -->` markers above every heading, an
-   RFC-2119 keyword per requirement, `## Acceptance` with `.A<N>` bullets (happy +
-   failure). Pick sensible defaults instead of asking; mark only genuinely
-   unknowable points `[needs review]`, and only in a requirement's prose —
-   never inside an acceptance bullet, where the spec lint treats the marker
-   as an error (an unresolved criterion cannot be verified). Include both link
+3. Draft a complete spec in memory in the *Depth format* above — frontmatter
+   (id/title/owner/priority and `depth: full`), `<!-- id: -->` markers above
+   every document and requirement heading, an RFC-2119 keyword per requirement,
+   `## Intent`, `## Rules`, `## Data`, `## Examples`, and `## Acceptance` with
+   `.A<N>` bullets (happy + failure) that each end `(rules: R<n>)`. Take
+   structure and wording from the description; never invent a limit, a rule or
+   an error — the lint loop returns the `question` to ask for each one that is
+   missing. Include both link
    blocks —
    `implementations:` for the code and `verifies:` for the test evidence, each a
    list of `path:Symbol` bullets naming a real symbol — for a test, a named
@@ -344,7 +410,8 @@ gap-question interview (REQ-DOORS-002):
    to skip it. If the tests aren't written yet, omit the block and name the gap
    in the hand-off line — never leave test evidence silently missing.
 4. `Write` it to `specs/<slug>.md` and tell the user the path.
-5. Call `mcp__specship__specship_sync`, then run the shared **Post-write review** (below) — it is
+5. Run the *Lint loop* above until there are 0 errors, call
+   `mcp__specship__specship_sync`, then run the shared **Post-write review** (below) — it is
    part of the single guided step, so speed doesn't skip the backstop. Then hand
    off with `/specship:spec implement <ID>` when ready.
 

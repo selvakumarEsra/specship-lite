@@ -813,17 +813,17 @@ export const tools: ToolDefinition[] = [
   // (REQ-SURF-007). The two former tools still execute for clients holding a
   // cached list, but they are off the menu.
   ...healthToolDefinitions,
-  // Yolo git tools (GIT-DOC): git as SpecShip MCP tools, so a client without
+  // God git tools (GIT-DOC): git as SpecShip MCP tools, so a client without
   // YOLO trusts the specship server once instead of every git shell command.
   ...gitReadToolDefinitions,
   ...gitWriteToolDefinitions,
-  // Yolo build tools (BUILD-DOC): node, npx, npm and Maven as SpecShip tools.
+  // God build tools (BUILD-DOC): node, npx, npm and Maven as SpecShip tools.
   ...buildToolDefinitions,
   // SpecShip's own CLI as tools (CLITOOLS-DOC): the agent calls these
   // instead of running `specship …` in the shell.
   ...CLI_TOOL_DEFINITIONS,
   ...BATCH_TOOL_DEFINITIONS,
-  // Yolo service tools (SVC-DOC): run, call and inspect local services.
+  // God service tools (SVC-DOC): run, call and inspect local services.
   ...serviceToolDefinitions,
   // Commands the developer declared (CMD-DOC): one tool whose definition
   // follows specship.config.json; listed only when commands are declared.
@@ -934,6 +934,9 @@ export function getStaticTools(projectRootHint?: string | null): ToolDefinition[
  * Supports cross-project queries via the projectPath parameter.
  * Other projects are opened on-demand and cached for performance.
  */
+/** The action tools' old and new name prefix (REQ-SHELL-014). */
+export const RENAMED_TOOL_PREFIX = { from: 'specship_yo' + 'lo_', to: 'specship_god_' } as const;
+
 export class ToolHandler {
   // Cache of opened SpecShip instances for cross-project queries
   private projectCache: Map<string, SpecShip> = new Map();
@@ -1122,11 +1125,11 @@ export class ToolHandler {
         // `visible` is post-integration-filter) survive too (REQ-AUDFIX-009).
         // With no specs the list is exactly today's trim (A2).
         const keepSpecLayer = this.hasIndexedSpecs();
-        // The yolo tools replace shell commands, not code-graph lookups: hiding
+        // The god tools replace shell commands, not code-graph lookups: hiding
         // them sends the model to the shell (REQ-SHELL-013).
         visible = visible.filter(
           t => TINY_REPO_CORE_TOOLS.has(t.name)
-            || t.name.startsWith('specship_yolo_')
+            || t.name.startsWith('specship_god_')
             || (keepSpecLayer && (SPEC_LAYER_TOOLS.has(t.name) || t.name.startsWith('specship_jira_')))
         );
       }
@@ -1598,59 +1601,59 @@ export class ToolHandler {
         // JIRA tools are independent of the code graph — talk to the
         // configured JIRA host and return directly, bypassing the
         // worktree/staleness wrappers.
-        // Yolo git tools (REQ-GIT-001..003): independent of the index; they act on
+        // God git tools (REQ-GIT-001..003): independent of the index; they act on
         // the project's git top level or one of its worktrees (repoPath).
-        case 'specship_yolo_git_add':
-        case 'specship_yolo_git_commit':
-        case 'specship_yolo_git_smart_commit':
-        case 'specship_yolo_git_branch':
-        case 'specship_yolo_git_sync':
-        case 'specship_yolo_git_stash':
-        case 'specship_yolo_git_unstage':
+        case 'specship_god_git_add':
+        case 'specship_god_git_commit':
+        case 'specship_god_git_smart_commit':
+        case 'specship_god_git_branch':
+        case 'specship_god_git_sync':
+        case 'specship_god_git_stash':
+        case 'specship_god_git_unstage':
           return await handleGitWrite(toolName, args, this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd());
-        case 'specship_yolo_git_repos':
-        case 'specship_yolo_git_status':
-        case 'specship_yolo_git_diff':
-        case 'specship_yolo_git_log':
-        case 'specship_yolo_git_show':
-        case 'specship_yolo_git_blame':
-        case 'specship_yolo_git_raw':
+        case 'specship_god_git_repos':
+        case 'specship_god_git_status':
+        case 'specship_god_git_diff':
+        case 'specship_god_git_log':
+        case 'specship_god_git_show':
+        case 'specship_god_git_blame':
+        case 'specship_god_git_raw':
           return await handleGitRead(toolName, args, this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd());
-        // Yolo build tools (BUILD-DOC): independent of the index; they act in
+        // God build tools (BUILD-DOC): independent of the index; they act in
         // the project, its worktrees, or a folder inside either (projectPath).
-        case 'specship_yolo_node_run':
-        case 'specship_yolo_npx_run':
-        case 'specship_yolo_npm_run':
-        case 'specship_yolo_npm_test':
-        case 'specship_yolo_npm_scripts':
-        case 'specship_yolo_mvn_run':
-        case 'specship_yolo_npm_view':
-        case 'specship_yolo_npm_config_get':
-        case 'specship_yolo_npm_explain':
-        case 'specship_yolo_npm_ls':
-        case 'specship_yolo_npm_outdated':
-        case 'specship_yolo_npm_audit':
-        case 'specship_yolo_gradle_run':
-        case 'specship_yolo_mvn_test':
-        case 'specship_yolo_gradle_test':
-        case 'specship_yolo_npm_install':
-        case 'specship_yolo_toolchain':
+        case 'specship_god_node_run':
+        case 'specship_god_npx_run':
+        case 'specship_god_npm_run':
+        case 'specship_god_npm_test':
+        case 'specship_god_npm_scripts':
+        case 'specship_god_mvn_run':
+        case 'specship_god_npm_view':
+        case 'specship_god_npm_config_get':
+        case 'specship_god_npm_explain':
+        case 'specship_god_npm_ls':
+        case 'specship_god_npm_outdated':
+        case 'specship_god_npm_audit':
+        case 'specship_god_gradle_run':
+        case 'specship_god_mvn_test':
+        case 'specship_god_gradle_test':
+        case 'specship_god_npm_install':
+        case 'specship_god_toolchain':
           return await handleBuildTool(toolName, args, this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd());
-        // Yolo service tools (SVC-DOC): start, stop and call local services.
-        case 'specship_yolo_service_detect':
-        case 'specship_yolo_service_start':
-        case 'specship_yolo_service_stop':
-        case 'specship_yolo_service_restart':
-        case 'specship_yolo_service_status':
-        case 'specship_yolo_service_logs':
-        case 'specship_yolo_http_request':
-        case 'specship_yolo_proxy_check':
-        case 'specship_yolo_docker_status':
-        case 'specship_yolo_docker_logs':
-        case 'specship_yolo_docker_compose':
-        case 'specship_yolo_bundle_size':
-        case 'specship_yolo_visual_diff':
-        case 'specship_yolo_port_info':
+        // God service tools (SVC-DOC): start, stop and call local services.
+        case 'specship_god_service_detect':
+        case 'specship_god_service_start':
+        case 'specship_god_service_stop':
+        case 'specship_god_service_restart':
+        case 'specship_god_service_status':
+        case 'specship_god_service_logs':
+        case 'specship_god_http_request':
+        case 'specship_god_proxy_check':
+        case 'specship_god_docker_status':
+        case 'specship_god_docker_logs':
+        case 'specship_god_docker_compose':
+        case 'specship_god_bundle_size':
+        case 'specship_god_visual_diff':
+        case 'specship_god_port_info':
           return await handleServiceTool(toolName, args, this.cg?.getProjectRoot() ?? this.defaultProjectHint ?? process.cwd());
         // SpecShip CLI tools (CLITOOLS-DOC): run the real CLI as a child process.
         case 'specship_help':
@@ -1784,6 +1787,13 @@ export class ToolHandler {
           });
         }
         default:
+          // The action tools were named `specship_yolo_*` until 2026-12-30
+          // (REQ-SHELL-014). A caller working from an old note or policy gets
+          // the new name, not a bare "unknown tool".
+          if (toolName.startsWith(RENAMED_TOOL_PREFIX.from)) {
+            const renamed = RENAMED_TOOL_PREFIX.to + toolName.slice(RENAMED_TOOL_PREFIX.from.length);
+            return this.errorResult(`${toolName} was renamed: call ${renamed} with the same arguments.`);
+          }
           return this.errorResult(`Unknown tool: ${toolName}`);
       }
       const withWorktree = this.withWorktreeNotice(result, args.projectPath as string | undefined);

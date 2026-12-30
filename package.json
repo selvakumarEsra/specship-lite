@@ -11,10 +11,7 @@
     "dist",
     "!dist/**/*.map",
     "README.md",
-    "commands",
-    "agents",
     "gemini-extension",
-    "skills",
     "selectors.json",
     "nexus-tooling.json"
   ],

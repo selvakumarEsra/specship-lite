@@ -250,7 +250,7 @@ describe('workflow docs-audit fixes', () => {
     it('REQ-AUDFIX-003.A4: bundled revising gates target the expected nodes', () => {
       const expected: Record<string, Record<string, string>> = {
         'spec-implement': { approve_plan: 'plan' },
-        'spec-author': { gap_review: 'draft', finalize: 'incorporate' },
+        'spec-author': { gap_review: 'intent', finalize: 'apply_review' },
       };
       for (const [name, gates] of Object.entries(expected)) {
         const bw = bundledDefaults.find((b) => b.name === name)!;

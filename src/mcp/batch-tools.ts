@@ -75,7 +75,7 @@ export const BATCH_TOOL_DEFINITIONS: ToolDefinition[] = [
     name: 'specship_steps',
     description:
       'Run several SpecShip tool calls in order in ONE call (one approval): e.g. specship_edit, then ' +
-      'specship_yolo_npm_run {script: "test"}, then specship_yolo_git_status. Each step keeps its own checks and refusals. ' +
+      'specship_god_npm_run {script: "test"}, then specship_god_git_status. Each step keeps its own checks and refusals. ' +
       `Stops at the first failed step unless continue_on_failure is true. Up to ${STEPS_MAX} steps.`,
     inputSchema: {
       type: 'object',

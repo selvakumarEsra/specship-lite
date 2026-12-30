@@ -342,7 +342,7 @@ export async function runLocalHandshakeProxy(deps: LocalHandshakeDeps): Promise<
     daemonSocket = null;
     try { socket.destroy(); } catch { /* ignore */ }
     // The lost daemon will never answer these; never re-send them, since a
-    // yolo tool may already have started a service or made a commit.
+    // god tool may already have started a service or made a commit.
     for (const id of inFlight.values()) {
       writeClient({ jsonrpc: '2.0', id, error: { code: -32603, message: DAEMON_LOST_MESSAGE } });
     }

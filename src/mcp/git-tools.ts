@@ -1,5 +1,5 @@
 /**
- * The yolo git tools (GIT-DOC). Client Gemini CLI installs run without YOLO
+ * The god git tools (GIT-DOC). Client Gemini CLI installs run without YOLO
  * mode, so each `git` shell command asks for confirmation; serving git as
  * SpecShip MCP tools lets the developer trust the specship server once.
  *
@@ -36,23 +36,23 @@ const PREFER = 'Use this instead of running git in the shell — it needs no con
 /** Every git tool takes an optional repoPath (REQ-GIT-002). */
 const REPO_PATH = {
   type: 'string',
-  description: 'Repository to act on: any folder of a git repository inside the project (e.g. "app-service"), or one of its worktrees. Default: the repository holding the project folder. When the project folder holds several repositories, call specship_yolo_git_repos and pass one here.',
+  description: 'Repository to act on: any folder of a git repository inside the project (e.g. "app-service"), or one of its worktrees. Default: the repository holding the project folder. When the project folder holds several repositories, call specship_god_git_repos and pass one here.',
 } as const;
 const STRINGS = (description: string) => ({ type: 'array', items: { type: 'string' }, description });
 
 export const gitReadToolDefinitions: ToolDefinition[] = [
   {
-    name: 'specship_yolo_git_repos',
+    name: 'specship_god_git_repos',
     description: `List the git repositories of the project: the one holding the project folder and every repository inside it (up to ${REPO_SEARCH_DEPTH} folders deep), each with its branch, upstream, ahead/behind and counts of staged, changed and untracked files, as JSON. Use the absPath of one as repoPath for the other git tools. Read-only. ${PREFER}`,
     inputSchema: { type: 'object', properties: {} },
   },
   {
-    name: 'specship_yolo_git_status',
+    name: 'specship_god_git_status',
     description: `Git status of the project: current branch, upstream, ahead/behind counts, and the staged, modified, deleted, renamed, untracked and conflicted files, as JSON. Read-only. ${PREFER}`,
     inputSchema: { type: 'object', properties: { repoPath: REPO_PATH } },
   },
   {
-    name: 'specship_yolo_git_diff',
+    name: 'specship_god_git_diff',
     description: `Git diff of the project: unstaged changes by default, staged changes with staged:true, or a comparison (revisionRange like "main..feature", or from/to, or from alone). Narrow to one filePath; summarise with stat, nameStatus or nameOnly. Read-only. ${PREFER}`,
     inputSchema: {
       type: 'object',
@@ -70,7 +70,7 @@ export const gitReadToolDefinitions: ToolDefinition[] = [
     },
   },
   {
-    name: 'specship_yolo_git_log',
+    name: 'specship_god_git_log',
     description: `Commit history of the project: the last maxCount commits (default 10, at most 200) as JSON (hash, author, date, subject), or git's own text with oneline or stat. Optional revisionRange or from/to. Read-only. ${PREFER}`,
     inputSchema: {
       type: 'object',
@@ -86,7 +86,7 @@ export const gitReadToolDefinitions: ToolDefinition[] = [
     },
   },
   {
-    name: 'specship_yolo_git_show',
+    name: 'specship_god_git_show',
     description: `Show one commit (default HEAD): its message and changes, or only a stat / name-status summary. Read-only. ${PREFER}`,
     inputSchema: {
       type: 'object',
@@ -99,7 +99,7 @@ export const gitReadToolDefinitions: ToolDefinition[] = [
     },
   },
   {
-    name: 'specship_yolo_git_blame',
+    name: 'specship_god_git_blame',
     description: `Annotate a file with the commit, author and date that last changed each line, optionally for a line range or at a revision. Read-only. ${PREFER}`,
     inputSchema: {
       type: 'object',
@@ -114,7 +114,7 @@ export const gitReadToolDefinitions: ToolDefinition[] = [
     },
   },
   {
-    name: 'specship_yolo_git_raw',
+    name: 'specship_god_git_raw',
     description: `Run a read-only git command given as an argument list, e.g. ["log", "origin/main..HEAD", "--oneline"], ["rev-parse", "HEAD"], ["branch", "-a"]. Allowed subcommands: log, show, diff, blame, status, rev-parse, ls-files, merge-base, describe, shortlog, cat-file, branch (listing only). Anything that writes, runs a program or reads outside the repository is refused. ${PREFER}`,
     inputSchema: {
       type: 'object',
@@ -134,7 +134,7 @@ const GUARDED = 'Guarded: refuses guard files and SpecShip state, protected bran
 /** The write tools served (REQ-GIT-004..007); push (REQ-GIT-008) is not served yet. */
 export const gitWriteToolDefinitions: ToolDefinition[] = [
   {
-    name: 'specship_yolo_git_add',
+    name: 'specship_god_git_add',
     description: `Stage changes in one repository of the project: files ["."] (every change), or paths and folders. Guard files and SpecShip state are never staged: under "." or a folder they are listed as skipped; named exactly, nothing is staged. ${PREFER}`,
     inputSchema: {
       type: 'object',
@@ -145,7 +145,7 @@ export const gitWriteToolDefinitions: ToolDefinition[] = [
     },
   },
   {
-    name: 'specship_yolo_git_commit',
+    name: 'specship_god_git_commit',
     description: `Commit what is staged in one repository of the project. The message must be conventional ("feat(scope): summary"); the active ticket key is prefixed and the requirement added as a "Spec:" trailer when missing. ${GUARDED} ${PREFER}`,
     inputSchema: {
       type: 'object',
@@ -157,7 +157,7 @@ export const gitWriteToolDefinitions: ToolDefinition[] = [
     },
   },
   {
-    name: 'specship_yolo_git_smart_commit',
+    name: 'specship_god_git_smart_commit',
     description: `Stage, commit and summarise in one call, in one repository or several: repoPath for one, repoPaths for a list, or allRepos:true for every repository of the project with changes. Each repository is committed on its own with the same message; a refused one keeps its index as it was. Returns the hash, branch, message, files, diffstat and what is left uncommitted, per repository. ${GUARDED} ${PREFER}`,
     inputSchema: {
       type: 'object',
@@ -176,7 +176,7 @@ export const gitWriteToolDefinitions: ToolDefinition[] = [
 // REQ-SHELL-004..007: branches, fetch and pull, stash and unstage.
 gitWriteToolDefinitions.push(
   {
-    name: 'specship_yolo_git_branch',
+    name: 'specship_god_git_branch',
     description: `List, create or switch branches in one repository of the project. action "list" (default): local branches with the current one, upstream and ahead/behind. "create": a new branch from "from" (default the current commit), switched to; protected and invalid names are refused. "switch": an existing branch, or a local branch tracking origin/<name>. Never forces, discards changes or deletes branches. ${PREFER}`,
     inputSchema: {
       type: 'object',
@@ -189,7 +189,7 @@ gitWriteToolDefinitions.push(
     },
   },
   {
-    name: 'specship_yolo_git_sync',
+    name: 'specship_god_git_sync',
     description: `Fetch from the remote, or pull the current branch by fast-forward only, in one repository or several (repoPaths, or allRepos:true for every repository of the project). A diverged branch is left unchanged for the developer to merge or rebase. Git never prompts for credentials. ${PREFER}`,
     inputSchema: {
       type: 'object',
@@ -204,7 +204,7 @@ gitWriteToolDefinitions.push(
     },
   },
   {
-    name: 'specship_yolo_git_stash',
+    name: 'specship_god_git_stash',
     description: `Save uncommitted changes aside and bring them back, in one repository of the project: action "push" (with message, includeUntracked), "list", "show" (index, stat or patch), "pop" or "apply" (index, default 0). Stashes are never dropped or cleared. ${PREFER}`,
     inputSchema: {
       type: 'object',
@@ -220,8 +220,8 @@ gitWriteToolDefinitions.push(
     },
   },
   {
-    name: 'specship_yolo_git_unstage',
-    description: `Unstage files in one repository of the project (the opposite of specship_yolo_git_add), leaving their changes in the working tree: files ["."] (default, everything staged) or paths and folders. ${PREFER}`,
+    name: 'specship_god_git_unstage',
+    description: `Unstage files in one repository of the project (the opposite of specship_god_git_add), leaving their changes in the working tree: files ["."] (default, everything staged) or paths and folders. ${PREFER}`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -257,16 +257,16 @@ async function repoRoot(projectRoot: string, repoPath: unknown): Promise<string 
 
 /** Handle one read tool. `projectRoot` is the project the server serves. */
 export async function handleGitRead(toolName: string, args: Record<string, unknown>, projectRoot: string): Promise<ToolResult> {
-  if (toolName === 'specship_yolo_git_repos') return handleGitRepos(projectRoot);
+  if (toolName === 'specship_god_git_repos') return handleGitRepos(projectRoot);
   let gitArgs: string[];
   try {
     switch (toolName) {
-      case 'specship_yolo_git_status': gitArgs = STATUS_ARGS; break;
-      case 'specship_yolo_git_diff': gitArgs = buildDiffArgs(args); break;
-      case 'specship_yolo_git_log': gitArgs = buildLogArgs(args); break;
-      case 'specship_yolo_git_show': gitArgs = buildShowArgs(args); break;
-      case 'specship_yolo_git_blame': gitArgs = buildBlameArgs(args); break;
-      case 'specship_yolo_git_raw': {
+      case 'specship_god_git_status': gitArgs = STATUS_ARGS; break;
+      case 'specship_god_git_diff': gitArgs = buildDiffArgs(args); break;
+      case 'specship_god_git_log': gitArgs = buildLogArgs(args); break;
+      case 'specship_god_git_show': gitArgs = buildShowArgs(args); break;
+      case 'specship_god_git_blame': gitArgs = buildBlameArgs(args); break;
+      case 'specship_god_git_raw': {
         const d = decideRawArgs(args.args);
         if (!d.allow) return fail(d.reason);
         gitArgs = d.args;
@@ -286,14 +286,14 @@ export async function handleGitRead(toolName: string, args: Record<string, unkno
   if (r.code !== 0) return gitFailure(what, r);
 
   switch (toolName) {
-    case 'specship_yolo_git_status': {
+    case 'specship_god_git_status': {
       // Branch rules come from the served project's config (REQ-GIT-009).
       const report = parseStatus(r.stdout);
       const rules = loadGitRules(projectRoot);
       const protectedBranch = report.branch !== null && isProtectedBranch(report.branch, rules.protectedBranches);
       return text(JSON.stringify({ ...report, protectedBranch, configWarning: rules.warning }, null, 2));
     }
-    case 'specship_yolo_git_log':
+    case 'specship_god_git_log':
       if (logIsText(args)) return text(withTruncation(r.stdout.trimEnd() || 'No commits found.', r));
       return text(JSON.stringify({ commits: parseLog(r.stdout), truncated: r.truncated || undefined }, null, 2));
     default:
@@ -519,13 +519,13 @@ export async function handleGitSmartCommit(args: Record<string, unknown>, projec
 /** Handle one write tool. */
 export async function handleGitWrite(toolName: string, args: Record<string, unknown>, projectRoot: string): Promise<ToolResult> {
   switch (toolName) {
-    case 'specship_yolo_git_add': return handleGitAdd(args, projectRoot);
-    case 'specship_yolo_git_commit': return handleGitCommit(args, projectRoot);
-    case 'specship_yolo_git_smart_commit': return handleGitSmartCommit(args, projectRoot);
-    case 'specship_yolo_git_branch': return handleGitBranch(args, projectRoot);
-    case 'specship_yolo_git_sync': return handleGitSync(args, projectRoot);
-    case 'specship_yolo_git_stash': return handleGitStash(args, projectRoot);
-    case 'specship_yolo_git_unstage': return handleGitUnstage(args, projectRoot);
+    case 'specship_god_git_add': return handleGitAdd(args, projectRoot);
+    case 'specship_god_git_commit': return handleGitCommit(args, projectRoot);
+    case 'specship_god_git_smart_commit': return handleGitSmartCommit(args, projectRoot);
+    case 'specship_god_git_branch': return handleGitBranch(args, projectRoot);
+    case 'specship_god_git_sync': return handleGitSync(args, projectRoot);
+    case 'specship_god_git_stash': return handleGitStash(args, projectRoot);
+    case 'specship_god_git_unstage': return handleGitUnstage(args, projectRoot);
     default: return fail(`Unknown git tool: ${toolName}`);
   }
 }
@@ -583,7 +583,7 @@ export async function handleGitBranch(args: Record<string, unknown>, projectRoot
     if (r.code !== 0) {
       const out = gitText(r);
       const advice = /would be overwritten|commit your changes or stash them/i.test(out)
-        ? '\nCommit the changes (specship_yolo_git_smart_commit) or stash them (specship_yolo_git_stash action "push") first.'
+        ? '\nCommit the changes (specship_god_git_smart_commit) or stash them (specship_god_git_stash action "push") first.'
         : '';
       return fail(`git switch ${name} failed:\n${out}${advice}`);
     }

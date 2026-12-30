@@ -1,5 +1,5 @@
 /**
- * What the yolo build tools may do (BUILD-DOC). Every decision here is pure
+ * What the god build tools may do (BUILD-DOC). Every decision here is pure
  * or reads only the files it names, so each rule can be tested on its own.
  *
  * - Scope (REQ-BUILD-001): the project, its worktrees, or a folder inside one.
@@ -311,7 +311,7 @@ export function decideGradleTasks(tasks: unknown): Decision {
     if (GRADLE_REFUSED_OPTIONS.has(opt)) return refuse(`"${t}" keeps Gradle running, uploads a build scan or runs an init script.`);
     if (!t.startsWith('-')) {
       const name = t.split(':').filter(Boolean).pop() ?? t;
-      if (GRADLE_REFUSED_TASK.test(name)) return refuse(`"${t}" publishes, starts a server or changes the Gradle setup; start the app with specship_yolo_service_start.`);
+      if (GRADLE_REFUSED_TASK.test(name)) return refuse(`"${t}" publishes, starts a server or changes the Gradle setup; start the app with specship_god_service_start.`);
     }
   }
   const plain = list.some((t) => t.startsWith('--console'));

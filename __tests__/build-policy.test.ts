@@ -1,5 +1,5 @@
 /**
- * BUILD-DOC — the pure rules of the yolo build tools (src/build/policy.ts,
+ * BUILD-DOC — the pure rules of the god build tools (src/build/policy.ts,
  * src/exec/run.ts:keepTail): one property per rule plus the examples that need
  * no program to run. The tools themselves run in build-tools.test.ts.
  */

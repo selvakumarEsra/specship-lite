@@ -19,6 +19,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { MarkdownSpecExtractor, parseAcceptanceParentId } from '../extraction/specs/markdown-spec-extractor';
 import { Spec } from '../types';
+import { lintDepth } from '../spec-depth/lint';
 import { parseDeclaredEvidenceKind, EVIDENCE_KINDS } from '../spec-quality/evidence-kind';
 import { parseEnforcedRules } from '../knowledge/enforce';
 import { checkVersionClaims, findVersionClaimInSource, formatVersionClaim } from './version-claims';
@@ -62,6 +63,24 @@ export type LintCode =
   | 'prop_kind_unknown'
   | 'prop_uncovered_invariant'
   | 'prop_duplicate'
+  // the depth contract (DEPTH-DOC) — see src/spec-depth/lint.ts
+  | 'depth_declaration_invalid'
+  | 'depth_intent_missing'
+  | 'depth_rules_missing'
+  | 'depth_data_missing'
+  | 'depth_data_unbounded'
+  | 'depth_examples_missing'
+  | 'depth_example_malformed'
+  | 'depth_rule_uncovered'
+  | 'depth_criterion_unanchored'
+  | 'depth_unknown_rule'
+  | 'depth_vague_wording'
+  | 'depth_open_marker'
+  | 'depth_example_no_value'
+  | 'depth_boundary_uncovered'
+  | 'depth_no_failure_case'
+  | 'depth_criterion_no_value'
+  | 'spec_depth_undeclared'
   // warnings
   | 'spec_no_negative_case'
   | 'spec_missing_non_goals'
@@ -84,6 +103,18 @@ export interface LintFinding {
   /** The spec id the finding is about, when it has one. */
   specId?: string;
   message: string;
+  /** How to fix the finding (REQ-DEPTH-004). */
+  hint?: string;
+  /** What to ask the developer when the fix needs information the spec does not hold. */
+  question?: string;
+}
+
+/** A file's standing against the depth contract (REQ-DEPTH-004). */
+export interface DepthSummary {
+  /** The frontmatter `depth` declaration. */
+  declared: 'full' | 'legacy' | 'none' | 'invalid';
+  /** The share of depth checks its requirements pass, 0..100. */
+  score: number;
 }
 
 export interface LintFileReport {
@@ -93,6 +124,8 @@ export interface LintFileReport {
   warningCount: number;
   /** Advisory link suggestions (REQ-LINKACC-010) — never part of the exit code. */
   suggestionCount: number;
+  /** Present for a spec file with at least one requirement (REQ-DEPTH-004.A3). */
+  depth?: DepthSummary;
 }
 
 export interface LintReport {
@@ -104,6 +137,8 @@ export interface LintReport {
   suggestionCount: number;
   /** The exit-code predicate (A3): errors fail, warnings alone do not. */
   hasErrors: boolean;
+  /** Each distinct question the findings carry, in finding order (REQ-DEPTH-004.A2). */
+  questions: string[];
 }
 
 /**
@@ -442,6 +477,10 @@ export function lintSpecSource(
   //     and ledger rules run only when the caller supplies their context.
   for (const f of lintProperties(result, source, propertyContext)) add(f);
 
+  // 7c. The depth contract (DEPTH-DOC): intent, rules, data and examples per
+  //     requirement, traced to the criteria. Errors only under `depth: full`.
+  for (const f of lintDepth(result, source).findings) add(f);
+
   // 8. Document-level signals the review checklist asks for (A2, warnings).
   //    Only meaningful for a file that actually declares requirements.
   if (requirements.length > 0) {
@@ -648,12 +687,14 @@ export function lintSpecs(paths: string[], options: LintOptions = {}): LintRepor
         : lintSpecSource(rel, source, propertyContext);
     recordDeclarations(rel, source);
     lintedSources.push({ rel, source });
+    const depth = depthSummary(rel, source);
     files.push({
       filePath: rel,
       findings,
       errorCount: findings.filter((f) => f.severity === 'error').length,
       warningCount: findings.filter((f) => f.severity === 'warning').length,
       suggestionCount: 0,
+      ...(depth ? { depth } : {}),
     });
   }
 
@@ -735,6 +776,12 @@ export function lintSpecs(paths: string[], options: LintOptions = {}): LintRepor
   const errorCount = files.reduce((n, f) => n + f.errorCount, 0);
   const warningCount = files.reduce((n, f) => n + f.warningCount, 0);
   const suggestionCount = files.reduce((n, f) => n + f.suggestionCount, 0);
+  const questions: string[] = [];
+  for (const file of files) {
+    for (const f of file.findings) {
+      if (f.question && !questions.includes(f.question)) questions.push(f.question);
+    }
+  }
   return {
     files,
     filesChecked: files.length,
@@ -742,7 +789,20 @@ export function lintSpecs(paths: string[], options: LintOptions = {}): LintRepor
     warningCount,
     suggestionCount,
     hasErrors: errorCount > 0,
+    questions,
   };
+}
+
+/** A spec file's depth declaration and score; null for a non-spec file or one with no requirement. */
+export function depthSummary(filePath: string, source: string): DepthSummary | null {
+  if (isNonSpecArtifact(filePath) || isDomainFile(filePath)) return null;
+  let report: ReturnType<typeof lintDepth>;
+  try {
+    report = lintDepth(new MarkdownSpecExtractor(filePath, source).extract(), source);
+  } catch {
+    return null;
+  }
+  return report.score === null ? null : { declared: report.declaration.kind, score: report.score };
 }
 
 /**
@@ -753,13 +813,21 @@ export function lintSpecs(paths: string[], options: LintOptions = {}): LintRepor
 export function formatLintReport(report: LintReport): string {
   const out: string[] = [];
   for (const file of report.files) {
-    if (file.findings.length === 0) continue;
+    const scoreLine = file.depth ? `  depth score ${file.depth.score}${file.depth.declared === 'full' ? '' : ` (depth: ${file.depth.declared === 'none' ? 'not declared' : file.depth.declared})`}` : null;
+    if (file.findings.length === 0) {
+      // A clean file is only listed when it is held to the depth contract.
+      if (scoreLine && file.depth?.declared === 'full') out.push(file.filePath, scoreLine, '');
+      continue;
+    }
     out.push(file.filePath);
+    if (scoreLine) out.push(scoreLine);
     const suggestions = file.findings.filter((f) => f.severity === 'suggestion');
     for (const f of file.findings) {
       if (f.severity === 'suggestion') continue;
       const where = f.line !== undefined ? `:${f.line}` : '';
       out.push(`  ${f.severity === 'error' ? 'error' : 'warn '} ${f.code}${where} — ${f.message}`);
+      if (f.hint) out.push(`        fix: ${f.hint}`);
+      if (f.question) out.push(`        ask: ${f.question}`);
     }
     if (suggestions.length > 0) {
       out.push('  Suggested links');

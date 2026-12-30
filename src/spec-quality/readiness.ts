@@ -24,6 +24,8 @@ import { MarkdownSpecExtractor } from '../extraction/specs/markdown-spec-extract
 import { propertyPlan, type PropertyPlanLine } from '../properties/plan';
 import { requirementWaiver } from '../properties/lint';
 import type { PropertyCodeView } from '../properties/code-view';
+import { requirementDepth } from '../spec-depth/parse';
+import { deriveCases, formatCases, type TestCase } from '../spec-depth/cases';
 
 /** UI source files — same rule the behaviour surface uses for Playwright targets. */
 const UI_FILE = /\.(tsx|jsx|vue|svelte|astro)$/i;
@@ -47,6 +49,8 @@ export interface ReadinessResult {
   properties: PropertyPlanLine[];
   /** The waiver's reason when the requirement waives properties (REQ-PROP-009.A4). */
   propertyWaiver?: string;
+  /** The cases to test, from the requirement's Examples and Data (REQ-DEPTH-006). */
+  cases: TestCase[];
 }
 
 export interface ReadinessInput {
@@ -61,6 +65,8 @@ export interface ReadinessInput {
   properties?: Spec[];
   /** The reason of the waiver covering the requirement, when it waives properties. */
   propertyWaiver?: string | null;
+  /** The cases derived from the requirement's depth sections (REQ-DEPTH-006). */
+  cases?: TestCase[];
 }
 
 /** Criterion bullet text as stored by the extractor (title, falling back to body). */
@@ -88,7 +94,7 @@ export function assessReadiness(input: ReadinessInput): ReadinessResult {
   const reasons: string[] = [];
 
   if (!requirement) {
-    return { requirementId, ready: false, reasons: [`no spec with id ${requirementId}`], plan: [], properties: [] };
+    return { requirementId, ready: false, reasons: [`no spec with id ${requirementId}`], plan: [], properties: [], cases: [] };
   }
 
   const lintErrors = lintFindings.filter((f) => f.severity === 'error');
@@ -114,7 +120,7 @@ export function assessReadiness(input: ReadinessInput): ReadinessResult {
   }));
 
   const properties = propertyPlan(input.properties ?? []);
-  const result: ReadinessResult = { requirementId, ready: reasons.length === 0, reasons, plan, properties };
+  const result: ReadinessResult = { requirementId, ready: reasons.length === 0, reasons, plan, properties, cases: input.cases ?? [] };
   if (properties.length === 0 && input.propertyWaiver) result.propertyWaiver = input.propertyWaiver;
   return result;
 }
@@ -142,6 +148,7 @@ export function formatEvidencePlan(result: ReadinessResult): string {
     } else if (result.propertyWaiver) {
       lines.push(`Properties: none — waived: ${result.propertyWaiver}`);
     }
+    lines.push(...formatCases(result.cases));
   } else {
     lines.push(`READY=no ${result.requirementId}`);
     for (const r of result.reasons) lines.push(`- ${r}`);
@@ -175,6 +182,7 @@ export function assessReadinessFromIndex(
     .filter((l) => l.kind === 'implements');
   let lintFindings: LintFinding[] = [];
   let propertyWaiver: string | null = null;
+  let cases: TestCase[] = [];
   const abs = path.isAbsolute(requirement.sourcePath)
     ? requirement.sourcePath
     : path.join(projectRoot, requirement.sourcePath);
@@ -183,6 +191,7 @@ export function assessReadinessFromIndex(
     lintFindings = lintSpecSource(requirement.sourcePath, source, { projectRoot, codeView });
     const parsed = new MarkdownSpecExtractor(requirement.sourcePath, source).extract();
     propertyWaiver = requirementWaiver(parsed, source, requirementId)?.reason || null;
+    cases = deriveCases(requirementId, requirementDepth(parsed, source, requirementId));
   } catch (err) {
     lintFindings = [
       {
@@ -197,7 +206,7 @@ export function assessReadinessFromIndex(
   // sibling requirement's lint error must not block an unrelated implement.
   const ownIds = new Set([requirementId, ...criteria.map((c) => c.id), ...properties.map((p) => p.id)]);
   lintFindings = lintFindings.filter((f) => !f.specId || ownIds.has(f.specId));
-  return assessReadiness({ requirementId, requirement, criteria, implementsLinks, lintFindings, properties, propertyWaiver });
+  return assessReadiness({ requirementId, requirement, criteria, implementsLinks, lintFindings, properties, propertyWaiver, cases });
 }
 
 const ID_MARKER = /^<!--\s*id:\s*([A-Za-z0-9._-]+)\s*-->\s*$/;
@@ -269,6 +278,7 @@ export function assessReadinessFromFile(
     lintFindings,
     properties,
     propertyWaiver: requirementWaiver(parsed, source, requirementId)?.reason || null,
+    cases: deriveCases(requirementId, requirementDepth(parsed, source, requirementId)),
   });
 }
 

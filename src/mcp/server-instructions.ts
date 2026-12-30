@@ -102,7 +102,7 @@ const BATCH_SECTION = [
   '',
   '1. **Plan:** one `specship_explore` call to find the code; one `specship_read` call with every file the change needs (whole files, up to 30); then write the plan.',
   '2. **Act:** one `specship_edit` call with all the edits, across files. It is checked in full and writes all or nothing.',
-  '3. **Verify:** one `specship_steps` call: build, tests, `specship_yolo_git_status`, in order.',
+  '3. **Verify:** one `specship_steps` call: build, tests, `specship_god_git_status`, in order.',
   '4. **Fix:** on a failure, one edit batch and one step batch per round — or one `specship_steps` whose first step is the `specship_edit`.',
   '',
   'Never read or edit one file per call: single-file reads and edits inside the project are redirected to these tools. Group related commands; stay in the same session instead of starting a new one.',
@@ -141,6 +141,7 @@ typically one to a few calls; a grep/read exploration is dozens.
 - **"Is this code healthy / does it violate our architecture rules?"** → \`specship_health\` (coupling + oversized symbols + god-files + cycles + dead-code candidates, and architecture-fitness violations; narrow with \`checks: ["maintainability"]\` or \`["fitness"]\`)
 - **User mentions a spec ID or requirement (e.g. "REQ-AUTH-005", "the rate-limit requirement")** → \`specship_spec\` FIRST. Returns spec body + parent/siblings + linked code with state (verified / drifted / orphaned) — more than ${v.readingTheSpecFile} alone. If domain facts (ubiquitous-language terms, business rules) are linked to the spec, they come back inline under "Domain facts" — no separate tool. Then jump into linked code via \`specship_node\`.
 - **User describes a change without naming a spec (a bug, an error, a one-line enhancement) and you need to find which existing spec it belongs to** → \`specship_spec\` with a free-text \`query\`. Returns scored, ranked candidate specs (id, title, kind, snippet) over the spec index — use it to route the change to the right requirement before authoring a new doc. (No \`query\`/\`spec_id\` → the lifecycle funnel; add \`list: true\` for a flat inventory of every requirement's single rolled-up status + per-status totals, or \`ideas: true\` for the ideas review view — the idea-state briefs with age since capture + labels, closing with the promotion hand-off.)
+- **After you write or change a spec file under specs/** → \`specship_lint\` on that file. Each finding says how to fix it: apply its \`hint\`, ask the developer its \`question\` when it has one, and lint again until there are 0 errors. A new spec declares \`depth: full\` (intent, rules, data and examples for every requirement).
 - **Authoring end-to-end tests for a requirement** → \`specship_spec\` with \`spec_id\` + \`behaviour_surface: true\`. Returns the requirement's linked code plus the surrounding routes / components / handlers grouped into a UI tier (Playwright targets) and a backend/batch tier (API/job targets) — the flow map to write tests from.
 - **After editing code in response to a spec** → call \`specship_link_assert\` before reporting done. Idempotent. Supersedes the \`// @implements REQ-X\` comment backstop (which the extractor catches on its own). The target is validated against the graph — an unresolvable \`file:symbol\` is refused with near-miss suggestions, so re-call it with a real target rather than assuming it recorded.
 - **After running verification (tests) against a spec link** → \`specship_link_verify\` with \`result: "pass" | "fail"\` so the link moves from \`implemented\` to \`verified\` (or \`broken\`). Pass the test name(s) you ran as \`evidence\` (and a \`reason\`) — they're persisted with a timestamp as the audit trail for the claim. Promotion to \`verified\` needs test evidence declared IN A FILE (a \`verifies:\` block in the spec, an \`@verifies REQ-X\` comment on the test, or the spec id inside an \`it()\` title in a test file); an asserted \`tests\` link does not count, and neither does a \`tests\` link pointing outside a test file. For a whole test run, \`specship verify --report <vitest-json>\` moves every matching link from the report itself — deterministic, and it records the run as the evidence.
@@ -217,6 +218,7 @@ ${v.sweepTools} sweep. One call is usually the whole answer.
 - The full body of one named symbol, including every overload of an ambiguous name → \`specship_node\` with \`includeCode\`.
 - Is the index ready / which specship is running → \`specship_status\`.
 - The user names a spec or requirement (e.g. REQ-AUTH-005) → \`specship_spec\`.
+- After you write or change a spec file under specs/ → \`specship_lint\` on that file; apply the \`hint\` of each finding, ask the developer each \`question\`, and lint again until there are 0 errors.
 - After you edit code for a spec → \`specship_link_assert\` before reporting done.
 
 ## Rule 3 — anti-patterns

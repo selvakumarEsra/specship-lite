@@ -1,5 +1,5 @@
 /**
- * The yolo service tools (SVC-DOC). Client Gemini CLI installs run without
+ * The god service tools (SVC-DOC). Client Gemini CLI installs run without
  * YOLO mode, so starting a backend or frontend, calling it, or reading a
  * container's logs asks for confirmation each time; serving these as SpecShip
  * MCP tools lets the developer trust the specship server once.
@@ -35,17 +35,17 @@ const PROJECT_PATH = {
   type: 'string',
   description: 'Folder to act in: the project root (default), one of its git worktrees, or a folder inside either. Absolute or relative to the project root.',
 } as const;
-const ID = { type: 'string', description: 'A service id from specship_yolo_service_detect, e.g. "backend".' } as const;
+const ID = { type: 'string', description: 'A service id from specship_god_service_detect, e.g. "backend".' } as const;
 
 export const serviceToolDefinitions: ToolDefinition[] = [
   {
-    name: 'specship_yolo_service_detect',
+    name: 'specship_god_service_detect',
     description: `List the runnable services in the project — Spring Boot, Quarkus, Go, Rust, Django, FastAPI, Flask, ASP.NET Core, Node backends, Angular, Next.js, Vite, Create React App — and those declared in specship.config.json, with how each would start: command, port, health address and dependencies. Also checks each one on this machine before you start it (program installed, Java runtime, node_modules, port free, Maven sibling modules installed) and lists the problems with their fix; call it first when a start fails. Writes only SpecShip's own .specship/services-plan.json. ${PREFER}`,
     inputSchema: { type: 'object', properties: { projectPath: PROJECT_PATH } },
   },
   {
-    name: 'specship_yolo_service_start',
-    description: `Start a local service and wait until it is ready, returning its URL, or fail with the end of its log. Pass an id from specship_yolo_service_detect, no id to start the whole stack in dependency order, or your own command (a list of arguments, no shell) with a new id and a port. Services run until stopped or until the SpecShip server exits. A port used by another program is refused. ${RUNS_CODE} ${PREFER}`,
+    name: 'specship_god_service_start',
+    description: `Start a local service and wait until it is ready, returning its URL, or fail with the end of its log. Pass an id from specship_god_service_detect, no id to start the whole stack in dependency order, or your own command (a list of arguments, no shell) with a new id and a port. Services run until stopped or until the SpecShip server exits. A port used by another program is refused. ${RUNS_CODE} ${PREFER}`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -60,27 +60,27 @@ export const serviceToolDefinitions: ToolDefinition[] = [
     },
   },
   {
-    name: 'specship_yolo_service_stop',
+    name: 'specship_god_service_stop',
     description: `Stop a service SpecShip started, and every process it started; no id stops them all, in reverse start order. Never stops a program SpecShip did not start. ${PREFER}`,
     inputSchema: { type: 'object', properties: { id: ID, projectPath: PROJECT_PATH } },
   },
   {
-    name: 'specship_yolo_service_restart',
+    name: 'specship_god_service_restart',
     description: `Stop and start a service again (or the whole stack without an id) and wait until it is ready. ${RUNS_CODE} ${PREFER}`,
     inputSchema: { type: 'object', properties: { id: ID, port: { type: 'number', description: 'Run on this port.' }, projectPath: PROJECT_PATH } },
   },
   {
-    name: 'specship_yolo_service_status',
+    name: 'specship_god_service_status',
     description: `List every known service as running, stopped or crashed, with port, process id and log file. ${PREFER}`,
     inputSchema: { type: 'object', properties: { projectPath: PROJECT_PATH } },
   },
   {
-    name: 'specship_yolo_service_logs',
+    name: 'specship_god_service_logs',
     description: `Return the last lines of a service's log (default 100, at most 2000). ${PREFER}`,
     inputSchema: { type: 'object', properties: { id: ID, lines: { type: 'number', description: 'Lines to return, 1 to 2000 (default 100).' }, projectPath: PROJECT_PATH }, required: ['id'] },
   },
   {
-    name: 'specship_yolo_http_request',
+    name: 'specship_god_http_request',
     description: `Send one HTTP request to a local service (localhost, 127.0.0.1, ::1) or a host the developer allowed in specship.config.json, and return status, headers, time taken and body (JSON when it is JSON, cut at 256 KB). A graphql input sends a GraphQL query as a JSON POST. Redirects are not followed. ${PREFER}`,
     inputSchema: {
       type: 'object',
@@ -96,7 +96,7 @@ export const serviceToolDefinitions: ToolDefinition[] = [
     },
   },
   {
-    name: 'specship_yolo_proxy_check',
+    name: 'specship_god_proxy_check',
     description: `Check a frontend's dev-server proxy (vite.config.* or proxy.conf.json) against the backend port: lists each route targeting localhost and whether its port matches. align: true rewrites only the mismatched port numbers in that file; probe: true sends one request through each route on the running frontend. ${PREFER}`,
     inputSchema: {
       type: 'object',
@@ -110,12 +110,12 @@ export const serviceToolDefinitions: ToolDefinition[] = [
     },
   },
   {
-    name: 'specship_yolo_docker_status',
+    name: 'specship_god_docker_status',
     description: `List Docker containers (running, or all with all: true) with name, image, state, ports and status. Read-only. ${PREFER}`,
     inputSchema: { type: 'object', properties: { all: { type: 'boolean', description: 'Include stopped containers.' } } },
   },
   {
-    name: 'specship_yolo_docker_logs',
+    name: 'specship_god_docker_logs',
     description: `Return the last lines of one Docker container's log (default 100, at most 1000). Read-only. ${PREFER}`,
     inputSchema: {
       type: 'object',
@@ -124,7 +124,7 @@ export const serviceToolDefinitions: ToolDefinition[] = [
     },
   },
   {
-    name: 'specship_yolo_docker_compose',
+    name: 'specship_god_docker_compose',
     description: `Run docker compose up (always detached), down (never removing volumes or images), restart or status for a compose file in the project. ${RUNS_CODE} ${PREFER}`,
     inputSchema: {
       type: 'object',
@@ -137,7 +137,7 @@ export const serviceToolDefinitions: ToolDefinition[] = [
     },
   },
   {
-    name: 'specship_yolo_bundle_size',
+    name: 'specship_god_bundle_size',
     description: `List the ten largest built frontend scripts and styles (dist or build) by gzip size, with totals, marking files over the budget (default 500 KB compressed). Reads files only. ${PREFER}`,
     inputSchema: {
       type: 'object',
@@ -150,7 +150,7 @@ export const serviceToolDefinitions: ToolDefinition[] = [
     },
   },
   {
-    name: 'specship_yolo_visual_diff',
+    name: 'specship_god_visual_diff',
     description: `Compare two PNG screenshots in the project pixel by pixel. Passes when at most threshold percent of pixels differ (default 0.1); otherwise writes a difference image with the differing pixels in red. ${PREFER}`,
     inputSchema: {
       type: 'object',
@@ -169,7 +169,7 @@ export const serviceToolDefinitions: ToolDefinition[] = [
 
 // REQ-SHELL-011: which program holds a port.
 serviceToolDefinitions.push({
-  name: 'specship_yolo_port_info',
+  name: 'specship_god_port_info',
   description: 'Report whether a local port is in use and by which process: its process id, command line, and the service id when SpecShip started it. Replaces netstat -ano | findstr, lsof -i and Get-NetTCPConnection. Read-only; it never stops anything. Use this instead of running it in the shell — it needs no confirmation once SpecShip is trusted.',
   inputSchema: { type: 'object', properties: { port: { type: 'number', description: 'The port, e.g. 8080.' } }, required: ['port'] },
 });
@@ -303,7 +303,7 @@ const startResult = ({ ok, ...rest }: Extract<StartOutcome, { ok: true }>) => re
 
 async function dispatch(toolName: string, args: Record<string, unknown>, ctx: Ctx): Promise<ToolResult> {
   switch (toolName) {
-    case 'specship_yolo_service_detect': {
+    case 'specship_god_service_detect': {
       const { plans } = catalog(ctx);
       const checked = await checkCatalog(ctx);
       return json({
@@ -318,11 +318,11 @@ async function dispatch(toolName: string, args: Record<string, unknown>, ctx: Ct
         save: `To keep these plans in specship.config.json for the team, the developer runs \`specship services save ${ctx.folder}\` in their own terminal (the agent's tools never write that file).`,
       });
     }
-    case 'specship_yolo_service_start':
+    case 'specship_god_service_start':
       return start(args, ctx);
-    case 'specship_yolo_service_stop':
+    case 'specship_god_service_stop':
       return stop(args.id, ctx);
-    case 'specship_yolo_service_restart': {
+    case 'specship_god_service_restart': {
       if (args.id !== undefined && typeof args.id !== 'string') return fail('Refused: id must be a string.');
       const stopped = await stop(args.id, ctx);
       if (stopped.isError && args.id !== undefined && !/not running/.test(stopped.content[0]!.text)) return stopped;
@@ -330,21 +330,21 @@ async function dispatch(toolName: string, args: Record<string, unknown>, ctx: Ct
       started.content.unshift({ type: 'text', text: stopped.content[0]!.text });
       return started;
     }
-    case 'specship_yolo_service_status': {
+    case 'specship_god_service_status': {
       const { plans } = catalog(ctx);
       return json({ services: await serviceStatus(ctx.root, plans) });
     }
-    case 'specship_yolo_service_logs': {
+    case 'specship_god_service_logs': {
       if (typeof args.id !== 'string' || !SERVICE_ID.test(args.id)) return fail('Refused: id must be a service id.');
       const file = logFile(ctx.root, args.id);
       if (!fs.existsSync(file)) return fail(`There is no log for ${args.id}: SpecShip has not started it in ${ctx.root}.`);
       return text(tailLines(file, clampLogLines(args.lines)) || '(the log is empty)');
     }
-    case 'specship_yolo_http_request':
+    case 'specship_god_http_request':
       return httpRequest(args, ctx);
-    case 'specship_yolo_proxy_check':
+    case 'specship_god_proxy_check':
       return proxyCheck(args, ctx);
-    case 'specship_yolo_docker_status': {
+    case 'specship_god_docker_status': {
       const r = await docker(['ps', ...(args.all === true ? ['-a'] : []), '--format', '{{json .}}'], ctx, 15_000);
       if ('error' in r) return fail(r.error);
       const containers = r.stdout.split('\n').filter((l) => l.trim()).map((l) => {
@@ -357,14 +357,14 @@ async function dispatch(toolName: string, args: Record<string, unknown>, ctx: Ct
       });
       return json({ containers });
     }
-    case 'specship_yolo_docker_logs': {
+    case 'specship_god_docker_logs': {
       if (!isContainerName(args.container)) return fail('Refused: container must be a container name or id (letters, digits, _ . -, starting with a letter or digit).');
       const tail = clampDockerTail(args.tail);
       const r = await docker(['logs', '--tail', String(tail), ...(args.timestamps === true ? ['--timestamps'] : []), args.container as string], ctx, 30_000, true);
       if ('error' in r) return fail(r.error);
       return text(r.stdout.trimEnd() || '(no log lines)');
     }
-    case 'specship_yolo_docker_compose': {
+    case 'specship_god_docker_compose': {
       let file: string | undefined;
       if (args.file !== undefined) {
         const p = insidePath(ctx.folder, args.file, 'file');
@@ -381,11 +381,11 @@ async function dispatch(toolName: string, args: Record<string, unknown>, ctx: Ct
       if ('error' in r) return fail(r.error);
       return text(r.stdout.trimEnd() || `docker compose ${args.action as string} finished.`);
     }
-    case 'specship_yolo_port_info':
+    case 'specship_god_port_info':
       return handlePortInfo(args, ctx);
-    case 'specship_yolo_bundle_size':
+    case 'specship_god_bundle_size':
       return bundleSize(args, ctx);
-    case 'specship_yolo_visual_diff':
+    case 'specship_god_visual_diff':
       return visualDiff(args, ctx);
     default:
       return fail(`Unknown service tool: ${toolName}`);
@@ -550,7 +550,7 @@ async function proxyCheck(args: Record<string, unknown>, ctx: Ctx): Promise<Tool
   }
   if (args.probe === true) {
     const fe = frontend!.id ? await runningRecord(ctx.root, frontend!.id) : null;
-    if (!fe) result.probe = 'The frontend is not running under SpecShip; start it with specship_yolo_service_start to probe the routes.';
+    if (!fe) result.probe = 'The frontend is not running under SpecShip; start it with specship_god_service_start to probe the routes.';
     else {
       const probes = [];
       for (const t of targets.filter((x) => x.local && !/[\^$*+?()[\]{}|\\]/.test(x.route))) {

@@ -7,13 +7,28 @@ The user gave you a one-line feature description. Your draft fills in the obviou
 1. Read your draft.
 2. For each category below, ask: "did the user's description or my draft cover this?"
 3. If yes → move on; no question needed.
-4. If no → either ask the user, or insert a `[needs user confirmation]` marker in the draft.
+4. If no → ask the user. Do not guess, and do not leave a marker in the draft: an open point is an open question.
 
-**Limit per round: 3–5 questions.** Don't dump the whole catalog on the user. Pick the ones that matter most for this spec; mark the rest as `[needs review]` and proceed.
+**Limit per message: 7 questions.** Ask the business-intent questions first; they are never skipped. From the other categories pick the ones this feature makes relevant. A question the developer cannot answer yet stays open: say so at the hand-off. Never answer it yourself.
 
 The one exception is **Project invariants** at the end: always walk that section, because a spec that contradicts a house invariant gets rejected at review no matter how well-formed it is.
 
 ## The catalog
+
+### Business intent (always ask what the ticket leaves open)
+
+These fill the `## Intent`, `## Rules`, `## Data` and `## Examples` sections. They are not optional and they are never guessed.
+
+| Q | Fills | Example phrasing |
+|---|---|---|
+| Who uses or starts this? | Intent: actor | "Who does this — a customer, a teller, another system, a nightly job?" |
+| What starts it? | Intent: trigger | "What event starts it?" |
+| What must be true afterwards? | Intent: outcome | "When it has worked, what has changed, in business words?" |
+| What are the rules? | Rules | "List every limit, calculation, condition and permission, with the exact numbers." |
+| What goes in? | Data | "For each input: its type, and its lowest and highest allowed value (or its allowed values, or its length)." |
+| Show me two cases. | Examples | "Give one worked example that succeeds and one that is refused, with real values." |
+| What happens when a rule is broken? | Rules, Examples | "For each rule: the exact error code, message or state when it is broken." |
+| What must it not do? | Intent: out of scope | "What is the nearest thing this must NOT do?" |
 
 ### Identity & ownership
 
@@ -116,12 +131,13 @@ Questions worth asking the user when the surface is ambiguous:
 
 You can't ask every question. Ranking:
 
+0. **Business intent** — the rules, the data and the examples are the spec. **Always ask what is open.**
 1. **Trigger & scope** — without this, the spec has no boundary. **Always confirm.**
 2. **Success path contract** — without this, there's nothing to test. **Always confirm.**
 3. **Project invariants** — cheap to check, and a violation invalidates the spec. **Always walk.**
 4. **Failure modes** — usually 2/3 of the spec body, often skipped by the user's initial description. **Ask if not covered.**
 5. **Owner + priority** — quick to ask, valuable to record. **Ask if not in the description.**
-6. **Edge cases** — pick the 1–2 most likely to be wrong; mark the rest `[needs review]`.
+6. **Edge cases** — ask about the ones a rule or a data range leaves open (empty input, the exact boundary, repeats).
 7. **Persistence, security, observability, compatibility** — ask only what the feature description suggests is relevant. Don't ask "is there a TTL" for a pure-function spec.
 
 ## Example application
@@ -136,8 +152,8 @@ You draft a first pass covering: entry endpoint, success response, email content
 - **TTL** — how long is the link valid?
 - **Rate limiting** — abuse vector if not rate-limited.
 - **Sensitive data** — is the reset link a secret? logged anywhere?
-- Observability — `[needs review]` (low priority for this spec).
-- Compatibility — `[needs review]` (greenfield, no existing version).
+- Observability — not asked (the ticket names no metric or alert).
+- Compatibility — not asked (greenfield, no existing version).
 - Owner — user said "auth team" implicitly via the feature name.
 - Project invariants — no MCP / installer / retrieval / extraction surface touched; nothing to account for.
 
@@ -149,4 +165,4 @@ Your gap-fill round:
 > 3. **Non-existent email** — do we return success anyway (to prevent enumeration), or return 404?
 > 4. **What's in the email** — link only, or also a code? Are there constraints on the link format (custom domain, length)?
 
-That's 4 questions covering the high-impact gaps. The other catalog categories become `[needs review]` markers in the draft.
+That's 4 questions covering the high-impact gaps. Each answer becomes a rule with its value, a data bullet or an example.

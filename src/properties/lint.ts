@@ -72,6 +72,10 @@ export interface PropertyLintContext {
 const INVARIANT_WORDS =
   /\b(never|always|at all times|at most|at least|no more than|no less than|must not exceed|for every|for all|for any)\b/i;
 
+/** An `inputs` field that states no domain: `none`, or a bound left open. */
+const OPEN_INPUTS =
+  /^\s*(none|n\/a|not applicable|tbd|unknown)\b|open question|not (yet )?(specified|defined|decided|known|stated|given)|unspecified|\bpending\b|to be (confirmed|decided|defined|determined|specified|agreed)|<\s*OPEN\b/i;
+
 const NUMERIC_INPUT =
   /\b(int|integer|long|short|decimal|bigdecimal|number|numeric|float|double|amount|count|quantity|price|fee|rate|balance|age|size|percent(age)?|money|total|limit)\b/i;
 const STRING_INPUT = /\b(string|text|name|str|email|iban|bic|description|label|message|chars?|characters|reference|username)\b/i;
@@ -235,6 +239,10 @@ export function lintProperties(
         at('prop_inputs_missing', `${p.id} gives no inputs — state the generator domain with its bounds and preconditions.`);
       } else if (/\bQUESTION\b/.test(f.inputs)) {
         at('prop_inputs_missing', `${p.id} still has an open QUESTION in its inputs — a bound must come from the spec or the developer, not a guess.`);
+      } else if (OPEN_INPUTS.test(f.inputs)) {
+        // "none — bounds pending" is an open question in other words: there is
+        // no domain to generate from (found with Gemini on 2026-12-30).
+        at('prop_inputs_missing', `${p.id} gives no input domain ("${f.inputs.slice(0, 60)}") — a property needs the domain it holds over; ask the developer for the bounds, do not leave them open.`);
       } else {
         const loose = f.inputs.split(';').map((c) => c.trim()).filter((c) => c && unboundedClause(c));
         if (loose.length > 0) {

@@ -25,6 +25,7 @@ const byCode = (findings: LintFinding[], code: string) => findings.filter((f) =>
 const CLEAN = `---
 id: CLEAN-DOC
 properties: none — fixture predates the property contract
+depth: legacy — fixture predates the depth contract
 ---
 <!-- id: CLEAN-DOC -->
 # A clean document

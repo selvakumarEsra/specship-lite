@@ -16,9 +16,12 @@ import type { SpecExtractionResult } from '../extraction/specs/types';
 import type { PropertyKind } from './catalog';
 import { parseTarget, propertyFieldsOf, requirementOwnProse } from './parse';
 import { isTestPath, type CodeSymbol, type PropertyCodeView } from './code-view';
+import { parseDepthSections } from '../spec-depth/parse';
 
 export type SignalSource =
   | 'spec'
+  | 'rule'
+  | 'data'
   | 'domain'
   | 'jira'
   | 'signature'
@@ -355,11 +358,34 @@ export function harvestSignals(slice: RequirementSlice, ctx: HarvestContext = {}
   const raw: Array<Omit<Signal, 'id'>> = [];
   const req = slice.requirement;
   const children = [...slice.criteria, ...slice.properties];
-  const prose = requirementOwnProse(slice.lines, req, children).text
-    .split(/\r?\n/)
+  // The depth sections (DEPTH-DOC, REQ-DEPTH-005) give one signal per rule and
+  // per data field; their lines are left out of the generic number / word scan,
+  // which would otherwise turn every limit into a second, weaker signal.
+  const ownLines = requirementOwnProse(slice.lines, req, children).text.split(/\r?\n/);
+  const depth = parseDepthSections(ownLines);
+  const prose = ownLines
+    .filter((_, i) => !depth.sectionLineIdx.has(i))
     .filter((l) => !/^\s*(implementations|verifies)\s*:/.test(l) && !/^\s*[-*]\s+\S+:\S+\s*$/.test(l) && !/^\s*properties\s*:/i.test(l))
     .join('\n');
   raw.push(...specSignalsFor(req.id, `${req.title}\n${prose}`));
+  for (const r of depth.rules) {
+    raw.push({
+      key: `spec:rule:${req.id}:${r.id}`,
+      source: 'rule',
+      location: req.id,
+      text: `${r.id}: ${r.text}`,
+      suggests: ['invariant', 'total', 'model'],
+    });
+  }
+  for (const f of depth.fields) {
+    raw.push({
+      key: `spec:data:${req.id}:${f.name}`,
+      source: 'data',
+      location: req.id,
+      text: `${f.name}: ${f.type}${f.domain ? `; ${f.domain}` : ''}`,
+      suggests: ['total', 'invariant', 'monotonic'],
+    });
+  }
   for (const c of slice.criteria) raw.push(...specSignalsFor(c.id, c.body ?? c.title));
 
   if (ctx.projectRoot) {

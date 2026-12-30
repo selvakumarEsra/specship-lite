@@ -290,7 +290,7 @@ Tool groups:
 | Group | Tools |
 |---|---|
 | `specship_lookup` | SpecShip MCP read tools |
-| `specship_action` | `specship_yolo_*` |
+| `specship_action` | `specship_god_*` |
 | `builtin_read` | `read_file`, `read_many_files` |
 | `builtin_search` | `grep_search`, `glob`, `list_directory` |
 | `builtin_shell` | `run_shell_command` |
@@ -387,7 +387,7 @@ server emits `specship.tool/1`:
 - outcome: `ok`, `error` or `refused`;
 - error class;
 - response bytes;
-- for `specship_yolo_cmd_run`, the declared command's name.
+- for `specship_god_cmd_run`, the declared command's name.
 
 These events measure tool health (latency, error rate). The retrieval share
 of REQ-DEVPORTAL-012 counts the session's `tool_call` events instead, so no

@@ -34,6 +34,8 @@ export const GOVERNANCE_TIER_COMMANDS = [
  */
 export const SHIPPED_SKILLS = [
   'spec-author/SKILL.md',
+  'spec-author/references/template.md', // the fill-in form (DEPTH-DOC)
+  'spec-author/references/example.md', // one finished spec that scores 100 (DEPTH-DOC)
   'spec-author/references/format.md',
   'spec-author/references/quality-rubric.md',
   'spec-author/references/gap-questions.md',

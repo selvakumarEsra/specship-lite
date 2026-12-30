@@ -1,0 +1,69 @@
+requirement: REQ-DEPTH-004
+criteria:
+  A1: PROPERTY P2
+  A2: EXAMPLE — one fixed file with two requirements
+  A3: PROPERTY P1
+  A4: EXAMPLE — the printed text of two fixed fixtures
+targets:
+  src/spec-depth/lint.ts:depthScore:
+    round-trip: DOES NOT APPLY — no inverse operation
+    idempotence: DOES NOT APPLY — a pure function of its input; nothing is applied twice
+    conservation: DOES NOT APPLY — no total is carried
+    invariant: APPLIES P1
+    metamorphic: DOES NOT APPLY — no known input change with a known output change is specified
+    model: DOES NOT APPLY — the examples A3 and A4 pin the result
+    monotonic: DOES NOT APPLY — the spec states no ordering between inputs and the result
+    total: COVERED BY P1
+    authorization: DOES NOT APPLY — no role or scope
+    stateful: DOES NOT APPLY — keeps no state
+  src/spec-depth/lint.ts:lintDepth:
+    round-trip: DOES NOT APPLY — no inverse operation
+    idempotence: COVERED BY P1
+    conservation: DOES NOT APPLY — no total is carried
+    invariant: APPLIES P2
+    metamorphic: DOES NOT APPLY — no known input change with a known output change is specified
+    model: DOES NOT APPLY — the examples A3 and A4 pin the result
+    monotonic: DOES NOT APPLY — the spec states no ordering between inputs and the result
+    total: COVERED BY P2
+    authorization: DOES NOT APPLY — no role or scope
+    stateful: DOES NOT APPLY — keeps no state
+  src/spec-lint/lint.ts:formatLintReport:
+    round-trip: DOES NOT APPLY — no inverse operation
+    idempotence: DOES NOT APPLY — a pure function of its input; nothing is applied twice
+    conservation: DOES NOT APPLY — no total is carried
+    invariant: DOES NOT APPLY — covered on the functions that compute the value
+    metamorphic: DOES NOT APPLY — no known input change with a known output change is specified
+    model: DOES NOT APPLY — the examples A3 and A4 pin the result
+    monotonic: DOES NOT APPLY — the spec states no ordering between inputs and the result
+    total: DOES NOT APPLY — covered by the invariant on the same target
+    authorization: DOES NOT APPLY — no role or scope
+    stateful: DOES NOT APPLY — keeps no state
+signals:
+  "spec:word:REQ-DEPTH-004:only": NOT APPLICABLE — prose in the introduction, not a limit
+  "spec:rule:REQ-DEPTH-004:R1": PROPERTY P2
+  "spec:rule:REQ-DEPTH-004:R2": EXAMPLE — five named codes, pinned by A1
+  "spec:rule:REQ-DEPTH-004:R3": EXAMPLE — one fixed file, pinned by A2
+  "spec:rule:REQ-DEPTH-004:R4": PROPERTY P1
+  "spec:rule:REQ-DEPTH-004:R5": EXAMPLE — two fixed fixtures, pinned by A3
+  "spec:rule:REQ-DEPTH-004:R6": EXAMPLE — printed text, pinned by A4
+  "spec:data:REQ-DEPTH-004:score": COVERED BY P1
+  "spec:word:REQ-DEPTH-004.A1:every": COVERED BY P2
+  "spec:number:REQ-DEPTH-004.A3:100": COVERED BY P1
+  "spec:number:REQ-DEPTH-004.A3:20": EXAMPLE — the thin fixture's ceiling
+  "spec:number:REQ-DEPTH-004.A4:100": EXAMPLE — the complete fixture's printed score
+  "signature:src/spec-depth/lint.ts:depthScore": COVERED BY P1
+  "callers:src/spec-depth/lint.ts:depthScore:src/spec-depth/lint.ts:lintDepth": COVERED BY P1
+  "signature:src/spec-depth/lint.ts:lintDepth": COVERED BY P2
+  "signature:src/spec-lint/lint.ts:formatLintReport": EXAMPLE — printed text, pinned by A4
+  "ordering:src/spec-lint/lint.ts:formatLintReport:sort": NOT APPLICABLE — the ordering of findings belongs to AUTHG-DOC, not to this requirement
+  "tests:src/spec-lint/lint.ts:formatLintReport:__tests__/spec-lint-commit-suggestions.test.ts:reqLinkacc010A1": NOT APPLICABLE — an existing test of another requirement
+  "tests:src/spec-lint/lint.ts:formatLintReport:__tests__/spec-lint.test.ts:__tests__/spec-lint.test.ts": NOT APPLICABLE — an existing test of another requirement
+  "callers:src/spec-lint/lint.ts:formatLintReport:src/spec-lint/lint.ts:runLintCli": NOT APPLICABLE — the CLI wrapper prints what the formatter returns
+  "tests:src/spec-depth/lint.ts:depthScore:__tests__/spec-depth.test.ts:reqDepth004P1": COVERED BY P1
+  "tests:src/spec-depth/lint.ts:lintDepth:__tests__/spec-depth-pack.test.ts:reqDepth007A1": COVERED BY P2
+  "tests:src/spec-depth/lint.ts:lintDepth:__tests__/spec-depth.test.ts:reqDepth004A3": COVERED BY P2
+  "tests:src/spec-depth/lint.ts:lintDepth:__tests__/spec-depth.test.ts:reqDepth004P1": COVERED BY P2
+  "tests:src/spec-depth/lint.ts:lintDepth:__tests__/spec-depth.test.ts:reqDepth004P2": COVERED BY P2
+  "callers:src/spec-depth/lint.ts:lintDepth:src/spec-lint/lint.ts:depthSummary": COVERED BY P2
+  "callers:src/spec-depth/lint.ts:lintDepth:src/spec-lint/lint.ts:lintSpecSource": COVERED BY P2
+  "tests:src/spec-lint/lint.ts:formatLintReport:__tests__/spec-depth.test.ts:reqDepth004A4": EXAMPLE — printed text, pinned by A4

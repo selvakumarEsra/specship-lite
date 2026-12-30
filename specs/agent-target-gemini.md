@@ -381,16 +381,16 @@ SpecShip's read-only MCP tools — `specship_explore`, `specship_search`,
 `specship_node`, `specship_callers`, `specship_callees`, `specship_impact`,
 `specship_files`, `specship_status`, `specship_health`, `specship_spec`,
 `specship_drifted` — so those calls never raise Gemini's per-tool
-confirmation. The exceptions are the ten `specship_yolo_git_*` tools, which
+confirmation. The exceptions are the ten `specship_god_git_*` tools, which
 this policy also allows because they enforce their own gates (REQ-GIT-010), and
-the twelve yolo build tools and the thirteen yolo service tools, which it
+the twelve god build tools and the thirteen god service tools, which it
 allows by decision (REQ-BUILD-015, REQ-SVC-019). Tools that write state or reach an external service
 (`specship_link_assert`, `specship_link_verify`, every `specship_jira_*`,
 the designer tools) MUST NOT be allowed by this policy and keep Gemini's
 normal confirmation. The installer MUST NOT set `trust: true` on the server
 entry (it approves every tool, verified in 0.28.0 as a `specship__*` allow
 rule). The policy is written by default (decided 2026-12-28, replacing the
-opt-in of 2026-10-26: without it Gemini asks before every yolo tool and the
+opt-in of 2026-10-26: without it Gemini asks before every god tool and the
 shell redirects of REQ-SHELL-002 do not apply, so the model falls back to the
 shell). The install says it wrote the file and names `--no-trust`, so the
 change to the user's approval settings is never silent (REQ-SLIM-003.A2).
@@ -431,8 +431,8 @@ verifies:
 - With `--trust`, the written TOML parses under Gemini CLI's policy schema
   (`mcpName = "specship"`, `toolName` list, `decision = "allow"`, integer
   `priority` in 0–999) and lists exactly the read-only tool set above plus
-  the `specship_yolo_git_*` tools (REQ-GIT-010), the yolo build tools
-  (REQ-BUILD-015) and the yolo service tools (REQ-SVC-019). Each
+  the `specship_god_git_*` tools (REQ-GIT-010), the god build tools
+  (REQ-BUILD-015) and the god service tools (REQ-SVC-019). Each
   `toolName` is the bare server tool name (`specship_explore`), never
   prefixed: Gemini's loader composes `specship__<tool>` from `mcpName`
   itself (verified in 0.28.0 `loadPoliciesFromToml`), so a prefixed name

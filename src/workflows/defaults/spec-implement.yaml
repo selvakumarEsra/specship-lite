@@ -95,7 +95,10 @@ nodes:
 
       Readiness + evidence plan (every acceptance criterion needs a test of
       the stated kind, written as a NAMED function passed to it() with the
-      criterion id in its title):
+      criterion id in its title; when the plan has a "Cases to test" list,
+      every example case needs a named test with its example id in the
+      title, and every boundary, enum and length case is covered with the
+      listed values):
       $readiness.output
 
       Domain facts that `specship_spec` returns with the requirement are
@@ -225,7 +228,10 @@ nodes:
 
       Readiness + evidence plan (every acceptance criterion needs a test of
       the stated kind, written as a NAMED function passed to it() with the
-      criterion id in its title):
+      criterion id in its title; when the plan has a "Cases to test" list,
+      every example case needs a named test with its example id in the
+      title, and every boundary, enum and length case is covered with the
+      listed values):
       $readiness.output
 
       When done, output a short diff summary (which files changed and why).

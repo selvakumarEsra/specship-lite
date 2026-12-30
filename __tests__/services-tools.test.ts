@@ -1,5 +1,5 @@
 /**
- * SVC-DOC — the yolo service tools end to end: the real ToolHandler starting
+ * SVC-DOC — the god service tools end to end: the real ToolHandler starting
  * real small services (Node, Python), a fake Docker on the PATH, real PNG
  * files, and a real `specship serve --mcp` process for stop-on-exit.
  */
@@ -14,7 +14,7 @@ import { ToolHandler, tools } from '../src/mcp/tools';
 import { loadServiceRules } from '../src/services/policy';
 import { readRecords, writeRecords, isAlive, findProgram, launchCommand } from '../src/services/manager';
 import { encodePng, decodePng, type Image } from '../src/services/png';
-import { ReadOnlySpecShipTools, YoloServiceReadTools, YoloServiceRunTools } from '../src/mcp/readonly-tools';
+import { ReadOnlySpecShipTools, GodServiceReadTools, GodServiceRunTools } from '../src/mcp/readonly-tools';
 import { renderGeminiPolicyToml, renderGeminiAdminPolicyToml } from '../src/installer/targets/gemini';
 
 const POSIX = process.platform !== 'win32';
@@ -113,7 +113,7 @@ afterEach(async () => {
 });
 
 async function call(name: string, args: Record<string, unknown> = {}): Promise<{ text: string; isError: boolean; json: () => any }> {
-  const res = await new ToolHandler(null).execute(`specship_yolo_${name}`, args);
+  const res = await new ToolHandler(null).execute(`specship_god_${name}`, args);
   const text = res.content.map((c) => c.text).join('\n');
   return { text, isError: res.isError === true, json: () => JSON.parse(res.content[0]!.text) };
 }
@@ -381,7 +381,7 @@ async function startViaServer(): Promise<{ server: ReturnType<typeof mcpServer>;
   const port = await freePort();
   const childFile = path.join(base, `child-${port}.pid`);
   const server = mcpServer();
-  const res = await server.call('specship_yolo_service_start', { command: ['node', 'server.js'], id: 'svc', port, health: '/health', env: { CHILD_PID_FILE: childFile } });
+  const res = await server.call('specship_god_service_start', { command: ['node', 'server.js'], id: 'svc', port, health: '/health', env: { CHILD_PID_FILE: childFile } });
   expect(res.isError, res.content[0].text).toBeFalsy();
   const pid = JSON.parse(res.content[0].text).pid;
   return { server, pid, child: Number(fs.readFileSync(childFile, 'utf8')), port };
@@ -736,7 +736,7 @@ function allowedTools(toml: string): string[] {
 }
 
 async function reqSvc019A1(): Promise<void> {
-  const all = [...YoloServiceReadTools, ...YoloServiceRunTools];
+  const all = [...GodServiceReadTools, ...GodServiceRunTools];
   expect(all).toHaveLength(14);
   const served = new Set(tools.map((t) => t.name));
   for (const t of all) expect(served.has(t), t).toBe(true);
@@ -747,12 +747,12 @@ async function reqSvc019A1(): Promise<void> {
 }
 
 async function reqSvc019A2(): Promise<void> {
-  expect(YoloServiceReadTools).toHaveLength(7);
-  for (const t of YoloServiceReadTools) expect(ReadOnlySpecShipTools).toContain(t);
-  for (const t of YoloServiceRunTools) expect(ReadOnlySpecShipTools).not.toContain(t);
+  expect(GodServiceReadTools).toHaveLength(7);
+  for (const t of GodServiceReadTools) expect(ReadOnlySpecShipTools).toContain(t);
+  for (const t of GodServiceRunTools) expect(ReadOnlySpecShipTools).not.toContain(t);
 }
 
-describe('yolo service tools: scope and configuration (REQ-SVC-001, 004, 018, 019)', () => {
+describe('god service tools: scope and configuration (REQ-SVC-001, 004, 018, 019)', () => {
   it('REQ-SVC-001.A1: without projectPath the project root is used', reqSvc001A1, T);
   it.skipIf(!POSIX)('REQ-SVC-001.A2: paths outside the project are refused', reqSvc001A2, T);
   it('REQ-SVC-004.A1: declared settings override and add services', reqSvc004A1, T);
@@ -766,7 +766,7 @@ describe('yolo service tools: scope and configuration (REQ-SVC-001, 004, 018, 01
   it('REQ-SVC-019.A2: the seven read tools are read-only, the seven others are not', reqSvc019A2, T);
 });
 
-describe.skipIf(!POSIX)('yolo service tools: running services (REQ-SVC-005..011)', () => {
+describe.skipIf(!POSIX)('god service tools: running services (REQ-SVC-005..011)', () => {
   it('REQ-SVC-005.A1: an agent command starts and is ready', reqSvc005A1, T);
   it('REQ-SVC-005.A2: shells, inline code, publishing, outside paths and taken ids are refused', reqSvc005A2, T);
   it('REQ-SVC-006.A1: a port held by another program is refused naming it', reqSvc006A1, T);
@@ -790,7 +790,7 @@ describe.skipIf(!POSIX)('yolo service tools: running services (REQ-SVC-005..011)
   it('REQ-SVC-011.A4: a program that is not found is refused before anything starts', reqSvc011A4, T);
 });
 
-describe.skipIf(!POSIX)('yolo service tools: calling and inspecting (REQ-SVC-012..017)', () => {
+describe.skipIf(!POSIX)('god service tools: calling and inspecting (REQ-SVC-012..017)', () => {
   it('REQ-SVC-012.A1: a GET on a running service returns status and JSON', reqSvc012A1, T);
   it('REQ-SVC-012.A2: outside hosts, metadata and file URLs are refused', reqSvc012A2, T);
   it('REQ-SVC-012.A3: large answers are cut and redirects are not followed', reqSvc012A3, T);

@@ -6,6 +6,7 @@
  * the interactive session; this command only opens the ticket.
  */
 
+import { AUTHORING_STEPS, SPEC_TEMPLATE } from '../spec-depth/template';
 import { readWorkState, transitionWorkState, type WorkState } from '../guard/work-state';
 
 export const JIRA_KEY = /^[A-Z][A-Z0-9]+-\d+$/;
@@ -90,10 +91,15 @@ export async function runStart(opts: StartOptions): Promise<StartResult> {
   lines.push(
     `State: speccing (size: ${size}${size === 'small' ? ' — a plan inside the linked files may skip approval 1 with `specship build --plan-file`' : ''}).`,
     'Next:',
-    `  1. Draft the spec with the spec-author skill under specs/ — criteria and properties${ticket.key ? `, with \`jira_issue: ${ticket.key}\` in the frontmatter` : ''}.`,
+    `  1. Draft the spec with the spec-author skill under specs/ — intent, rules, data, examples, criteria and properties${ticket.key ? `, with \`jira_issue: ${ticket.key}\` in the frontmatter` : ''}.`,
     `  2. Run the spec gate: specship ready ${req}`,
     `  3. The developer approves in their terminal: specship approve --spec ${req}`,
     `  4. Then: /specship:build ${req}`,
+    '',
+    AUTHORING_STEPS,
+    '',
+    'Spec template:',
+    SPEC_TEMPLATE,
   );
   return { ok: true, state, lines };
 }

@@ -137,7 +137,7 @@ async function reqSvc020A3(): Promise<void> {
   const mine = await freePort();
   write('server.js', SERVER_JS);
   config({ define: { taken: { folder: '.', command: ['node', 'server.js'], port: held }, api: { folder: '.', command: ['node', 'server.js'], port: mine } } });
-  const started = await new ToolHandler(null).execute('specship_yolo_service_start', { id: 'api' });
+  const started = await new ToolHandler(null).execute('specship_god_service_start', { id: 'api' });
   expect(started.isError, started.content[0]!.text).toBeFalsy();
   cleanup.push(async () => { await stopService(base, 'api'); });
   const { services } = await checkCatalog(await ctxOf());
@@ -175,7 +175,7 @@ async function reqSvc020A5(): Promise<void> {
 async function reqSvc020A6(): Promise<void> {
   nodeService('node -e "process.exit(1)"');
   const port = await freePort();
-  const r = await new ToolHandler(null).execute('specship_yolo_service_start', { id: 'app', port });
+  const r = await new ToolHandler(null).execute('specship_god_service_start', { id: 'app', port });
   expect(r.isError).toBe(true);
   const text = r.content[0]!.text;
   expect(text).toMatch(/exited with code 1 before it was ready/);
