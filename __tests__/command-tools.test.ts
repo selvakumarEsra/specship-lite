@@ -168,7 +168,7 @@ async function reqCmd004A2(): Promise<void> {
   const before = fs.readFileSync(path.join(project, 'specship.config.json'), 'utf-8');
   const cases: Array<[string[], Record<string, string>, RegExp]> = [
     [['tools', 'add', 'pods', '--', 'kubectl', 'get', 'svc'], {}, /--force/],
-    [['tools', 'add', 'tests', '--', 'mvn', 'test'], {}, /specship_yolo_mvn_test/],
+    [['tools', 'add', 'tests', '--', 'mvn', 'test'], {}, /specship_god_mvn_test/],
     [['tools', 'add', 'sh', '--', 'bash', '-c', 'x'], {}, /shell/],
     [['tools', 'add', 'lint', '--', 'make', 'lint'], { GEMINI_CLI: '1' }, /refused/],
   ];

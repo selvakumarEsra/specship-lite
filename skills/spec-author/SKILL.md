@@ -7,110 +7,120 @@ description: Author SpecShip-compatible specs from a feature description — dra
 
 You're helping the user write a SpecShip-compatible Markdown spec from scratch. Your job is to produce a draft that (a) parses cleanly under `mcp__specship__specship_sync`, (b) follows the project's quality rubric, and (c) is grounded in the project's actual code so the resulting implementation has a real target.
 
-The user usually starts with a one-line feature description. You're going to turn that into a complete spec, asking only the questions the description doesn't already answer.
+The user usually starts with a one-line feature description. A one-liner does not hold the business rules, the limits or the error cases, and a spec without them gives weak properties and weak tests. So you ask for them, write them into fixed sections, and let the lint tell you what is still missing. Follow the steps in order. Do not skip a step.
 
 ## What this skill does NOT do
 
-- **It does not invent business motivation.** If the user doesn't tell you why a feature is needed, don't make it up. Mark the purpose as `[needs user confirmation]` instead.
+- **It does not invent business rules or limits.** If the ticket does not state a rule, a limit or an error, ask the developer. A guessed limit becomes a wrong test.
 - **It does not implement code.** Spec only. Implementation is `/specship:spec implement`'s job.
-- **It does not promise a perfect spec.** Specs are negotiable; the skill produces a first draft that the user reviews. Every uncertain section carries a `[needs review]` flag so the user knows where to focus.
+- **It does not hand over a spec that fails the lint.** The lint is the checklist. A spec with lint errors is not finished.
 - **It does not bulk-author.** One requirement, or one document with N children, per invocation. "Spec the whole app" gets refused.
 
-## The format your output must follow
+## What a finished spec contains
 
-Read `references/format.md` before writing the file. The spec parser at `src/extraction/specs/markdown-spec-extractor.ts` is strict about one thing: **every heading must have an `<!-- id: REQ-X -->` comment immediately above it**. Get this wrong and `mcp__specship__specship_sync` errors out.
+Every requirement has these parts, in this order. `references/template.md` is
+the fill-in form and `references/example.md` is one finished spec. Read both
+before you write.
 
-Short version:
+| Part | What goes in it |
+|---|---|
+| Frontmatter | `id`, `title`, `owner`, `priority`, and `depth: full` |
+| Title | Who MUST do what (one concern, with MUST / SHOULD / MAY) |
+| `## Intent` | `actor`, `trigger`, `outcome`, `out of scope`: one bullet each |
+| `## Rules` | The business rules, `- R1: …`, each with its exact numbers, names or states |
+| `## Data` | Each input: `- <name>: <type>; <lowest>..<highest>; <unit>` |
+| `## Examples` | Worked examples: `- E1 (R1): given …; when …; then …`, with real values |
+| `implementations:` | `path:Symbol` of the code, when you know it |
+| `## Acceptance` | Checkable criteria, each with its own `.A<N>` id, each ending `(rules: R1)` |
+| `## Properties` | Statements that hold for every input, each with its own `.P<N>` id |
 
-```markdown
----
-id: AUTH-DOC
-title: Authentication
-owner: security
-priority: high
----
-
-<!-- id: AUTH-DOC -->
-# Authentication
-
-This document covers login, session management, and rate-limiting.
-
-<!-- id: REQ-AUTH-001 -->
-## Failed logins MUST be rate-limited
-
-The login endpoint rejects more than 5 failed attempts per IP per minute.
-
-implementations:
-  - src/auth/login.ts:authenticate
-  - src/auth/rate-limit.ts:enforce
-
-verifies:
-  - __tests__/auth-rate-limit.test.ts:rejectsSixthAttempt
-
-## Acceptance
-<!-- id: REQ-AUTH-001.A1 -->
-- A 6th failed attempt within 60 s from the same IP returns 429 with `Retry-After`.
-<!-- id: REQ-AUTH-001.A2 -->
-- A successful login resets the counter for that IP.
-```
-
-`references/format.md` covers the edge cases: optional frontmatter fields, the `implementations:` and `verifies:` block syntax, hierarchy by heading depth, kind inference (document / requirement / acceptance), `.A1`-style child IDs for acceptance bullets.
+Every heading that starts a document or a requirement needs an
+`<!-- id: … -->` comment on the line above it. The section headings in the
+table (`## Intent`, `## Rules`, `## Data`, `## Examples`, `## Acceptance`,
+`## Properties`) need none. `references/format.md` has the parser's exact rules.
 
 ## The loop
 
 ### Step 1 — Scope check
 
-Confirm the user wants:
-- **One requirement** under an existing document (most common — pick this if unsure), or
-- **A new document with N child requirements** (when they're spec'ing a whole feature area), or
-- **Refine an existing draft** (they paste markdown; you review and gap-fill).
+Confirm the user wants one of:
 
-If they say "spec the whole app", refuse and ask them to pick a feature area. Bulk-authored specs without per-REQ thinking are unreviewable.
+- **One requirement** under an existing document (pick this if unsure),
+- **A new document with a few requirements** for one feature area, or
+- **A fix to an existing draft** they paste.
+
+If they say "spec the whole app", refuse and ask them to pick one feature area.
 
 ### Step 2 — Ground in the code
 
-If `mcp__specship__specship_explore` is available, call it on terms from the feature description before drafting. Two things this gives you:
+Call `mcp__specship__specship_explore` on terms from the feature description,
+and `mcp__specship__specship_spec` with a free-text `query` to find a
+requirement this change already belongs to. You get real file paths and symbol
+names for `implementations:`, and the conventions to follow. Skip this step
+only for work with no existing code.
 
-- **Realistic file paths and symbol names** for the `implementations:` block. Don't write `implementations: - src/auth.ts:login` if the project has `src/services/auth-service.ts:AuthService.handleLogin`.
-- **Existing conventions to align with.** If the codebase already has rate-limiting, your draft should reference the existing rate limiter rather than inventing a new one.
+### Step 3 — Business interview
 
-Skip this step only if (a) you don't have specship tools available, or (b) the feature is greenfield (no existing code to ground in).
+Ask the developer about the business **before you draft**. Ask in this order,
+at most 7 questions in one message. Skip a question the ticket or the user's
+message already answers. Ask the rest; do not guess.
 
-### Step 3 — Draft the spec
+1. **actor** — Who uses this or starts it? (a role, another system, a schedule)
+2. **trigger** — What event starts it?
+3. **outcome** — What must be true afterwards, in business words?
+4. **rules** — What are the business rules? Every limit, calculation, condition and permission, with the exact numbers.
+5. **data** — What inputs does it take? For each: its type and its lowest and highest allowed value (or its allowed values, or its length).
+6. **examples** — Give one worked example that succeeds and one that is refused, with real values.
+7. **failures** — For each rule, what exactly happens when it is broken? (the error code, the message, the state)
+8. **out of scope** — What is the nearest thing this must NOT do?
 
-Produce the full markdown body. Cover:
+Write the answers down as you get them. If the developer cannot answer a
+question now, tell them the spec cannot pass the gate until it is answered, and
+keep the question open. Never fill the gap with a guess.
 
-- **Frontmatter** (optional but recommended) — `id`, `title`, `owner`, `priority`.
-- **Document body or single requirement** — depending on scope. Use RFC 2119 keywords (MUST / SHOULD / MAY) in the requirement title.
-- **Acceptance criteria** — under a `## Acceptance` heading, one bullet per testable condition, each with its own `.A<N>` ID. Each bullet must be independently checkable — "MUST reject more than 5 attempts" not "MUST rate-limit".
-- **`implementations:` block** — when you have grounding from Step 2, list the file paths + symbol names the implementation will live in. Speculative; the spec writer can adjust before implementation runs.
-- **`## Properties` block** — at least one property per requirement (statement + `kind`, `target`, `inputs`, `oracle`, `covers`), each with its own `.P<N>` ID, or a waiver line `properties: none — <reason>`. Step 4b derives them; `references/properties.md` is the format.
-- **`verifies:` block** — the test-evidence declaration. Leave it out of a fresh spec unless the tests already exist; it's what promotes a link to `verified`.
-- **`[needs user confirmation]` flags** — wherever you made an assumption (owner, priority, edge case behavior, exact threshold). Don't ask the user every question in one pass; mark the gap in the draft and surface it in Step 4.
+### Step 4 — Draft from the template
 
-Apply `references/quality-rubric.md`: no implementation leak, one concern per REQ, testable bullets, parent/child structure, RFC 2119 keywords used correctly.
+Copy the block in `references/template.md` to `specs/<slug>.md` and fill every
+`<…>` from the interview and the grounding. Choose the slug from the feature
+name (kebab-case, no date). If the file exists, add the new requirement to it;
+do not overwrite it.
 
-### Step 4 — Gap-fill
+While you fill it:
 
-Walk the checklist in `references/gap-questions.md` against your draft. Most categories — failure modes, TTLs, concurrency, observability, security, ownership — will already be answered by Steps 2–3. **Ask the user only about the gaps that remain**, no more than 3–5 questions in one round.
+- **One concern per requirement.** If the title needs "and", split it.
+- **Rules carry the values.** Write "The amount is from 0.01 to 50000.00 EUR", not "The amount is validated".
+- **Say what, not how.** Name the limit, the error and the state. Do not name a library, a class or a table.
+- **Every criterion ends with its rules**, for example `(rules: R1, R3)`, and every rule is checked by a criterion.
+- **Never invent a limit.** If the business sets no upper limit, write `min 0` in `## Data`; do not make up a maximum.
+- **Use both ends of every range.** For `0.01..50000.00`, an example or a criterion uses 0.01, 50000.00, and one step outside each.
+- **At least 2 examples**, and at least one refusal with its exact error.
+- **No vague words**: properly, correctly, gracefully, handles, supports, as needed, etc. Write the value a test can check.
 
-The catalog's **Project invariants** section is the one part you should always walk: a spec that contradicts a house invariant gets rejected at review, no matter how well-formed it is.
+### Step 4a — Lint loop
 
-Phrase questions so the user can answer in one line each:
+The lint is your checklist. Run it; it tells you what is missing and how to fix it.
 
-> A few details to nail down before I write the file:
-> 1. Owner — `security`, or someone else?
-> 2. When the 5-attempt threshold is hit, do we just return 429, or also fire a webhook / log?
-> 3. Counter reset on successful login — only for that IP, or for all sessions on the account?
+1. Call `mcp__specship__specship_lint` with `{paths: ["specs/<slug>.md"]}`.
+2. For each finding, read its `hint` and apply it. When the finding has a
+   `question`, ask the developer that question and use the answer. Put all the
+   questions of one round in one message, at most 7 questions.
+3. Run the lint again.
+4. Repeat until there are 0 errors, for at most 5 rounds. If errors remain
+   after 5 rounds, stop, show the developer the remaining findings, and ask
+   how to proceed.
 
-Update the draft with their answers. If they say "skip these for now," leave the markers in and proceed.
+The report also gives a depth score from 0 to 100. A finished spec scores 100.
+Findings whose code starts with `prop_` are fixed in Step 4b.
 
 ### Step 4b — Properties: walk the catalog
 
 Every requirement carries properties; the lint fails one that has none and no
 waiver with a reason. Read `references/properties.md` first. Then, per requirement:
 
-1. **Walk the catalog.** Take each acceptance criterion and each target
+0. **Start from the rules and the data.** Every rule in `## Rules` gets a
+   property, or the word EXAMPLE with a reason. Every input bound in a
+   property's `inputs` is copied from `## Data`; never invent a bound.
+1. **Walk the catalog.** Take each rule, each acceptance criterion and each target
    (`implementations:` symbol) through all ten kinds — round-trip, idempotence,
    conservation, invariant, metamorphic, model, monotonic, total, authorization,
    stateful. Do not wait for the word "never" to appear. Keep every relevant
@@ -131,28 +141,22 @@ Only glue code or a copy change gets the waiver `properties: none — <reason>`.
 
 ### Step 5 — Review
 
-Run `references/review-checklist.md` against the final draft. Surface findings as a short numbered list:
+Run `references/review-checklist.md` against the file. Show the findings as a
+short numbered list with line numbers and a suggested fix for each. Apply the
+user's choices, then run the lint once more: it must still show 0 errors.
 
-> Quality review:
-> 1. REQ-AUTH-001.A1 — could be more specific. Suggest naming the response header (`Retry-After`) and the duration.
-> 2. The `implementations:` block points at `src/auth/login.ts:authenticate` — that symbol exists per `specship_node` ✓.
-> 3. No explicit acceptance criterion for "counter reset on successful login" — add as A3?
+### Step 6 — Hand off
 
-Apply the user's choices to the draft.
-
-### Step 6 — Write the file
-
-Use the `Write` tool against `<project-root>/specs/<slug>.md`. Choose the slug from the feature name (kebab-case, no date prefix — the date is in git). If a file with that name already exists, append to it (with the new REQ markers) rather than overwriting; tell the user what you did.
-
-After writing:
+Call `mcp__specship__specship_sync` so the spec enters the graph. Then tell the
+user:
 
 ```
-Wrote specs/<slug>.md.
+Wrote specs/<slug>.md — lint: 0 errors, depth score <N>.
 
-Next steps:
-  1. Review the file (a few `[needs review]` flags remain if you skipped questions in Step 4).
-  2. mcp__specship__specship_sync   # picks up the new spec into the graph (call it before this hand-off)
-  3. /specship:spec implement <REQ-ID>   # when you're ready to build it
+Open questions: <none | the questions still unanswered>
+Next:
+  1. Read the Rules, Data and Examples: they are the contract you approve.
+  2. /specship:spec implement <REQ-ID>   (or the spec gate, when started with /specship:start)
 ```
 
 ## When to use the workflow instead of the skill directly
@@ -163,12 +167,14 @@ This skill is the **lightweight path** — runs conversationally in your coding 
 mcp__specship__specship_cli_run {command: "workflow", args: ["run", "spec-author", "--input", "DESCRIPTION=..."]}
 ```
 
-That workflow wraps this same loop with two approval gates — one after gap-fill, one before file write — and a git-worktree-isolated artifact directory. Use it when (a) the spec author is reviewing a teammate's draft, or (b) the team has agreed every new spec gets a written review step.
+That workflow wraps this same loop with two approval gates — one on the business questions, one before the file is written — plus a lint gate, in a git-worktree-isolated artifact directory. Use it when (a) the spec author is reviewing a teammate's draft, or (b) the team has agreed every new spec gets a written review step.
 
 ## Anti-patterns
 
-- **Writing the spec without grounding in code.** The result is a beautiful document that points at symbols which don't exist. Use `specship_explore` first.
-- **Asking the user every question in the catalog.** Five questions is plenty per round; the rest become `[needs review]` markers the user resolves at their pace.
+- **Writing the spec without grounding in code.** The result points at symbols which don't exist. Use `specship_explore` first.
+- **Drafting before the interview.** A draft written from a one-liner has no real rules or limits. Ask first.
+- **Guessing a limit or an error.** A guessed number becomes a wrong test. Ask the developer.
+- **Stopping at the first lint pass.** Fix the findings and run the lint again until there are 0 errors.
 - **Specifying the implementation.** "MUST use JWT signed with RS256" is implementation. "MUST be cryptographically tamper-evident with a 24 h TTL" is contract. The skill steers toward contract; review and rewrite if you find yourself naming algorithms.
 - **One REQ that does too much.** "MUST handle login, logout, and password reset" is three REQs. Split before drafting.
 - **Forgetting the embedded `<!-- id: -->` markers.** Every heading needs one immediately above. Without it `mcp__specship__specship_sync` fails the file with `spec_missing_id`.
@@ -181,9 +187,11 @@ The references/ directory is organized by stage:
 
 | File | Stage | What it covers |
 |---|---|---|
-| `references/format.md` | Step 3 (draft) | Exact markdown the parser accepts |
-| `references/quality-rubric.md` | Step 3 (draft) | What makes a "good" spec |
-| `references/gap-questions.md` | Step 4 (gap-fill) | Catalog of questions to walk, plus the project invariants |
+| `references/template.md` | Step 4 (draft) | The fill-in form: copy it, then fill every slot |
+| `references/example.md` | Step 4 (draft) | One finished spec that lints clean and scores 100 |
+| `references/format.md` | Step 4 (draft) | Exact markdown the parser accepts |
+| `references/quality-rubric.md` | Step 4 (draft) | What makes a good spec |
+| `references/gap-questions.md` | Step 3 (interview) | More questions to ask when a rule is still unclear, plus the project invariants |
 | `references/properties.md` | Step 4b (properties) | Property format, the ten-kind catalog, discovery and critic prompts, the ledger, the ten lint rules |
 | `references/review-checklist.md` | Step 5 (review) | What to scan for before finalizing |
 

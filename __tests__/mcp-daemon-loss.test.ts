@@ -127,7 +127,7 @@ async function reqMcpconn001A2(): Promise<void> {
   const runs = path.join(root, 'runs.txt');
   const s = session();
   await callTool(s, 'specship_status');
-  const pending = callTool(s, 'specship_yolo_service_start', {
+  const pending = callTool(s, 'specship_god_service_start', {
     command: ['node', 'count.js'], id: 'slow', port: 45999, timeoutSeconds: 60, env: { RUNS: runs },
   });
   const runPids = await waitFor(() => fs.existsSync(runs) && fs.readFileSync(runs, 'utf8').trim().split('\n'));

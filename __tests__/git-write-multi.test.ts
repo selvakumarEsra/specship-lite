@@ -65,7 +65,7 @@ afterEach(() => {
 });
 
 async function call(name: string, args: Record<string, unknown> = {}): Promise<{ text: string; isError: boolean; json: () => any }> {
-  const res = await new ToolHandler(null).execute(`specship_yolo_git_${name}`, args);
+  const res = await new ToolHandler(null).execute(`specship_god_git_${name}`, args);
   const text = res.content.map((c) => c.text).join('\n');
   return { text, isError: res.isError === true, json: () => JSON.parse(res.content[0]!.text) };
 }

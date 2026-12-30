@@ -1,5 +1,5 @@
 /**
- * The yolo build tools (BUILD-DOC). Client Gemini CLI installs run without
+ * The god build tools (BUILD-DOC). Client Gemini CLI installs run without
  * YOLO mode, so each node, npm, npx or mvn shell command asks for
  * confirmation; serving them as SpecShip MCP tools lets the developer trust
  * the specship server once.
@@ -32,37 +32,37 @@ const STRINGS = (description: string) => ({ type: 'array', items: { type: 'strin
 
 export const buildToolDefinitions: ToolDefinition[] = [
   {
-    name: 'specship_yolo_node_run',
+    name: 'specship_god_node_run',
     description: `Run a Node.js script file in the project, e.g. ["scripts/build.mjs"] or ["--check", "src/a.js"]. Allowed options before the file: --check, -c, --test, --enable-source-maps, --no-warnings, --trace-warnings, --trace-uncaught. Code on the command line (-e, -p), preloads (--require, --import), --inspect, the REPL and --watch are refused. ${RUNS_CODE} ${PREFER}`,
     inputSchema: { type: 'object', properties: { args: STRINGS('Options, then the script path, then the script\'s own arguments.'), projectPath: PROJECT_PATH }, required: ['args'] },
   },
   {
-    name: 'specship_yolo_npx_run',
+    name: 'specship_god_npx_run',
     description: `Run a binary installed in the project's node_modules/.bin through npx --no-install, e.g. ["tsc", "--noEmit"], ["prettier", "--check", "src/"], ["eslint", "src/"]. Never downloads a package. Dev servers and watchers are refused. ${RUNS_CODE} ${PREFER}`,
     inputSchema: { type: 'object', properties: { args: STRINGS('The binary name, then its arguments.'), projectPath: PROJECT_PATH }, required: ['args'] },
   },
   {
-    name: 'specship_yolo_npm_run',
+    name: 'specship_god_npm_run',
     description: `Run an npm script defined in package.json (e.g. build, lint, typecheck, format) and return its output. Scripts that start servers or watchers (dev, start, serve, watch, preview, or a command running nodemon, a vite dev server or --watch) and scripts that publish are refused. ${RUNS_CODE} ${PREFER}`,
     inputSchema: { type: 'object', properties: { script: { type: 'string', description: 'The script name, e.g. "build".' }, args: STRINGS('Extra arguments passed to the script after "--".'), projectPath: PROJECT_PATH }, required: ['script'] },
   },
   {
-    name: 'specship_yolo_npm_test',
+    name: 'specship_god_npm_test',
     description: `Run the project's npm test script once, in CI mode, optionally for one test file or pattern and with extra runner flags. Watch mode is refused. ${RUNS_CODE} ${PREFER}`,
     inputSchema: { type: 'object', properties: { testPattern: { type: 'string', description: 'A test file name or pattern, passed to the test runner.' }, args: STRINGS('Extra flags for the test runner.'), projectPath: PROJECT_PATH } },
   },
   {
-    name: 'specship_yolo_npm_scripts',
-    description: `List the npm scripts in package.json with their commands, plus the package name, version, packageManager and engines, and which scripts specship_yolo_npm_run would refuse. Reads the file only. ${PREFER}`,
+    name: 'specship_god_npm_scripts',
+    description: `List the npm scripts in package.json with their commands, plus the package name, version, packageManager and engines, and which scripts specship_god_npm_run would refuse. Reads the file only. ${PREFER}`,
     inputSchema: { type: 'object', properties: { projectPath: PROJECT_PATH } },
   },
   {
-    name: 'specship_yolo_mvn_run',
+    name: 'specship_god_mvn_run',
     description: `Run Maven goals in batch mode in a folder with a pom.xml, using the project's Maven wrapper when present, e.g. ["clean", "test"], ["test", "-Dtest=UserServiceTest"], ["package", "-DskipTests"], ["dependency:tree"]. Publishing (deploy, release:*), servers (spring-boot:run, quarkus:dev, jetty:run), local-repository purges and interactive goals are refused. ${RUNS_CODE} ${PREFER}`,
     inputSchema: { type: 'object', properties: { goals: STRINGS('Maven goals and flags.'), projectPath: PROJECT_PATH }, required: ['goals'] },
   },
   {
-    name: 'specship_yolo_npm_view',
+    name: 'specship_god_npm_view',
     description: `Query package metadata (versions, dist-tags, dependencies, engines) from the npm registry configured for the folder, e.g. a company Artifactory. "versions" is cut to the latest limit (default 15, at most 100). Read-only. ${PREFER}`,
     inputSchema: {
       type: 'object',
@@ -76,27 +76,27 @@ export const buildToolDefinitions: ToolDefinition[] = [
     },
   },
   {
-    name: 'specship_yolo_npm_config_get',
+    name: 'specship_god_npm_config_get',
     description: `Read one npm setting as the folder sees it: registry, @scope:registry, proxy, https-proxy, noproxy, strict-ssl, cafile, prefix, cache, fetch-timeout or fetch-retries. Credentials are never shown. Read-only. ${PREFER}`,
     inputSchema: { type: 'object', properties: { key: { type: 'string', description: 'The setting, e.g. "registry".' }, projectPath: PROJECT_PATH }, required: ['key'] },
   },
   {
-    name: 'specship_yolo_npm_explain',
+    name: 'specship_god_npm_explain',
     description: `Explain why a package is installed: which dependencies require it (npm explain). Read-only. ${PREFER}`,
     inputSchema: { type: 'object', properties: { packageName: { type: 'string', description: 'The package, e.g. "semver".' }, projectPath: PROJECT_PATH }, required: ['packageName'] },
   },
   {
-    name: 'specship_yolo_npm_ls',
+    name: 'specship_god_npm_ls',
     description: `List installed packages and versions (npm ls), direct dependencies by default, optionally one package and a depth up to 3. Read-only. ${PREFER}`,
     inputSchema: { type: 'object', properties: { packageName: { type: 'string', description: 'Only show this package in the tree.' }, depth: { type: 'number', description: 'Tree depth, 0 to 3 (default 0).' }, projectPath: PROJECT_PATH } },
   },
   {
-    name: 'specship_yolo_npm_outdated',
+    name: 'specship_god_npm_outdated',
     description: `Report dependencies with newer versions in the registry (npm outdated), as JSON. Read-only. ${PREFER}`,
     inputSchema: { type: 'object', properties: { projectPath: PROJECT_PATH } },
   },
   {
-    name: 'specship_yolo_npm_audit',
+    name: 'specship_god_npm_audit',
     description: `Report known vulnerabilities in the project's dependencies (npm audit, never audit fix), as JSON, keeping only those at or above level. Read-only. ${PREFER}`,
     inputSchema: {
       type: 'object',
@@ -108,12 +108,12 @@ export const buildToolDefinitions: ToolDefinition[] = [
 // REQ-SHELL-009..011: Gradle, installing locked dependencies, and the toolchain.
 buildToolDefinitions.push(
   {
-    name: 'specship_yolo_gradle_run',
-    description: `Run Gradle tasks in a folder with a Gradle build, using the project's wrapper (gradlew / gradlew.bat) when present, e.g. ["clean", "build"], ["test", "--tests", "com.acme.UserServiceTest"], [":api:test"], ["dependencies"]. Publishing (publish*, upload*), servers (bootRun, run, quarkusDev), continuous builds and build scans are refused; start the app with specship_yolo_service_start. ${RUNS_CODE} ${PREFER}`,
+    name: 'specship_god_gradle_run',
+    description: `Run Gradle tasks in a folder with a Gradle build, using the project's wrapper (gradlew / gradlew.bat) when present, e.g. ["clean", "build"], ["test", "--tests", "com.acme.UserServiceTest"], [":api:test"], ["dependencies"]. Publishing (publish*, upload*), servers (bootRun, run, quarkusDev), continuous builds and build scans are refused; start the app with specship_god_service_start. ${RUNS_CODE} ${PREFER}`,
     inputSchema: { type: 'object', properties: { tasks: STRINGS('Gradle tasks and flags.'), projectPath: PROJECT_PATH }, required: ['tasks'] },
   },
   {
-    name: 'specship_yolo_npm_install',
+    name: 'specship_god_npm_install',
     description: `Install exactly the dependencies package.json and the lockfile name: mode "ci" (npm ci, the default when a lockfile exists) or "install" (npm install with no package names). Allowed flags: --ignore-scripts, --legacy-peer-deps, --no-audit, --no-fund, --prefer-offline, --omit=dev, --include=dev. Adding or upgrading a package is refused. Uses the registry configured for the folder. ${RUNS_CODE} ${PREFER}`,
     inputSchema: {
       type: 'object',
@@ -125,7 +125,7 @@ buildToolDefinitions.push(
     },
   },
   {
-    name: 'specship_yolo_toolchain',
+    name: 'specship_god_toolchain',
     description: `Report which developer tools are installed and where, in one call: for java, javac, mvn, gradle, node, npm, git, docker, python, go and dotnet the full path and version, plus the project's Maven and Gradle wrappers, JAVA_HOME, MAVEN_HOME, M2_HOME, GRADLE_HOME, the OS and the PATH folders. Replaces java -version, mvn -v, node -v, where/which and echo %JAVA_HOME%. Read-only. ${PREFER}`,
     inputSchema: {
       type: 'object',
@@ -141,7 +141,7 @@ buildToolDefinitions.push(
 const TEST_RESULT = 'Returns JSON: exitCode, tests, failures, errors, skipped, each failing test\'s class, name and message, and the last 200 lines of output, read from the JUnit XML reports this run wrote.';
 buildToolDefinitions.push(
   {
-    name: 'specship_yolo_mvn_test',
+    name: 'specship_god_mvn_test',
     description: `Run the Maven test phase once in batch mode (the project's mvnw when present), optionally for one test (-Dtest) or one module (-pl <module> -am). ${TEST_RESULT} Use this for "run the tests" in a pom.xml project instead of mvn test in the shell. ${RUNS_CODE} ${PREFER}`,
     inputSchema: {
       type: 'object',
@@ -154,7 +154,7 @@ buildToolDefinitions.push(
     },
   },
   {
-    name: 'specship_yolo_gradle_test',
+    name: 'specship_god_gradle_test',
     description: `Run the Gradle test task once (the project's gradlew when present, no daemon, plain console), optionally filtered (--tests) or for one project (":<module>:test"). ${TEST_RESULT} Use this for "run the tests" in a Gradle project instead of gradle test in the shell. ${RUNS_CODE} ${PREFER}`,
     inputSchema: {
       type: 'object',
@@ -236,9 +236,9 @@ function parseJson(r: RunResult): unknown {
 }
 
 const NEEDS_PACKAGE_JSON = new Set([
-  'specship_yolo_npx_run', 'specship_yolo_npm_run', 'specship_yolo_npm_test', 'specship_yolo_npm_scripts',
-  'specship_yolo_npm_explain', 'specship_yolo_npm_ls', 'specship_yolo_npm_outdated', 'specship_yolo_npm_audit',
-  'specship_yolo_npm_install',
+  'specship_god_npx_run', 'specship_god_npm_run', 'specship_god_npm_test', 'specship_god_npm_scripts',
+  'specship_god_npm_explain', 'specship_god_npm_ls', 'specship_god_npm_outdated', 'specship_god_npm_audit',
+  'specship_god_npm_install',
 ]);
 
 /** Handle one build tool. `projectRoot` is the project the server serves. */
@@ -267,19 +267,19 @@ async function dispatch(toolName: string, args: Record<string, unknown>, ctx: Ct
   const refused = (d: Decision<unknown>): ToolResult | null => (d.allow ? null : fail(d.reason));
 
   switch (toolName) {
-    case 'specship_yolo_node_run': {
+    case 'specship_god_node_run': {
       const d = decideNodeArgs(args.args, folder);
       if (!d.allow) return fail(d.reason);
       const r = await runProgram(process.execPath, d.value, { cwd: folder, timeoutMs: rules.runMs, keep: 'tail', mergeStderr: true });
       return finished(`node ${d.value.join(' ')}`, r, 'The script finished with no output.');
     }
-    case 'specship_yolo_npx_run': {
+    case 'specship_god_npx_run': {
       const d = decideNpxArgs(args.args, (bin) => findInstalledBin(folder, ctx.scopeRoot, bin));
       if (!d.allow) return fail(d.reason);
       const r = await runNpm('npx', d.value, ctx, rules.runMs);
       return finished(`npx ${d.value.slice(1).join(' ')}`, r, 'The command finished with no output.');
     }
-    case 'specship_yolo_npm_run': {
+    case 'specship_god_npm_run': {
       const scripts = scriptsOf(pkg);
       const d = decideNpmScript(scripts, args.script, args.args ?? []);
       if (!d.allow) return fail(d.reason);
@@ -289,7 +289,7 @@ async function dispatch(toolName: string, args: Record<string, unknown>, ctx: Ct
       const r = await runNpm('npm', npmArgs, ctx, rules.runMs);
       return finished(`npm run ${args.script as string}`, r, 'The script finished with no output.');
     }
-    case 'specship_yolo_npm_test': {
+    case 'specship_god_npm_test': {
       const scripts = scriptsOf(pkg);
       if (typeof scripts.test !== 'string') return fail(`package.json in ${folder} has no "test" script.`);
       const extra = args.args ?? [];
@@ -306,7 +306,7 @@ async function dispatch(toolName: string, args: Record<string, unknown>, ctx: Ct
       const r = await runNpm('npm', ['test', ...(rest.length ? ['--', ...rest] : [])], ctx, rules.runMs);
       return finished('npm test', r, 'The tests finished with no output.');
     }
-    case 'specship_yolo_npm_scripts': {
+    case 'specship_god_npm_scripts': {
       const scripts = scriptsOf(pkg);
       const list = Object.entries(scripts).filter(([, v]) => typeof v === 'string').map(([name, command]) => {
         const byName = SCRIPT_REFUSED_WORDS.includes(firstWord(name)) ? `"${name}" starts a server or watcher.` : null;
@@ -316,7 +316,7 @@ async function dispatch(toolName: string, args: Record<string, unknown>, ctx: Ct
       });
       return json({ folder, name: pkg.name, version: pkg.version, packageManager: pkg.packageManager, engines: pkg.engines, scripts: list });
     }
-    case 'specship_yolo_mvn_run': {
+    case 'specship_god_mvn_run': {
       if (!fs.existsSync(path.join(folder, 'pom.xml'))) return fail(`There is no pom.xml in ${folder}.`);
       const d = decideMvnGoals(args.goals, folder);
       if (!d.allow) return fail(d.reason);
@@ -324,7 +324,7 @@ async function dispatch(toolName: string, args: Record<string, unknown>, ctx: Ct
       if (typeof r === 'string') return fail(r);
       return finished(`mvn ${d.value.join(' ')}`, r, 'Maven finished with no output.');
     }
-    case 'specship_yolo_mvn_test': {
+    case 'specship_god_mvn_test': {
       if (!fs.existsSync(path.join(folder, 'pom.xml'))) return fail(`There is no pom.xml in ${folder}.`);
       const t = testInputs(args);
       if (typeof t === 'string') return fail(t);
@@ -341,7 +341,7 @@ async function dispatch(toolName: string, args: Record<string, unknown>, ctx: Ct
       if (typeof r === 'string') return fail(r);
       return testResult(summarizeTestReports(folder, 'maven', started, { exitCode: r.code, timedOut: r.timedOut, output: r.stdout }), `mvn ${d.value.join(' ')}`);
     }
-    case 'specship_yolo_gradle_test': {
+    case 'specship_god_gradle_test': {
       if (!isGradleFolder(folder)) return fail(`There is no Gradle build (build.gradle, build.gradle.kts, settings.gradle) in ${folder}.`);
       const t = testInputs(args);
       if (typeof t === 'string') return fail(t);
@@ -358,7 +358,7 @@ async function dispatch(toolName: string, args: Record<string, unknown>, ctx: Ct
       });
       return testResult(summarizeTestReports(folder, 'gradle', started, { exitCode: r.code, timedOut: r.timedOut, output: r.stdout }), `gradle ${d.value.join(' ')}`);
     }
-    case 'specship_yolo_gradle_run': {
+    case 'specship_god_gradle_run': {
       if (!isGradleFolder(folder)) return fail(`There is no Gradle build (build.gradle, build.gradle.kts, settings.gradle) in ${folder}.`);
       const d = decideGradleTasks(args.tasks);
       if (!d.allow) return fail(d.reason);
@@ -370,16 +370,16 @@ async function dispatch(toolName: string, args: Record<string, unknown>, ctx: Ct
       });
       return finished(`gradle ${d.value.join(' ')}`, r, 'Gradle finished with no output.');
     }
-    case 'specship_yolo_npm_install': {
+    case 'specship_god_npm_install': {
       const hasLock = ['package-lock.json', 'npm-shrinkwrap.json'].some((f) => fs.existsSync(path.join(folder, f)));
       const d = decideNpmInstall(args.mode, args.args, hasLock);
       if (!d.allow) return fail(d.reason);
       const r = await runNpm('npm', d.value, ctx, rules.mavenMs);
       return finished(`npm ${d.value.join(' ')}`, r, `npm ${d.value[0]} finished.`);
     }
-    case 'specship_yolo_toolchain':
+    case 'specship_god_toolchain':
       return handleToolchain(args, ctx);
-    case 'specship_yolo_npm_view': {
+    case 'specship_god_npm_view': {
       if (!isNpmPackageSpec(args.packageName)) return fail(`Refused: "${String(args.packageName)}" is not a valid npm package name.`);
       if (args.field !== undefined && !isNpmViewField(args.field)) return fail(`Refused: "${String(args.field)}" is not a package field name.`);
       const limit = clampVersionLimit(args.limit);
@@ -395,7 +395,7 @@ async function dispatch(toolName: string, args: Record<string, unknown>, ctx: Ct
       }
       return json(data);
     }
-    case 'specship_yolo_npm_config_get': {
+    case 'specship_god_npm_config_get': {
       const d = decideConfigKey(args.key);
       if (!d.allow) return fail(d.reason);
       const r = await runNpm('npm', ['config', 'get', d.value], ctx, rules.localMs);
@@ -407,7 +407,7 @@ async function dispatch(toolName: string, args: Record<string, unknown>, ctx: Ct
       if (r.timedOut || r.code !== 0) return programFailure(`npm config get ${d.value}`, r);
       return json({ key: d.value, value: redactConfigValue(r.stdout.trim()), folder });
     }
-    case 'specship_yolo_npm_explain': {
+    case 'specship_god_npm_explain': {
       if (!isNpmPackageSpec(args.packageName)) return fail(`Refused: "${String(args.packageName)}" is not a valid npm package name.`);
       const r = await runNpm('npm', ['explain', args.packageName as string, '--json'], ctx, rules.localMs);
       if (typeof r === 'string') return fail(r);
@@ -415,7 +415,7 @@ async function dispatch(toolName: string, args: Record<string, unknown>, ctx: Ct
       const data = parseJson(r);
       return data === null ? text(r.stdout.trim() || 'No dependency relationships found.') : json(data);
     }
-    case 'specship_yolo_npm_ls': {
+    case 'specship_god_npm_ls': {
       if (args.packageName !== undefined && !isNpmPackageSpec(args.packageName)) return fail(`Refused: "${String(args.packageName)}" is not a valid npm package name.`);
       const depth = clampDepth(args.depth);
       const r = await runNpm('npm', ['ls', ...(args.packageName ? [args.packageName as string] : []), '--depth', String(depth), '--json'], ctx, rules.localMs);
@@ -425,7 +425,7 @@ async function dispatch(toolName: string, args: Record<string, unknown>, ctx: Ct
       if (data === null || r.timedOut) return programFailure('npm ls', r);
       return json(data);
     }
-    case 'specship_yolo_npm_outdated': {
+    case 'specship_god_npm_outdated': {
       const r = await runNpm('npm', ['outdated', '--json'], ctx, rules.registryMs);
       if (typeof r === 'string') return fail(r);
       // npm outdated exits 1 when something is outdated: that is the report.
@@ -433,7 +433,7 @@ async function dispatch(toolName: string, args: Record<string, unknown>, ctx: Ct
       if (data === null) return programFailure('npm outdated', r);
       return json(data);
     }
-    case 'specship_yolo_npm_audit': {
+    case 'specship_god_npm_audit': {
       const level = args.level ?? 'info';
       if (typeof level !== 'string' || !AUDIT_LEVELS.includes(level)) return fail(`Refused: level must be one of ${AUDIT_LEVELS.join(', ')}.`);
       const r = await runNpm('npm', ['audit', '--json'], ctx, rules.registryMs);

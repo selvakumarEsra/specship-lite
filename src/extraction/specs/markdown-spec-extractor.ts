@@ -39,6 +39,7 @@ import {
   parsePropertyFields,
   parsePropertyParentId,
 } from '../../properties/parse';
+import { isDepthContainerHeading } from '../../spec-depth/parse';
 
 /**
  * Pattern: <!-- id: SOMETHING --> (whitespace tolerant). Anchored to its own
@@ -225,6 +226,9 @@ export class MarkdownSpecExtractor {
           if (isAcceptanceContainerHeading(title)) continue;
           // `## Properties` is the same kind of container (REQ-PROP-001.A1).
           if (isPropertiesContainerHeading(title)) continue;
+          // `## Intent` / `## Rules` / `## Data` / `## Examples` hold a
+          // requirement's business content as plain bullets (REQ-DEPTH-001.A1).
+          if (isDepthContainerHeading(title)) continue;
           // Any other heading without an embedded ID — load-bearing error per v1
           // (REQ-ACCEPTANCE-002.A2).
           errors.push({

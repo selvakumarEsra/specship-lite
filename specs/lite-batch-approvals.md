@@ -194,11 +194,11 @@ verifies:
 
 ## Acceptance
 <!-- id: REQ-BATCH-003.A1 -->
-- In `building`, one call with the steps `specship_edit` (change `src/a.ts`), `specship_yolo_npm_run` (`test`) and `specship_yolo_git_status` runs them in that order. The result shows three `ok` outcomes, and the file change is visible to the test run.
+- In `building`, one call with the steps `specship_edit` (change `src/a.ts`), `specship_god_npm_run` (`test`) and `specship_god_git_status` runs them in that order. The result shows three `ok` outcomes, and the file change is visible to the test run.
 <!-- id: REQ-BATCH-003.A2 -->
 - When step 2 of 3 fails (a test script exits 1), step 3 is reported as `skipped`. With `continue_on_failure: true`, step 3 runs.
 <!-- id: REQ-BATCH-003.A3 -->
-- A step calling `specship_cli_run` with `{command: "approve"}` is reported as `refused`, with the developer-only reason. A step calling `specship_yolo_git_raw` with `push` is refused by G9. Neither changes anything.
+- A step calling `specship_cli_run` with `{command: "approve"}` is reported as `refused`, with the developer-only reason. A step calling `specship_god_git_raw` with `push` is refused by G9. Neither changes anything.
 <!-- id: REQ-BATCH-003.A4 -->
 - A batch naming `specship_steps`, `specship_jira_publish` or an unknown tool is refused as a whole, and no step runs. A batch of 16 steps is refused as a whole.
 

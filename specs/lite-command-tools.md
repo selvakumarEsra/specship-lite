@@ -23,12 +23,12 @@ This document closes the loop in four steps:
    section of `specship.config.json` (REQ-CMD-003, REQ-CMD-004). That file
    is a guard file (G7), and `specship tools add` refuses to run inside an
    agent's shell, so only the developer can declare a command.
-3. **Serve.** One MCP tool, `specship_yolo_cmd_run`, runs a declared command
+3. **Serve.** One MCP tool, `specship_god_cmd_run`, runs a declared command
    by name (REQ-CMD-005). Its definition lists the project's declared
    commands and changes while the session runs, with a
    `notifications/tools/list_changed` so Gemini CLI fetches it again
    (REQ-CMD-006).
-4. **Trust.** The trust policies allow `specship_yolo_cmd_run`, and the
+4. **Trust.** The trust policies allow `specship_god_cmd_run`, and the
    shell hook points the model at it when it runs a declared command in the
    shell (REQ-CMD-007).
 
@@ -189,12 +189,12 @@ verifies:
 <!-- id: REQ-CMD-004.A1 -->
 - `specship tools add pods -- kubectl get pods -n {namespace}` in a project whose config has a `git` section writes the entry and keeps `git`; `tools list` shows `pods`; `tools remove pods` removes it and keeps `git`.
 <!-- id: REQ-CMD-004.A2 -->
-- `tools add` is refused for an existing name without `--force`, for `-- mvn test` naming `specship_yolo_mvn_run`, for `-- bash -c x`, and with `GEMINI_CLI=1` set; each leaves the config unchanged and exits non-zero.
+- `tools add` is refused for an existing name without `--force`, for `-- mvn test` naming `specship_god_mvn_run`, for `-- bash -c x`, and with `GEMINI_CLI=1` set; each leaves the config unchanged and exits non-zero.
 
 <!-- id: REQ-CMD-005 -->
-## `specship_yolo_cmd_run` MUST run a declared command, with only its placeholders filled
+## `specship_god_cmd_run` MUST run a declared command, with only its placeholders filled
 
-`specship_yolo_cmd_run {name, params?}` runs the command `name` declared in
+`specship_god_cmd_run {name, params?}` runs the command `name` declared in
 the project's `specship.config.json`, read when it is called. Each
 placeholder is replaced by the value given in `params`; a missing value, a
 value that fails its pattern, an extra parameter, or an unknown name is
@@ -225,7 +225,7 @@ verifies:
 <!-- id: REQ-CMD-006 -->
 ## The tool's definition MUST list the declared commands and change while the session runs
 
-The `specship_yolo_cmd_run` definition the server lists (`tools/list`, in
+The `specship_god_cmd_run` definition the server lists (`tools/list`, in
 process and through the proxy) names each declared command in its
 description, with its description and parameters, and its `name` argument
 is an enum of them. With no declared commands the tool is not listed. When
@@ -257,14 +257,14 @@ verifies:
 ## The trust policies MUST allow the tool, and the hook MUST point at it
 
 Both trust policies (REQ-GEMINI-009, REQ-GUARD-015) allow
-`specship_yolo_cmd_run`; it is not a read-only tool. When the shell hook
+`specship_god_cmd_run`; it is not a read-only tool. When the shell hook
 sees an approved shell command whose program and fixed arguments match a
 declared command, it adds context for the model naming
-`specship_yolo_cmd_run` with that command's name and parameters, and does
+`specship_god_cmd_run` with that command's name and parameters, and does
 not record it (REQ-CMD-001).
 
 implementations:
-  - src/mcp/readonly-tools.ts:YoloCommandTools
+  - src/mcp/readonly-tools.ts:GodCommandTools
   - src/activation/shell-log.ts:declaredCommandHint
 
 properties: none — fixed lists and one prefix match; the examples check both
@@ -274,4 +274,4 @@ verifies:
 
 ## Acceptance
 <!-- id: REQ-CMD-007.A1 -->
-- Both policies allow `specship_yolo_cmd_run` and it is not in `ReadOnlySpecShipTools`; with `pods` declared, the hook for `kubectl get pods -n dev` returns context naming `specship_yolo_cmd_run` and `pods`, records nothing, and for `kubectl get svc` returns no hint.
+- Both policies allow `specship_god_cmd_run` and it is not in `ReadOnlySpecShipTools`; with `pods` declared, the hook for `kubectl get pods -n dev` returns context naming `specship_god_cmd_run` and `pods`, records nothing, and for `kubectl get svc` returns no hint.

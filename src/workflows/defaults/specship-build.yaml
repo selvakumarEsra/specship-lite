@@ -39,6 +39,7 @@ nodes:
     output_type: tests
     allowed_tools:
       - specship_spec
+      - specship_ready
       - specship_explore
       - Read
       - Write
@@ -46,11 +47,25 @@ nodes:
     prompt: |
       STAGE 5 — TESTS FIRST for $INPUT.SPEC_ID.
 
-      Write the property and example tests the requirement's evidence plan
-      lists (run nothing; the plan is in the spec). One example test per
-      acceptance criterion, its title starting with the criterion id; one
-      property test per property, with the framework the plan names. Add each
-      test as a `path:Symbol` bullet under the requirement's `verifies:` block.
+      First call specship_ready {specId: "$INPUT.SPEC_ID"}. Its plan lists
+      the criteria, the properties and the cases to test. Then write the
+      tests the plan lists (run nothing):
+
+      1. One example test per acceptance criterion, its title starting with
+         the criterion id. Assert the exact values the criterion and its
+         rules state, never a value you chose.
+      2. One named test per example case (`$INPUT.SPEC_ID.E<n>`), with the
+         example id in its title, using the example's given, when and then
+         values as written.
+      3. Every boundary, enum and length case of the plan inside a test of
+         the criterion that states its rule: the lowest and the highest
+         allowed value succeed, and one step outside each is refused with
+         the error the rule names.
+      4. One property test per property, with the framework the plan names
+         and generators built from the property's `inputs` bounds.
+
+      Add each test as a `path:Symbol` bullet under the requirement's
+      `verifies:` block.
 
       Do NOT write or change implementation code: the next stage runs these
       tests and requires them to FAIL against the unimplemented target.

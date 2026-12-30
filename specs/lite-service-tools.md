@@ -41,19 +41,19 @@ Tools:
 
 | Tool | Does | Kind |
 |---|---|---|
-| `specship_yolo_service_detect` | lists the services found and declared, and how each would start | read |
-| `specship_yolo_service_start` | starts one service, or the whole stack, and waits until it is ready | runs code |
-| `specship_yolo_service_stop` | stops one service, or every service SpecShip started | runs code |
-| `specship_yolo_service_restart` | stops and starts again | runs code |
-| `specship_yolo_service_status` | each known service: running, stopped or crashed, with port and process id | read |
-| `specship_yolo_service_logs` | the end of a service's log | read |
-| `specship_yolo_http_request` | one HTTP or GraphQL request to an allowed host | calls a service |
-| `specship_yolo_proxy_check` | frontend proxy targets against the backend port; rewrites them on request | writes a file |
-| `specship_yolo_docker_status` | the containers Docker runs | read |
-| `specship_yolo_docker_logs` | the end of one container's log | read |
-| `specship_yolo_docker_compose` | `up`, `down`, `restart` or `status` of a compose file | runs code |
-| `specship_yolo_bundle_size` | the largest built frontend files, compressed, against a budget | read |
-| `specship_yolo_visual_diff` | compares two PNG screenshots and writes a difference image | writes a file |
+| `specship_god_service_detect` | lists the services found and declared, and how each would start | read |
+| `specship_god_service_start` | starts one service, or the whole stack, and waits until it is ready | runs code |
+| `specship_god_service_stop` | stops one service, or every service SpecShip started | runs code |
+| `specship_god_service_restart` | stops and starts again | runs code |
+| `specship_god_service_status` | each known service: running, stopped or crashed, with port and process id | read |
+| `specship_god_service_logs` | the end of a service's log | read |
+| `specship_god_http_request` | one HTTP or GraphQL request to an allowed host | calls a service |
+| `specship_god_proxy_check` | frontend proxy targets against the backend port; rewrites them on request | writes a file |
+| `specship_god_docker_status` | the containers Docker runs | read |
+| `specship_god_docker_logs` | the end of one container's log | read |
+| `specship_god_docker_compose` | `up`, `down`, `restart` or `status` of a compose file | runs code |
+| `specship_god_bundle_size` | the largest built frontend files, compressed, against a budget | read |
+| `specship_god_visual_diff` | compares two PNG screenshots and writes a difference image | writes a file |
 
 Non-goals:
 
@@ -62,7 +62,7 @@ Non-goals:
 - No remote services: every service runs on the developer's machine and is
   reached on `127.0.0.1`. HTTP calls to other hosts need the developer's
   allowlist (REQ-SVC-012).
-- No browser automation or screenshot capture; `specship_yolo_visual_diff`
+- No browser automation or screenshot capture; `specship_god_visual_diff`
   compares PNG files that already exist.
 - No use of a shell, except `cmd.exe` for a project's `.cmd` or `.bat` wrapper
   on Windows after every argument has been checked (REQ-BUILD-002).
@@ -92,7 +92,7 @@ properties: none — reuses the build tools' scope check, whose rule REQ-BUILD-0
 
 ## Acceptance
 <!-- id: REQ-SVC-001.A1 -->
-- Without `projectPath`, `specship_yolo_service_detect` lists the services of the project root.
+- Without `projectPath`, `specship_god_service_detect` lists the services of the project root.
 <!-- id: REQ-SVC-001.A2 -->
 - A `projectPath` outside the project, and a compose file, build folder or PNG path that leads outside it through `../` or a symlink, are refused with a message naming the resolved path, and nothing is started, read or written.
 
@@ -242,7 +242,7 @@ implementations:
 <!-- id: REQ-SVC-005 -->
 ## A start command given by the agent MUST run only a known runtime or a file inside the project
 
-`specship_yolo_service_start` may take a `command` (a list of arguments) with an
+`specship_god_service_start` may take a `command` (a list of arguments) with an
 `id` (lowercase letters, digits and `-`, at most 40 characters), a `port` and
 an optional `health` address, for a service the detector does not know. The
 first argument must be one of `node`, `npm`, `npx`, `yarn`, `pnpm`, `bun`,
@@ -251,7 +251,7 @@ first argument must be one of `node`, `npm`, `npx`, `yarn`, `pnpm`, `bun`,
 or a path to an existing file inside the service folder. Refused:
 
 - code on the command line (`node -e`/`-p`/`--eval`/`--print`, `python -c`,
-  `ruby -e`, `php -r`), as for `specship_yolo_node_run` (REQ-BUILD-004);
+  `ruby -e`, `php -r`), as for `specship_god_node_run` (REQ-BUILD-004);
 - publishing and deploying (`publish` for npm, yarn, pnpm, bun and cargo;
   `deploy` and `release:` goals for Maven; Gradle `publish` tasks;
   `dotnet nuget push`);
@@ -350,14 +350,14 @@ properties: none — starts real processes and waits on real ports; the examples
 <!-- id: REQ-SVC-008 -->
 ## Stop, restart, status and logs MUST work on one service or on the whole stack
 
-`specship_yolo_service_stop` and `specship_yolo_service_restart` take an
+`specship_god_service_stop` and `specship_god_service_restart` take an
 optional `id`; without one they act on every service SpecShip started, in the
 reverse of the start order. Stopping ends the service and every process it
 started, then waits up to 10 seconds for its port to close.
-`specship_yolo_service_start` without an `id` starts every detected and
+`specship_god_service_start` without an `id` starts every detected and
 declared service in the start order and stops at the first that fails, naming
-it. `specship_yolo_service_status` lists every detected, declared and recorded
-service as running, stopped or crashed, with its port and process id. `specship_yolo_service_logs` returns the last
+it. `specship_god_service_status` lists every detected, declared and recorded
+service as running, stopped or crashed, with its port and process id. `specship_god_service_logs` returns the last
 `lines` lines of a service's log: 100 by default, at most 2000.
 
 implementations:
@@ -371,7 +371,7 @@ implementations:
 <!-- id: REQ-SVC-008.A2 -->
 - Starting the stack with two services where the second fails to start returns an error naming the second; the first stays running and is listed as running by status.
 <!-- id: REQ-SVC-008.A3 -->
-- `specship_yolo_service_logs` with `lines: 5000` returns at most 2000 lines; for a service that has never run it returns an error saying there is no log.
+- `specship_god_service_logs` with `lines: 5000` returns at most 2000 lines; for a service that has never run it returns an error saying there is no log.
 
 ## Properties
 <!-- id: REQ-SVC-008.P1 -->
@@ -407,7 +407,7 @@ properties: none — process exit handling around real processes; the examples e
 <!-- id: REQ-SVC-009.A2 -->
 - Ending the server with SIGTERM stops its services the same way.
 <!-- id: REQ-SVC-009.A3 -->
-- After a server is killed with SIGKILL, a new server lists the leftover service as running and `specship_yolo_service_stop` stops it; a recorded service whose process has gone is not stopped and is removed from the record.
+- After a server is killed with SIGKILL, a new server lists the leftover service as running and `specship_god_service_stop` stops it; a recorded service whose process has gone is not stopped and is removed from the record.
 
 <!-- id: REQ-SVC-010 -->
 ## Services MUST start with bounded memory and without prompts
@@ -471,7 +471,7 @@ properties: none — the argument check is REQ-BUILD-002.P2; the examples cover 
 - A command whose program is on neither `PATH` nor in the service folder is refused with a message naming the program, and no process starts.
 
 <!-- id: REQ-SVC-012 -->
-## `specship_yolo_http_request` MUST call only allowed hosts and return a bounded answer
+## `specship_god_http_request` MUST call only allowed hosts and return a bounded answer
 
 The tool sends one request (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD` or
 `OPTIONS`) with optional headers and body; a `graphql` input (`query` and
@@ -512,7 +512,7 @@ implementations:
   tags: security
 
 <!-- id: REQ-SVC-013 -->
-## `specship_yolo_proxy_check` MUST report proxy targets and change only their port numbers on request
+## `specship_god_proxy_check` MUST report proxy targets and change only their port numbers on request
 
 For a frontend service, the tool reads its `vite.config.*` proxy section or its
 `proxy.conf.json` and lists every proxy route whose target is `localhost` or
@@ -555,8 +555,8 @@ implementations:
 <!-- id: REQ-SVC-014 -->
 ## The Docker read tools MUST read only, and only a named container's log
 
-`specship_yolo_docker_status` lists the running containers (all containers with
-`all: true`) with name, image, state, ports and status. `specship_yolo_docker_logs`
+`specship_god_docker_status` lists the running containers (all containers with
+`all: true`) with name, image, state, ports and status. `specship_god_docker_logs`
 returns the last `tail` lines (100 by default, at most 1000) of one container,
 with timestamps on request. A container name must start with a letter or digit
 and contain only letters, digits, `_`, `.` and `-`. When Docker is not
@@ -583,7 +583,7 @@ implementations:
   tags: security
 
 <!-- id: REQ-SVC-015 -->
-## `specship_yolo_docker_compose` MUST only start, stop, restart or list a compose file inside the project
+## `specship_god_docker_compose` MUST only start, stop, restart or list a compose file inside the project
 
 The tool takes an `action` of `up`, `down`, `restart` or `status` and an
 optional compose `file` inside the folder (by default `compose.yaml`,
@@ -611,7 +611,7 @@ implementations:
   tags: security
 
 <!-- id: REQ-SVC-016 -->
-## `specship_yolo_bundle_size` MUST rank the built frontend files by compressed size against a budget
+## `specship_god_bundle_size` MUST rank the built frontend files by compressed size against a budget
 
 The tool reads the frontend's build output folder (`dist`, else `build`, or an
 `outDir` inside the folder), takes every `.js`, `.mjs`, `.cjs` and `.css` file,
@@ -642,7 +642,7 @@ implementations:
   covers: A1
 
 <!-- id: REQ-SVC-017 -->
-## `specship_yolo_visual_diff` MUST compare two PNG images pixel by pixel
+## `specship_god_visual_diff` MUST compare two PNG images pixel by pixel
 
 The tool reads two PNG files inside the project, both 8 bits per channel and
 not interlaced, in any colour type; other PNGs, files that are not PNGs, and
@@ -709,7 +709,7 @@ properties: none — reads one config section with fixed fallbacks; the examples
 <!-- id: REQ-SVC-018.A2 -->
 - `startTimeoutSeconds: 0`, `"long"` or `99999` keeps 120, and the tool result carries a warning naming `specship.config.json`.
 <!-- id: REQ-SVC-018.A3 -->
-- `http.allowedHosts: ["*.uat.example.corp"]` lets `specship_yolo_http_request` reach `api.uat.example.corp` and nothing else outside loopback.
+- `http.allowedHosts: ["*.uat.example.corp"]` lets `specship_god_http_request` reach `api.uat.example.corp` and nothing else outside loopback.
 
 <!-- id: REQ-SVC-019 -->
 ## The trust policies MUST cover every service tool
@@ -849,7 +849,7 @@ verifies:
 ## SpecShip MUST check every service before it is started and keep the result in a plan file
 
 Found on 2026-12-28 at a client: a Spring Boot module started with
-`specship_yolo_service_start` exited with code 1, and nothing said why. What
+`specship_god_service_start` exited with code 1, and nothing said why. What
 fails is seldom detection. It is the machine and the build: a program that
 is not installed, no Java, dependencies not installed, a port already taken,
 or a Maven module whose sibling modules were never installed.
@@ -865,7 +865,7 @@ Before any service is started, SpecShip checks each planned service:
 - a Maven module inside a multi-module project finds, in the local Maven
   repository, every sibling module it depends on. A sibling that is missing
   is named, with the advice to run `mvn install -DskipTests` in the parent
-  project first, which `specship_yolo_mvn_run` can do. The local repository
+  project first, which `specship_god_mvn_run` can do. The local repository
   is `localRepository` from `~/.m2/settings.xml`, else `~/.m2/repository`; a
   version SpecShip cannot work out is not checked.
 
@@ -875,8 +875,8 @@ the id, kind, folder, the program found, the arguments, port, health
 address, start order and the problems found. A service with problems is
 `problems`, one SpecShip runs is `running`, any other is `ready`.
 `specship init` writes it after indexing and prints one line per service
-with its problems. `specship_yolo_service_detect` writes it again and
-returns the same checks. When `specship_yolo_service_start` fails, its
+with its problems. `specship_god_service_detect` writes it again and
+returns the same checks. When `specship_god_service_start` fails, its
 error ends with the problems found for that service. A problem is advice:
 only a missing program, or a frontend tool that is not installed, stops a
 start.
@@ -915,7 +915,7 @@ verifies:
 <!-- id: REQ-SVC-020.A5 -->
 - `specship init` in a project with one detected service writes `.specship/services-plan.json` and prints the service's id and its problems.
 <!-- id: REQ-SVC-020.A6 -->
-- When `specship_yolo_service_start` fails for a service that has problems, the error ends with those problems.
+- When `specship_god_service_start` fails for a service that has problems, the error ends with those problems.
 
 <!-- id: REQ-SVC-021 -->
 ## `specship services save` MUST record the detected plans in the configuration, run by the developer only
@@ -938,7 +938,7 @@ configuration.
 `specship.config.json` is a guard file (REQ-GUARD-002), which the agent's
 tools never write. So saving is a command for the developer's terminal: like
 `specship approve`, it is refused inside a coding agent's shell, and no MCP
-tool writes the file. `specship_yolo_service_detect` says the command to run.
+tool writes the file. `specship_god_service_detect` says the command to run.
 
 implementations:
   - src/services/preflight.ts:portableDefinition

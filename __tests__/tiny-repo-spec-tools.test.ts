@@ -116,9 +116,9 @@ describe.skipIf(!fts5Available)('tiny-repo trim keeps the spec layer when specs 
   it('REQ-AUDFIX-009.A2: <500 files with no specs keeps exactly the pre-fix tiny-repo list', async () => {
     const { specCount, names } = await makeProject(false);
     expect(specCount).toBe(0);
-    // The yolo tools survive every trim (REQ-SHELL-013).
-    expect(names().filter((n) => !n.startsWith('specship_yolo_'))).toEqual(TODAY_TINY_LIST);
-    expect(names()).toContain('specship_yolo_mvn_run');
+    // The god tools survive every trim (REQ-SHELL-013).
+    expect(names().filter((n) => !n.startsWith('specship_god_'))).toEqual(TODAY_TINY_LIST);
+    expect(names()).toContain('specship_god_mvn_run');
     for (const t of SPEC_LAYER) expect(names()).not.toContain(t);
     process.env.SPECSHIP_INTEGRATIONS = 'jira';
     expect(names().some((n) => n.startsWith('specship_jira_'))).toBe(false);

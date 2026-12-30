@@ -1,5 +1,5 @@
 /**
- * Argument builders and parsers for the yolo git read tools (GIT-DOC,
+ * Argument builders and parsers for the god git read tools (GIT-DOC,
  * REQ-GIT-001). Pure: no git is run here.
  *
  * Every user-supplied revision or path is checked before it is placed. A value

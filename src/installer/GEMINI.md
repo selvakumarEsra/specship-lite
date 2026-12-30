@@ -34,7 +34,7 @@ in `targets/types.ts` is kept so the contract suite still iterates
      probe; tests pin it) — an older or unknown version is skipped with a
      note and the install still exits 0;
   6. unless `--no-trust` (trust is the default, decided 2026-12-28),
-     `~/.gemini/policies/specship.toml` auto-allowing the read-only and yolo
+     `~/.gemini/policies/specship.toml` auto-allowing the read-only and god
      tools and denying covered shell commands; `--no-trust` and uninstall
      remove it only when it carries our header.
 - **The pack is Gemini-shaped.** `targets/pack.ts` is the single list of

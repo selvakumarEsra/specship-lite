@@ -94,3 +94,32 @@ verifies:
 - Existing flags keep working: `--statusline`/`--skip-statusline`, `--skip-index`, `-y/--yes` (still fully non-interactive), `--location`. Non-TTY runs never prompt (unchanged).
 <!-- id: REQ-SLIM-003.A4 -->
 - A user with an existing status line configured is not prompted and not overwritten (current guarantee preserved under the new default).
+
+<!-- id: REQ-SLIM-004 -->
+## The npm package MUST ship each installer asset once, under `dist/`
+
+The installer reads its commands, its subagent and its skill through
+`packageAssetPath`, which looks in `dist/` first (REQ-INSTALL-ASSETS-001). The
+build copies `commands/`, `agents/` and `skills/` into `dist/`, so packing the
+root directories as well shipped every asset twice: 134 KB that no installed
+package ever read. The root directories stay in the repository as the sources.
+
+Non-goal: the Gemini CLI extension under `gemini-extension/`, which holds the
+same content rendered in Gemini's own format and is read by Gemini CLI itself.
+
+implementations:
+  - src/installer/targets/shared.ts:packageAssetPath
+
+verifies:
+  - __tests__/pack-guard.test.ts:reqSlim004A1
+  - __tests__/pack-guard.test.ts:reqSlim004A2
+  - __tests__/pack-guard.test.ts:reqSlim004A3
+
+## Acceptance
+<!-- id: REQ-SLIM-004.A1 -->
+- `npm pack` lists 0 files under the root `commands/`, `agents/` or `skills/` directories.
+<!-- id: REQ-SLIM-004.A2 -->
+- `npm pack` lists every shipped command, the `specship-explorer` subagent and every shipped skill file under `dist/commands/`, `dist/agents/` and `dist/skills/`; a shipped asset missing from `dist/` fails the guard.
+<!-- id: REQ-SLIM-004.A3 -->
+- From a directory holding only the packed `dist/` (no root `commands/`, `agents/` or `skills/`), `packageAssetPath` resolves each of the three directories inside `dist/`, and a Gemini CLI install writes all 8 command files without a missing-file error.
+

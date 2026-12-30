@@ -30,6 +30,6 @@ async function reqGit011A4(): Promise<void> {
   expect(env.GCM_INTERACTIVE).toBe('never');
 }
 
-describe('yolo git runner spawn (REQ-GIT-011)', () => {
+describe('god git runner spawn (REQ-GIT-011)', () => {
   it('REQ-GIT-011.A4: git runs from PATH with no shell and no prompts', reqGit011A4);
 });

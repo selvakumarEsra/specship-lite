@@ -17,13 +17,14 @@ import { SERVER_INSTRUCTIONS, LITE_SERVER_INSTRUCTIONS } from '../src/mcp/server
 import { renderGeminiPolicyToml, renderGeminiAdminPolicyToml } from '../src/installer/targets/gemini';
 import { decideRawArgs } from '../src/git/policy';
 import { ReadOnlySpecShipTools } from '../src/mcp/readonly-tools';
+import { toolGroup } from '../src/telemetry/session-capture';
 import { writeRecords } from '../src/services/manager';
 
 const T = 120_000;
 const POSIX = process.platform !== 'win32';
 const NEW_TOOLS = [
-  'specship_yolo_git_branch', 'specship_yolo_git_sync', 'specship_yolo_git_stash', 'specship_yolo_git_unstage',
-  'specship_yolo_gradle_run', 'specship_yolo_npm_install', 'specship_yolo_toolchain', 'specship_yolo_port_info',
+  'specship_god_git_branch', 'specship_god_git_sync', 'specship_god_git_stash', 'specship_god_git_unstage',
+  'specship_god_gradle_run', 'specship_god_npm_install', 'specship_god_toolchain', 'specship_god_port_info',
 ];
 
 let base: string;
@@ -93,33 +94,33 @@ async function reqShell001A1(): Promise<void> {
 
 async function reqShell001A2(): Promise<void> {
   const covered: Array<[string, string]> = [
-    ['git log --oneline -5', 'specship_yolo_git_log'],
-    ['git status', 'specship_yolo_git_status'],
-    ['git checkout -b feature/x', 'specship_yolo_git_branch'],
-    ['git pull', 'specship_yolo_git_sync'],
-    ['git stash', 'specship_yolo_git_stash'],
-    ['git restore --staged src/a.ts', 'specship_yolo_git_unstage'],
-    ['git remote -v', 'specship_yolo_git_raw'],
-    ['mvn clean install', 'specship_yolo_mvn_run'],
-    ['./mvnw test', 'specship_yolo_mvn_test'], // REQ-BUILD-017.A6
-    ['.\\mvnw.cmd -pl staticdata test', 'specship_yolo_mvn_test'],
-    ['mvn test-compile', 'specship_yolo_mvn_run'],
-    ['mvn package -DskipTests', 'specship_yolo_mvn_run'],
-    ['./gradlew test', 'specship_yolo_gradle_test'], // REQ-BUILD-018.A4
-    ['./gradlew build', 'specship_yolo_gradle_run'],
-    ['npm ci', 'specship_yolo_npm_install'],
-    ['npm install', 'specship_yolo_npm_install'],
-    ['npm i --legacy-peer-deps', 'specship_yolo_npm_install'],
-    ['npm run build', 'specship_yolo_npm_run'],
-    ['npm test', 'specship_yolo_npm_test'],
-    ['java -version', 'specship_yolo_toolchain'],
-    ['node -v', 'specship_yolo_toolchain'],
-    ['where java', 'specship_yolo_toolchain'],
-    ['echo %JAVA_HOME%', 'specship_yolo_toolchain'],
-    ['netstat -ano', 'specship_yolo_port_info'],
-    ['curl http://localhost:8080/health', 'specship_yolo_http_request'],
-    ['curl -s http://127.0.0.1:3000/api', 'specship_yolo_http_request'],
-    ['docker ps -a', 'specship_yolo_docker_status'],
+    ['git log --oneline -5', 'specship_god_git_log'],
+    ['git status', 'specship_god_git_status'],
+    ['git checkout -b feature/x', 'specship_god_git_branch'],
+    ['git pull', 'specship_god_git_sync'],
+    ['git stash', 'specship_god_git_stash'],
+    ['git restore --staged src/a.ts', 'specship_god_git_unstage'],
+    ['git remote -v', 'specship_god_git_raw'],
+    ['mvn clean install', 'specship_god_mvn_run'],
+    ['./mvnw test', 'specship_god_mvn_test'], // REQ-BUILD-017.A6
+    ['.\\mvnw.cmd -pl staticdata test', 'specship_god_mvn_test'],
+    ['mvn test-compile', 'specship_god_mvn_run'],
+    ['mvn package -DskipTests', 'specship_god_mvn_run'],
+    ['./gradlew test', 'specship_god_gradle_test'], // REQ-BUILD-018.A4
+    ['./gradlew build', 'specship_god_gradle_run'],
+    ['npm ci', 'specship_god_npm_install'],
+    ['npm install', 'specship_god_npm_install'],
+    ['npm i --legacy-peer-deps', 'specship_god_npm_install'],
+    ['npm run build', 'specship_god_npm_run'],
+    ['npm test', 'specship_god_npm_test'],
+    ['java -version', 'specship_god_toolchain'],
+    ['node -v', 'specship_god_toolchain'],
+    ['where java', 'specship_god_toolchain'],
+    ['echo %JAVA_HOME%', 'specship_god_toolchain'],
+    ['netstat -ano', 'specship_god_port_info'],
+    ['curl http://localhost:8080/health', 'specship_god_http_request'],
+    ['curl -s http://127.0.0.1:3000/api', 'specship_god_http_request'],
+    ['docker ps -a', 'specship_god_docker_status'],
   ];
   for (const [cmd, tool] of covered) expect(redirectOf(cmd), cmd).toBe(tool);
   for (const cmd of [
@@ -185,7 +186,7 @@ async function reqShell002A2(): Promise<void> {
 async function reqShell003A1(): Promise<void> {
   for (const text of [SERVER_INSTRUCTIONS, LITE_SERVER_INSTRUCTIONS]) {
     expect(text).toContain('## Shell commands — use the SpecShip tool instead');
-    for (const t of ['specship_yolo_mvn_run', 'specship_yolo_git_status', 'specship_yolo_toolchain', 'specship_yolo_service_start']) expect(text).toContain(t);
+    for (const t of ['specship_god_mvn_run', 'specship_god_git_status', 'specship_god_toolchain', 'specship_god_service_start']) expect(text).toContain(t);
     expect(text).toMatch(/never retry the same command/);
   }
 }
@@ -196,14 +197,14 @@ const branchNow = (repo: string): string => git(repo, 'symbolic-ref', '--short',
 
 async function reqShell004A1(): Promise<void> {
   const repo = mkRepo(project);
-  const c = await call('specship_yolo_git_branch', { action: 'create', name: 'feature/y' });
+  const c = await call('specship_god_git_branch', { action: 'create', name: 'feature/y' });
   expect(c.isError, c.text).toBe(false);
   expect(branchNow(repo)).toBe('feature/y');
-  const list = (await call('specship_yolo_git_branch', { action: 'list' })).json();
+  const list = (await call('specship_god_git_branch', { action: 'list' })).json();
   expect(list.current).toBe('feature/y');
   expect(list.branches.find((b: any) => b.name === 'feature/y').current).toBe(true);
   for (const name of ['main', 'bad..name', 'feature/x', '-x', 'a b']) {
-    const r = await call('specship_yolo_git_branch', { action: 'create', name });
+    const r = await call('specship_god_git_branch', { action: 'create', name });
     expect(r.isError, name).toBe(true);
     expect(r.text, name).toMatch(/Refused/);
   }
@@ -218,10 +219,10 @@ async function reqShell004A2(): Promise<void> {
   git(repo, 'config', 'user.email', 't@example.com');
   git(repo, 'config', 'user.name', 'T');
   git(repo, 'branch', 'local-one');
-  let r = await call('specship_yolo_git_branch', { action: 'switch', name: 'local-one' });
+  let r = await call('specship_god_git_branch', { action: 'switch', name: 'local-one' });
   expect(r.isError, r.text).toBe(false);
   expect(branchNow(repo)).toBe('local-one');
-  r = await call('specship_yolo_git_branch', { action: 'switch', name: 'only-remote' });
+  r = await call('specship_god_git_branch', { action: 'switch', name: 'only-remote' });
   expect(r.isError, r.text).toBe(false);
   expect(branchNow(repo)).toBe('only-remote');
   expect(git(repo, 'rev-parse', '--abbrev-ref', 'only-remote@{u}').trim()).toBe('origin/only-remote');
@@ -234,10 +235,10 @@ async function reqShell004A3(): Promise<void> {
   git(repo, 'commit', '-q', '-am', 'chore: other');
   git(repo, 'switch', '-q', 'feature/x');
   write(path.join(repo, 'README.md'), 'my edit\n');
-  const r = await call('specship_yolo_git_branch', { action: 'switch', name: 'other' });
+  const r = await call('specship_god_git_branch', { action: 'switch', name: 'other' });
   expect(r.isError).toBe(true);
   expect(r.text).toMatch(/overwritten/);
-  expect(r.text).toMatch(/specship_yolo_git_stash/);
+  expect(r.text).toMatch(/specship_god_git_stash/);
   expect(branchNow(repo)).toBe('feature/x');
   expect(fs.readFileSync(path.join(repo, 'README.md'), 'utf8')).toBe('my edit\n');
 }
@@ -263,11 +264,11 @@ function remoteWithNewCommit(dir: string): { repo: string; other: string } {
 async function reqShell005A1(): Promise<void> {
   const { repo, other } = remoteWithNewCommit(project);
   const head = git(other, 'rev-parse', 'HEAD').trim();
-  let r = await call('specship_yolo_git_sync', { action: 'fetch' });
+  let r = await call('specship_god_git_sync', { action: 'fetch' });
   expect(r.isError, r.text).toBe(false);
   expect(git(repo, 'rev-parse', 'origin/main').trim()).toBe(head);
   expect(fs.existsSync(path.join(repo, 'new.txt'))).toBe(false);
-  r = await call('specship_yolo_git_sync', { action: 'pull' });
+  r = await call('specship_god_git_sync', { action: 'pull' });
   expect(r.isError, r.text).toBe(false);
   expect(r.json().updated).toBe(true);
   expect(git(repo, 'rev-parse', 'HEAD').trim()).toBe(head);
@@ -279,7 +280,7 @@ async function reqShell005A2(): Promise<void> {
   git(repo, 'add', '-A');
   git(repo, 'commit', '-q', '-m', 'feat: mine');
   const before = git(repo, 'rev-parse', 'HEAD').trim();
-  const r = await call('specship_yolo_git_sync', { action: 'pull' });
+  const r = await call('specship_god_git_sync', { action: 'pull' });
   expect(r.isError).toBe(true);
   expect(r.text).toMatch(/diverged/);
   expect(git(repo, 'rev-parse', 'HEAD').trim()).toBe(before);
@@ -289,7 +290,7 @@ async function reqShell005A2(): Promise<void> {
 async function reqShell005A3(): Promise<void> {
   remoteWithNewCommit(path.join(project, 'app-service'));
   remoteWithNewCommit(path.join(project, 'gateway-service'));
-  const r = await call('specship_yolo_git_sync', { action: 'pull', allRepos: true });
+  const r = await call('specship_god_git_sync', { action: 'pull', allRepos: true });
   expect(r.isError, r.text).toBe(false);
   const out = r.json();
   expect(out.repositories).toHaveLength(2);
@@ -301,17 +302,17 @@ async function reqShell005A3(): Promise<void> {
 async function reqShell006A1(): Promise<void> {
   const repo = mkRepo(project);
   write(path.join(repo, 'README.md'), 'changed\n');
-  let r = await call('specship_yolo_git_stash', { action: 'push', message: 'wip login' });
+  let r = await call('specship_god_git_stash', { action: 'push', message: 'wip login' });
   expect(r.isError, r.text).toBe(false);
   expect(git(repo, 'status', '--porcelain').trim()).toBe('');
-  const list = (await call('specship_yolo_git_stash', { action: 'list' })).json();
+  const list = (await call('specship_god_git_stash', { action: 'list' })).json();
   expect(list.stashes).toHaveLength(1);
   expect(list.stashes[0].subject).toMatch(/wip login/);
-  r = await call('specship_yolo_git_stash', { action: 'pop' });
+  r = await call('specship_god_git_stash', { action: 'pop' });
   expect(r.isError, r.text).toBe(false);
   expect(fs.readFileSync(path.join(repo, 'README.md'), 'utf8')).toBe('changed\n');
-  expect((await call('specship_yolo_git_stash', { action: 'list' })).json().stashes).toEqual([]);
-  const drop = await call('specship_yolo_git_stash', { action: 'drop' });
+  expect((await call('specship_god_git_stash', { action: 'list' })).json().stashes).toEqual([]);
+  const drop = await call('specship_god_git_stash', { action: 'drop' });
   expect(drop.isError).toBe(true);
   expect(drop.text).toMatch(/Refused/);
 }
@@ -325,7 +326,7 @@ async function reqShell007A1(): Promise<void> {
   write(path.join(repo, 'a.txt'), 'a\n');
   write(path.join(repo, 'b.txt'), 'b\n');
   git(repo, 'add', 'a.txt', 'b.txt');
-  let r = await call('specship_yolo_git_unstage', { files: ['a.txt'] });
+  let r = await call('specship_god_git_unstage', { files: ['a.txt'] });
   expect(r.isError, r.text).toBe(false);
   expect(staged(repo)).toEqual(['b.txt']);
   expect(fs.readFileSync(path.join(repo, 'a.txt'), 'utf8')).toBe('a\n');
@@ -337,12 +338,12 @@ async function reqShell007A1(): Promise<void> {
   write(path.join(empty, 'c.txt'), 'c\n');
   write(path.join(empty, 'd.txt'), 'd\n');
   git(empty, 'add', '-A');
-  r = await call('specship_yolo_git_unstage', { files: ['c.txt'], repoPath: 'fresh' });
+  r = await call('specship_god_git_unstage', { files: ['c.txt'], repoPath: 'fresh' });
   expect(r.isError, r.text).toBe(false);
   expect(staged(empty)).toEqual(['d.txt']);
   expect(fs.existsSync(path.join(empty, 'c.txt'))).toBe(true);
 
-  r = await call('specship_yolo_git_unstage', { files: ['../x'] });
+  r = await call('specship_god_git_unstage', { files: ['../x'] });
   expect(r.isError).toBe(true);
   expect(r.text).toMatch(/Refused/);
   expect(staged(repo)).toEqual(['b.txt']);
@@ -356,13 +357,13 @@ async function reqShell008A1(): Promise<void> {
   git(repo, 'add', '-A');
   git(repo, 'commit', '-q', '-m', 'feat: todo');
   for (const args of [['grep', '-n', 'TODO'], ['reflog', '-5'], ['remote', '-v'], ['tag', '-l'], ['worktree', 'list']]) {
-    const r = await call('specship_yolo_git_raw', { args });
+    const r = await call('specship_god_git_raw', { args });
     expect(r.isError, `${args.join(' ')}: ${r.text}`).toBe(false);
   }
-  expect((await call('specship_yolo_git_raw', { args: ['grep', '-n', 'TODO'] })).text).toContain('src.ts:1');
+  expect((await call('specship_god_git_raw', { args: ['grep', '-n', 'TODO'] })).text).toContain('src.ts:1');
   for (const args of [['grep', '-O', 'x'], ['reflog', 'expire', '--all'], ['remote', 'add', 'x', 'y'], ['tag', 'v9'], ['worktree', 'add', 'x']]) {
     expect(decideRawArgs(args).allow, args.join(' ')).toBe(false);
-    const r = await call('specship_yolo_git_raw', { args });
+    const r = await call('specship_god_git_raw', { args });
     expect(r.isError, args.join(' ')).toBe(true);
   }
   expect(git(repo, 'tag').trim()).toBe('');
@@ -384,7 +385,7 @@ function fakeGradle(dir: string): void {
 async function reqShell009A1(): Promise<void> {
   mkRepo(project);
   fakeGradle(project);
-  const r = await call('specship_yolo_gradle_run', { tasks: ['test'] });
+  const r = await call('specship_god_gradle_run', { tasks: ['test'] });
   expect(r.isError, r.text).toBe(false);
   expect(r.text).toContain('gradlew test --console=plain');
 }
@@ -393,12 +394,12 @@ async function reqShell009A2(): Promise<void> {
   mkRepo(project);
   fakeGradle(project);
   for (const tasks of [['bootRun'], [':api:bootRun'], ['publish'], ['publishToMavenLocal'], ['build', '--continuous'], ['build', '-t'], ['build', '--scan']]) {
-    const r = await call('specship_yolo_gradle_run', { tasks });
+    const r = await call('specship_god_gradle_run', { tasks });
     expect(r.isError, tasks.join(' ')).toBe(true);
     expect(r.text, tasks.join(' ')).toMatch(/Refused/);
   }
   fs.mkdirSync(path.join(project, 'plain'));
-  const r = await call('specship_yolo_gradle_run', { tasks: ['build'], projectPath: 'plain' });
+  const r = await call('specship_god_gradle_run', { tasks: ['build'], projectPath: 'plain' });
   expect(r.isError).toBe(true);
   expect(r.text).toMatch(/no Gradle build/);
 }
@@ -418,7 +419,7 @@ async function reqShell010A1(): Promise<void> {
   process.env.npm_config_fund = 'false';
   execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['install', '--package-lock-only', '--no-audit', '--no-fund'], { cwd: project, stdio: 'ignore', shell: process.platform === 'win32' });
   expect(fs.existsSync(path.join(project, 'package-lock.json'))).toBe(true);
-  const r = await call('specship_yolo_npm_install', {});
+  const r = await call('specship_god_npm_install', {});
   expect(r.isError, r.text).toBe(false);
   expect(fs.existsSync(path.join(project, 'node_modules', 'locallib', 'package.json'))).toBe(true);
 }
@@ -427,11 +428,11 @@ async function reqShell010A2(): Promise<void> {
   mkRepo(project);
   write(path.join(project, 'package.json'), JSON.stringify({ name: 'app', version: '1.0.0' }));
   for (const args of [['lodash'], ['--global'], ['-g'], ['--save', 'x']]) {
-    const r = await call('specship_yolo_npm_install', { mode: 'install', args });
+    const r = await call('specship_god_npm_install', { mode: 'install', args });
     expect(r.isError, args.join(' ')).toBe(true);
     expect(r.text, args.join(' ')).toMatch(/Refused/);
   }
-  const ci = await call('specship_yolo_npm_install', { mode: 'ci' });
+  const ci = await call('specship_god_npm_install', { mode: 'ci' });
   expect(ci.isError).toBe(true);
   expect(ci.text).toMatch(/lock/);
   expect(fs.existsSync(path.join(project, 'node_modules'))).toBe(false);
@@ -442,7 +443,7 @@ async function reqShell010A2(): Promise<void> {
 async function reqShell011A1(): Promise<void> {
   mkRepo(project);
   process.env.PATH = [path.dirname(process.execPath), ...(origEnv.PATH ?? '').split(path.delimiter)].join(path.delimiter);
-  const all = (await call('specship_yolo_toolchain', {})).json();
+  const all = (await call('specship_god_toolchain', {})).json();
   const node = all.tools.find((t: any) => t.tool === 'node');
   expect(node.found).toBe(true);
   expect(node.version).toBe(process.version);
@@ -450,14 +451,14 @@ async function reqShell011A1(): Promise<void> {
   expect(Object.keys(all.env)).toEqual(['JAVA_HOME', 'MAVEN_HOME', 'M2_HOME', 'GRADLE_HOME']);
 
   process.env.PATH = path.join(base, 'empty-bin');
-  const none = (await call('specship_yolo_toolchain', { tools: ['dotnet'] })).json();
+  const none = (await call('specship_god_toolchain', { tools: ['dotnet'] })).json();
   expect(none.tools).toEqual([{ tool: 'dotnet', found: false }]);
 
   process.env.PATH = [path.dirname(process.execPath)].join(path.delimiter);
-  const only = (await call('specship_yolo_toolchain', { tools: ['node'] })).json();
+  const only = (await call('specship_god_toolchain', { tools: ['node'] })).json();
   expect(only.tools.map((t: any) => t.tool)).toEqual(['node']);
 
-  const bad = await call('specship_yolo_toolchain', { tools: ['cobol'] });
+  const bad = await call('specship_god_toolchain', { tools: ['cobol'] });
   expect(bad.isError).toBe(true);
 }
 
@@ -472,13 +473,13 @@ async function freePort(): Promise<number> {
 async function reqShell011A2(): Promise<void> {
   mkRepo(project);
   const free = await freePort();
-  expect((await call('specship_yolo_port_info', { port: free })).json()).toEqual({ port: free, inUse: false });
+  expect((await call('specship_god_port_info', { port: free })).json()).toEqual({ port: free, inUse: false });
 
   const server = net.createServer();
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const port = (server.address() as net.AddressInfo).port;
   try {
-    let info = (await call('specship_yolo_port_info', { port })).json();
+    let info = (await call('specship_god_port_info', { port })).json();
     expect(info.inUse).toBe(true);
     if (info.pid !== null) expect(info.pid).toBe(process.pid); // null where the system cannot report owners
     expect(info.startedBySpecShip).toBeNull();
@@ -487,12 +488,12 @@ async function reqShell011A2(): Promise<void> {
       id: 'api', pid: process.pid, port, commandLine: '', command: ['node'], folder: project,
       logFile: path.join(project, 'api.log'), startedAt: new Date().toISOString(), health: '/', kind: 'node',
     }]);
-    info = (await call('specship_yolo_port_info', { port })).json();
+    info = (await call('specship_god_port_info', { port })).json();
     expect(info.startedBySpecShip.id).toBe('api');
   } finally {
     await new Promise<void>((r) => server.close(() => r()));
   }
-  const bad = await call('specship_yolo_port_info', { port: 70000 });
+  const bad = await call('specship_god_port_info', { port: 70000 });
   expect(bad.isError).toBe(true);
 }
 
@@ -507,8 +508,36 @@ async function reqShell012A1(): Promise<void> {
   }
   const served = new Set(tools.map((t) => t.name));
   for (const t of NEW_TOOLS) expect(served.has(t), t).toBe(true);
-  for (const t of ['specship_yolo_toolchain', 'specship_yolo_port_info']) expect(ReadOnlySpecShipTools).toContain(t);
+  for (const t of ['specship_god_toolchain', 'specship_god_port_info']) expect(ReadOnlySpecShipTools).toContain(t);
   for (const t of NEW_TOOLS.slice(0, 6)) expect(ReadOnlySpecShipTools).not.toContain(t);
+}
+
+// ------------------------------------------------------------------ REQ-SHELL-014
+
+const OLD = 'yo' + 'lo'; // the old prefix, spelled so this file holds no old name
+
+function reqShell014A1(): void {
+  const names = tools.map((t) => t.name);
+  expect(names.filter((n) => n.includes(OLD))).toEqual([]);
+  expect(names.filter((n) => n.startsWith('specship_god_')).length).toBeGreaterThanOrEqual(36);
+  for (const text of [renderGeminiPolicyToml(), renderGeminiAdminPolicyToml(), SERVER_INSTRUCTIONS, LITE_SERVER_INSTRUCTIONS]) {
+    expect(text.toLowerCase()).not.toContain(OLD);
+  }
+}
+
+async function reqShell014A2(): Promise<void> {
+  for (const rest of ['git_status', 'nothing']) {
+    const res = await new ToolHandler(null).execute(`specship_${OLD}_${rest}`, {});
+    expect(res.isError).toBe(true);
+    const text = res.content.map((c) => c.text ?? '').join('\n');
+    expect(text).toContain(`specship_god_${rest}`);
+    expect(text).toContain('renamed');
+  }
+}
+
+function reqShell014A3(): void {
+  expect(toolGroup('mcp_specship_specship_god_git_status')).toBe('specship_action');
+  expect(toolGroup('mcp_specship_specship_explore')).toBe('specship_lookup');
 }
 
 // ------------------------------------------------------------------ REQ-SHELL-013
@@ -520,12 +549,12 @@ async function reqShell013A1(): Promise<void> {
   try {
     await cg.indexAll();
     // The declared-command tool is listed only when commands are declared (REQ-CMD-006).
-    const yolo = tools.map((t) => t.name).filter((n) => n.startsWith('specship_yolo_') && n !== 'specship_yolo_cmd_run');
-    expect(yolo.length).toBeGreaterThanOrEqual(36);
+    const god = tools.map((t) => t.name).filter((n) => n.startsWith('specship_god_') && n !== 'specship_god_cmd_run');
+    expect(god.length).toBeGreaterThanOrEqual(36);
     for (const model of [undefined, 'claude-haiku-4-5']) {
       if (model) process.env.SPECSHIP_MODEL = model; else delete process.env.SPECSHIP_MODEL;
       const listed = new ToolHandler(cg).getTools().map((t) => t.name);
-      for (const t of yolo) expect(listed, `${t} (${model ?? 'default'})`).toContain(t);
+      for (const t of god) expect(listed, `${t} (${model ?? 'default'})`).toContain(t);
       for (const t of ['specship_callers', 'specship_impact']) expect(listed).not.toContain(t);
     }
   } finally {
@@ -540,7 +569,10 @@ describe('SHELL-DOC — redirects, policies and instructions (REQ-SHELL-001..003
   it('REQ-SHELL-002.A2: both policies deny git push with the G9 message', reqShell002A2);
   it('REQ-SHELL-003.A1: both instruction variants carry the shell section', reqShell003A1);
   it('REQ-SHELL-012.A1: both policies allow the eight new tools', reqShell012A1);
-  it('REQ-SHELL-013.A1: small projects and small models still list every yolo tool', reqShell013A1, T);
+  it('REQ-SHELL-013.A1: small projects and small models still list every god tool', reqShell013A1, T);
+  it('REQ-SHELL-014.A1: no served tool, policy or instruction text keeps the old prefix', reqShell014A1);
+  it('REQ-SHELL-014.A2: a call to an old name is answered with the new name', reqShell014A2);
+  it('REQ-SHELL-014.A3: the god tools are grouped as actions in telemetry', reqShell014A3);
 });
 
 describe('SHELL-DOC — the new git tools (REQ-SHELL-004..008)', () => {

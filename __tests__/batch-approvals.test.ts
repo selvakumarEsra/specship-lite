@@ -236,16 +236,16 @@ async function reqBatch003A1(): Promise<void> {
   const r = await call('specship_steps', {
     steps: [
       { tool: 'specship_edit', args: { edits: [{ path: 'src/a.js', old_string: '= 1', new_string: '= 2' }] } },
-      { tool: 'specship_yolo_npm_run', args: { script: 'test' } },
-      { tool: 'specship_yolo_git_status', args: {} },
+      { tool: 'specship_god_npm_run', args: { script: 'test' } },
+      { tool: 'specship_god_git_status', args: {} },
     ],
   });
   expect(r.isError, r.text).toBe(false);
   const outcomes = [...r.text.matchAll(/--- step (\d) (\S+): (\w+)/g)].map((m) => [m[1], m[2], m[3]]);
   expect(outcomes).toEqual([
     ['1', 'specship_edit', 'ok'],
-    ['2', 'specship_yolo_npm_run', 'ok'],
-    ['3', 'specship_yolo_git_status', 'ok'],
+    ['2', 'specship_god_npm_run', 'ok'],
+    ['3', 'specship_god_git_status', 'ok'],
   ]);
   expect(r.text).toContain('ok 2');
 }
@@ -253,16 +253,16 @@ async function reqBatch003A1(): Promise<void> {
 async function reqBatch003A2(): Promise<void> {
   testProject(); // a.js is 1, so the test fails
   const steps = [
-    { tool: 'specship_yolo_git_status', args: {} },
-    { tool: 'specship_yolo_npm_run', args: { script: 'test' } },
-    { tool: 'specship_yolo_git_status', args: {} },
+    { tool: 'specship_god_git_status', args: {} },
+    { tool: 'specship_god_npm_run', args: { script: 'test' } },
+    { tool: 'specship_god_git_status', args: {} },
   ];
   const stop = await call('specship_steps', { steps });
   expect(stop.isError).toBe(true);
-  expect(stop.text).toMatch(/--- step 2 specship_yolo_npm_run: failed/);
-  expect(stop.text).toMatch(/--- step 3 specship_yolo_git_status: skipped/);
+  expect(stop.text).toMatch(/--- step 2 specship_god_npm_run: failed/);
+  expect(stop.text).toMatch(/--- step 3 specship_god_git_status: skipped/);
   const all = await call('specship_steps', { steps, continue_on_failure: true });
-  expect(all.text).toMatch(/--- step 3 specship_yolo_git_status: ok/);
+  expect(all.text).toMatch(/--- step 3 specship_god_git_status: ok/);
 }
 
 async function reqBatch003A3(): Promise<void> {
@@ -270,13 +270,13 @@ async function reqBatch003A3(): Promise<void> {
   const r = await call('specship_steps', {
     steps: [
       { tool: 'specship_cli_run', args: { command: 'approve' } },
-      { tool: 'specship_yolo_git_raw', args: { args: ['push', 'origin', 'main'] } },
+      { tool: 'specship_god_git_raw', args: { args: ['push', 'origin', 'main'] } },
     ],
     continue_on_failure: true,
   });
   expect(r.text).toMatch(/--- step 1 specship_cli_run: refused/);
   expect(r.text).toMatch(/developer's alone/);
-  expect(r.text).toMatch(/--- step 2 specship_yolo_git_raw: (refused|failed)/);
+  expect(r.text).toMatch(/--- step 2 specship_god_git_raw: (refused|failed)/);
   expect(r.text).toMatch(/push/i);
   const work = JSON.parse(read('.specship/session/work.json'));
   expect(work.approvals).toEqual([]);
@@ -290,7 +290,7 @@ async function reqBatch003A4(): Promise<void> {
     expect(r.text, tool).toContain('ran nothing');
     expect(read('src/a.js')).toBe('module.exports = 1;\n');
   }
-  const many = Array.from({ length: 16 }, () => ({ tool: 'specship_yolo_git_status', args: {} }));
+  const many = Array.from({ length: 16 }, () => ({ tool: 'specship_god_git_status', args: {} }));
   const r = await call('specship_steps', { steps: many });
   expect(r.isError).toBe(true);
   expect(r.text).toMatch(/at most 15 steps/);

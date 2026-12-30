@@ -129,17 +129,17 @@ describe('REQ-DOMAIN-005 — no new MCP tool; instructions pointer present', () 
     //   specship_jira_regression_record — REQ-JIRAREG-005)
     // + 2 confluence, opt-in (specship_confluence_preview / _publish — CONFL-DOC,
     //   REQ-CONFL-005)
-    // + 10 yolo git tools (specship_yolo_git_status / _diff / _log / _show /
-    //   _blame — GIT-DOC, REQ-GIT-001; specship_yolo_git_raw — REQ-GIT-003;
-    //   specship_yolo_git_repos — REQ-GIT-012; specship_yolo_git_add / _commit /
+    // + 10 god git tools (specship_god_git_status / _diff / _log / _show /
+    //   _blame — GIT-DOC, REQ-GIT-001; specship_god_git_raw — REQ-GIT-003;
+    //   specship_god_git_repos — REQ-GIT-012; specship_god_git_add / _commit /
     //   _smart_commit — REQ-GIT-004..007)
-    // + 12 yolo build tools (node, npx, npm and Maven — BUILD-DOC)
-    // + 13 yolo service tools (start, stop and call local services — SVC-DOC)
+    // + 12 god build tools (node, npx, npm and Maven — BUILD-DOC)
+    // + 13 god service tools (start, stop and call local services — SVC-DOC)
     // + 8 tools that replace shell commands (git branch / sync / stash / unstage,
     //   gradle_run, npm_install, toolchain, port_info — SHELL-DOC)
-    // + 1 tool for commands the developer declared (specship_yolo_cmd_run,
+    // + 1 tool for commands the developer declared (specship_god_cmd_run,
     //   listed only when some are declared — CMD-DOC)
-    // + 2 test tools (specship_yolo_mvn_test / _gradle_test — REQ-BUILD-017/018)
+    // + 2 test tools (specship_god_mvn_test / _gradle_test — REQ-BUILD-017/018)
     // + 11 SpecShip CLI tools (specship_help, _work, _start, _sync, _lint, _ready,
     //   _postcheck, _check, _coverage, _verify, _cli_run — CLITOOLS-DOC)
     // + 3 batch tools (specship_read, _edit, _steps — BATCH-DOC) = 89.

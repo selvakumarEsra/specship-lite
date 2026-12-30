@@ -3135,7 +3135,7 @@ program
   // SpecShip-lite has one target (REQ-LITE-006): "gemini" (default; "auto" /
   // "all" mean the same) or "none" to skip. Any other id exits non-zero.
   .option('-t, --target <id>', 'Agent to wire: "gemini" (default and only target; "auto"/"all" mean the same) | "none" = skip')
-  .option('--trust', `(default, REQ-GEMINI-009) Write ~/${hostTraitsFor('gemini').configDir}/policies/specship.toml: auto-allow SpecShip's read-only and yolo tools, and deny shell commands a SpecShip tool covers. An admin policy still wins`)
+  .option('--trust', `(default, REQ-GEMINI-009) Write ~/${hostTraitsFor('gemini').configDir}/policies/specship.toml: auto-allow SpecShip's read-only and god tools, and deny shell commands a SpecShip tool covers. An admin policy still wins`)
   .option('--no-trust', `Write no trust policy, and remove the one an earlier install wrote; ${hostTraitsFor('gemini').displayName} then asks before every SpecShip tool`)
   // REQ-AGENTSWITCH-006.A3: reinstall for every recorded agent. Run by
   // `specship update` (through the new binary) and the bundle installer; exits
@@ -3356,7 +3356,7 @@ program
  */
 program
   .command('tools <action> [name] [run...]')
-  .description('Commands the agent may run as specship_yolo_cmd_run: `add <name> -- <program> <args…>` (use {param} for values the agent fills), `list`, or `remove <name>`.')
+  .description('Commands the agent may run as specship_god_cmd_run: `add <name> -- <program> <args…>` (use {param} for values the agent fills), `list`, or `remove <name>`.')
   .option('--description <text>', 'What the command does, shown to the model')
   .option('--folder <path>', 'Where it runs, relative to the project root (default the root)')
   .option('--timeout <seconds>', 'Time limit, 5 to 3600 seconds (default 120)')
@@ -3398,7 +3398,7 @@ program
     if (typeof r === 'string') { error(r); process.exit(1); }
     const params = Object.keys(r.params);
     success(`Declared ${name}: ${r.run.join(' ')} in ${path.join(root, 'specship.config.json')}.`);
-    info(`The agent runs it with specship_yolo_cmd_run {name: "${name}"${params.length ? `, params: {${params.map((p) => `${p}: …`).join(', ')}}` : ''}}; running ${hostTraitsFor('gemini').displayName} sessions pick it up within a few seconds.`);
+    info(`The agent runs it with specship_god_cmd_run {name: "${name}"${params.length ? `, params: {${params.map((p) => `${p}: …`).join(', ')}}` : ''}}; running ${hostTraitsFor('gemini').displayName} sessions pick it up within a few seconds.`);
     process.exit(0);
   });
 
@@ -4458,7 +4458,7 @@ program
           }
           {
             // G8 (REQ-GUARD-007, REQ-BUILD-013): never from an agent's shell or
-            // from a program a yolo tool started.
+            // from a program a god tool started.
             const { refuseInsideAgent } = await import('../lifecycle/approve');
             const refusal = refuseInsideAgent('workflow approve');
             if (refusal) {

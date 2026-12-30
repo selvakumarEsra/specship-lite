@@ -1,5 +1,5 @@
 /**
- * Run a program for the yolo tools (GIT-DOC REQ-GIT-011, BUILD-DOC
+ * Run a program for the god tools (GIT-DOC REQ-GIT-011, BUILD-DOC
  * REQ-BUILD-002). One runner for git, node, npm, npx and Maven.
  *
  * No shell: the program gets an argument list, so no argument is read by a
@@ -48,7 +48,7 @@ export interface RunResult {
 export const DEFAULT_MAX_BYTES = 1024 * 1024;
 
 /**
- * Marks every program a yolo tool starts, so the SpecShip approval commands
+ * Marks every program a god tool starts, so the SpecShip approval commands
  * refuse to run from it (REQ-BUILD-013, G8).
  */
 export const AGENT_TOOL_ENV = 'SPECSHIP_AGENT_TOOL';

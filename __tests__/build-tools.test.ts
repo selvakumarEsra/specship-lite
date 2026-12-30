@@ -1,5 +1,5 @@
 /**
- * BUILD-DOC — the yolo build tools end to end: the real ToolHandler, real
+ * BUILD-DOC — the god build tools end to end: the real ToolHandler, real
  * node and npm, a fake Maven wrapper, fake installed binaries and a local fake
  * npm registry, so nothing reaches the network or the developer's npm config.
  */
@@ -15,7 +15,7 @@ import { execFileSync } from 'child_process';
 import { ToolHandler, tools } from '../src/mcp/tools';
 import { runProgram } from '../src/exec/run';
 import { loadBuildRules } from '../src/build/policy';
-import { ReadOnlySpecShipTools, YoloBuildReadTools, YoloBuildRunTools } from '../src/mcp/readonly-tools';
+import { ReadOnlySpecShipTools, GodBuildReadTools, GodBuildRunTools } from '../src/mcp/readonly-tools';
 import { renderGeminiPolicyToml, renderGeminiAdminPolicyToml } from '../src/installer/targets/gemini';
 
 const POSIX = process.platform !== 'win32';
@@ -116,7 +116,7 @@ afterEach(() => {
 });
 
 async function call(name: string, args: Record<string, unknown> = {}): Promise<{ text: string; isError: boolean }> {
-  const res = await new ToolHandler(null).execute(`specship_yolo_${name}`, args);
+  const res = await new ToolHandler(null).execute(`specship_god_${name}`, args);
   return { text: res.content.map((c) => c.text).join('\n'), isError: res.isError === true };
 }
 
@@ -574,7 +574,7 @@ async function reqBuild014A3(): Promise<void> {
 
 // ------------------------------------------------------------------ REQ-BUILD-015
 
-const ALL_BUILD = [...YoloBuildReadTools, ...YoloBuildRunTools];
+const ALL_BUILD = [...GodBuildReadTools, ...GodBuildRunTools];
 
 function allowedTools(toml: string): string[] {
   return toml.split('[[rule]]').slice(1)
@@ -593,9 +593,9 @@ async function reqBuild015A1(): Promise<void> {
 }
 
 async function reqBuild015A2(): Promise<void> {
-  expect(YoloBuildReadTools).toHaveLength(8);
-  for (const t of YoloBuildReadTools) expect(ReadOnlySpecShipTools).toContain(t);
-  for (const t of YoloBuildRunTools) expect(ReadOnlySpecShipTools).not.toContain(t);
+  expect(GodBuildReadTools).toHaveLength(8);
+  for (const t of GodBuildReadTools) expect(ReadOnlySpecShipTools).toContain(t);
+  for (const t of GodBuildRunTools) expect(ReadOnlySpecShipTools).not.toContain(t);
 }
 
 // ------------------------------------------------------------------ REQ-BUILD-016
@@ -643,14 +643,14 @@ async function reqBuild016A5(): Promise<void> {
 
 const T = 60_000;
 
-describe('yolo build tools: scope (REQ-BUILD-001)', () => {
+describe('god build tools: scope (REQ-BUILD-001)', () => {
   it('REQ-BUILD-001.A1: no projectPath acts on the project root', reqBuild001A1, T);
   it('REQ-BUILD-001.A2: a subfolder and a worktree are accepted', reqBuild001A2, T);
   it('REQ-BUILD-001.A3: outside folders, symlinks out and ../ are refused', reqBuild001A3, T);
   it('REQ-BUILD-001.A4: a missing package.json or pom.xml is named', reqBuild001A4, T);
 });
 
-describe('yolo build tools: running programs (REQ-BUILD-002, REQ-BUILD-003)', () => {
+describe('god build tools: running programs (REQ-BUILD-002, REQ-BUILD-003)', () => {
   it('REQ-BUILD-002.A1: arguments never reach a shell', reqBuild002A1, T);
   it.skipIf(!POSIX)('REQ-BUILD-002.A2: the time limit stops the program and its children', reqBuild002A2, T);
   it('REQ-BUILD-002.A3: output past 1 MB keeps the end with a note', reqBuild002A3, T);
@@ -661,7 +661,7 @@ describe('yolo build tools: running programs (REQ-BUILD-002, REQ-BUILD-003)', ()
   it('REQ-BUILD-003.A4: a time limit is an error naming the limit', reqBuild003A4, T);
 });
 
-describe('yolo build tools: what may run (REQ-BUILD-004..009, REQ-BUILD-016)', () => {
+describe('god build tools: what may run (REQ-BUILD-004..009, REQ-BUILD-016)', () => {
   it('REQ-BUILD-004.A1: a script file runs with its arguments; --check checks syntax', reqBuild004A1, T);
   it('REQ-BUILD-004.A3: a script outside the folder or missing is refused', reqBuild004A3, T);
   it.skipIf(!POSIX)('REQ-BUILD-005.A1: installed binaries run through npx', reqBuild005A1, T);
@@ -686,7 +686,7 @@ describe('yolo build tools: what may run (REQ-BUILD-004..009, REQ-BUILD-016)', (
   it('REQ-BUILD-016.A5: a call loop is judged without hanging', reqBuild016A5, T);
 });
 
-describe('yolo build tools: npm queries (REQ-BUILD-010..012)', () => {
+describe('god build tools: npm queries (REQ-BUILD-010..012)', () => {
   it('REQ-BUILD-010.A1: versions are cut to the latest 15', reqBuild010A1, T);
   it('REQ-BUILD-010.A2: the version limit is clamped', reqBuild010A2, T);
   it('REQ-BUILD-010.A3: invalid package names are refused', reqBuild010A3, T);
@@ -700,7 +700,7 @@ describe('yolo build tools: npm queries (REQ-BUILD-010..012)', () => {
   it('REQ-BUILD-012.A5: invalid names and levels are refused', reqBuild012A5, T);
 });
 
-describe('yolo build tools: guards and policy (REQ-BUILD-013..015)', () => {
+describe('god build tools: guards and policy (REQ-BUILD-013..015)', () => {
   it('REQ-BUILD-013.A1: a script cannot record an approval', reqBuild013A1, T);
   it('REQ-BUILD-013.A2: programs carry the agent-tool marker and CI=true', reqBuild013A2, T);
   it('REQ-BUILD-014.A1: build.runSeconds sets the run limit', reqBuild014A1, T);

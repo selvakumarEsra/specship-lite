@@ -1,5 +1,5 @@
 /**
- * What the yolo service tools may do (SVC-DOC). Every decision here is pure,
+ * What the god service tools may do (SVC-DOC). Every decision here is pure,
  * or reads only `specship.config.json`, so each rule is tested on its own.
  *
  * - Declared services and limits (REQ-SVC-004, REQ-SVC-018) from the

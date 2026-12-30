@@ -8,13 +8,13 @@ priority: high
 <!-- id: SHELL-DOC -->
 # Gemini uses SpecShip's tools, not the shell, for git, builds and services
 
-The yolo tools (GIT-DOC, BUILD-DOC, SVC-DOC) exist so that Gemini CLI can run
+The god tools (GIT-DOC, BUILD-DOC, SVC-DOC) exist so that Gemini CLI can run
 git, builds and local services without a confirmation prompt for every
 command. On a client's machine on 2026-12-28, Gemini 3.8 Flash still ran
 `git log`, `mvn clean install` and `java -version` through
 `run_shell_command`, and each one asked the developer for approval.
 
-A review of the 36 yolo tools against the commands developers run found two
+A review of the 36 god tools against the commands developers run found two
 kinds of gap:
 
 - **Nothing steers the model at the moment it picks the shell.** The tool
@@ -142,10 +142,10 @@ verifies:
 
 ## Acceptance
 <!-- id: REQ-SHELL-003.A1 -->
-- The full and the compact instructions each contain the section, naming `specship_yolo_mvn_run`, `specship_yolo_git_status`, `specship_yolo_toolchain` and `specship_yolo_service_start`, and the rule against retrying a denied command.
+- The full and the compact instructions each contain the section, naming `specship_god_mvn_run`, `specship_god_git_status`, `specship_god_toolchain` and `specship_god_service_start`, and the rule against retrying a denied command.
 
 <!-- id: REQ-SHELL-004 -->
-## `specship_yolo_git_branch` MUST list, create and switch branches, and never delete or force
+## `specship_god_git_branch` MUST list, create and switch branches, and never delete or force
 
 `action: "list"` lists the local branches with the current one, its upstream
 and ahead/behind counts. `action: "create"` creates `name` from `from`
@@ -178,7 +178,7 @@ verifies:
 - `switch` with an uncommitted change that the other branch would overwrite is refused with git's message and the advice to commit or stash, and the file keeps its change.
 
 <!-- id: REQ-SHELL-005 -->
-## `specship_yolo_git_sync` MUST fetch, and pull only by fast-forward
+## `specship_god_git_sync` MUST fetch, and pull only by fast-forward
 
 `action: "fetch"` fetches from `remote` (default every remote).
 `action: "pull"` fetches and fast-forwards the current branch; when the
@@ -208,7 +208,7 @@ verifies:
 - With `allRepos: true` in a folder holding two repositories, `pull` returns one entry per repository.
 
 <!-- id: REQ-SHELL-006 -->
-## `specship_yolo_git_stash` MUST save, list, show and restore stashes, and never drop them
+## `specship_god_git_stash` MUST save, list, show and restore stashes, and never drop them
 
 `action: "push"` saves the changes (with `message`, and untracked files with
 `includeUntracked: true`); `list` lists the stashes; `show` shows one as a
@@ -229,7 +229,7 @@ verifies:
 - `push` with a message saves a change and the working tree is clean; `list` names the stash; `pop` brings the change back and the list is empty.
 
 <!-- id: REQ-SHELL-007 -->
-## `specship_yolo_git_unstage` MUST unstage files without touching the working tree
+## `specship_god_git_unstage` MUST unstage files without touching the working tree
 
 It removes `files` (default every staged file) from the index and leaves
 their contents in the working tree, also in a repository with no commits.
@@ -248,7 +248,7 @@ verifies:
 - After staging two files, unstaging one leaves only the other staged and both files unchanged on disk; in a repository with no commits, unstaging works the same way; `../x` is refused.
 
 <!-- id: REQ-SHELL-008 -->
-## `specship_yolo_git_raw` MUST also run the read-only forms of grep, reflog, remote, tag and worktree
+## `specship_god_git_raw` MUST also run the read-only forms of grep, reflog, remote, tag and worktree
 
 The allowlist of REQ-GIT-003 adds `grep` (without `-O`/`--open-files-in-pager`,
 which runs a program), `reflog` (only listing: no `expire` or `delete`),
@@ -270,7 +270,7 @@ verifies:
 - `["grep", "-n", "TODO"]`, `["reflog", "-5"]`, `["remote", "-v"]`, `["tag", "-l"]` and `["worktree", "list"]` run; `["grep", "-O", "x"]`, `["reflog", "expire", "--all"]`, `["remote", "add", "x", "y"]`, `["tag", "v9"]` and `["worktree", "add", "x"]` are refused before git runs.
 
 <!-- id: REQ-SHELL-009 -->
-## `specship_yolo_gradle_run` MUST run Gradle tasks like the Maven tool runs goals
+## `specship_god_gradle_run` MUST run Gradle tasks like the Maven tool runs goals
 
 In a folder with a Gradle build (`build.gradle`, `build.gradle.kts`,
 `settings.gradle` or `settings.gradle.kts`) it runs `tasks` with the
@@ -301,7 +301,7 @@ verifies:
 - `bootRun`, `publish`, `--continuous` and `--scan` are refused before anything runs, and a folder with no Gradle build is refused.
 
 <!-- id: REQ-SHELL-010 -->
-## `specship_yolo_npm_install` MUST install exactly what the project's manifest and lockfile name
+## `specship_god_npm_install` MUST install exactly what the project's manifest and lockfile name
 
 `mode: "ci"` runs `npm ci`; `mode: "install"` runs `npm install` with no
 package names, which may update the lockfile. Without `mode`, `ci` is used
@@ -328,16 +328,16 @@ verifies:
 - `args: ["lodash"]` and `args: ["--global"]` are refused before npm runs.
 
 <!-- id: REQ-SHELL-011 -->
-## `specship_yolo_toolchain` and `specship_yolo_port_info` MUST answer the version, path and port questions
+## `specship_god_toolchain` and `specship_god_port_info` MUST answer the version, path and port questions
 
-`specship_yolo_toolchain` reports, for Java, `javac`, Maven, Gradle, Node,
+`specship_god_toolchain` reports, for Java, `javac`, Maven, Gradle, Node,
 npm, git, Docker, Python, Go and .NET, whether each is found, its full path
 and the first line of its version output, plus the project's Maven and
 Gradle wrappers, `JAVA_HOME`, `MAVEN_HOME`, `M2_HOME`, `GRADLE_HOME`, the
 operating system and the `PATH` folders. `tools` narrows it to some of them.
 Each version command stops after 10 seconds. It changes nothing.
 
-`specship_yolo_port_info` reports whether `port` is in use on this machine,
+`specship_god_port_info` reports whether `port` is in use on this machine,
 and if so the process id, its command line, and the service id when
 SpecShip started it. It changes nothing.
 
@@ -353,9 +353,9 @@ verifies:
 
 ## Acceptance
 <!-- id: REQ-SHELL-011.A1 -->
-- `specship_yolo_toolchain` reports Node as found with the running Node's version, a program missing from `PATH` as not found, and with `tools: ["node"]` reports only Node.
+- `specship_god_toolchain` reports Node as found with the running Node's version, a program missing from `PATH` as not found, and with `tools: ["node"]` reports only Node.
 <!-- id: REQ-SHELL-011.A2 -->
-- `specship_yolo_port_info` reports a free port as free, a port held by a test server as in use with that server's process id, and a port of a service SpecShip started with its service id.
+- `specship_god_port_info` reports a free port as free, a port held by a test server as in use with that server's process id, and a port of a service SpecShip started with its service id.
 
 <!-- id: REQ-SHELL-013 -->
 ## No tool-list trim MUST hide the tools that replace shell commands
@@ -363,7 +363,7 @@ verifies:
 The MCP server trims the tools it lists for small projects (under 500
 indexed files, REQ-AUDFIX-009) and for small models (REQ-LOWEND-003). Those
 trims target code-graph lookups, which a small project answers with one
-search. The `specship_yolo_*` tools replace shell commands instead; hiding
+search. The `specship_god_*` tools replace shell commands instead; hiding
 them leaves the model no tool and sends it to the shell, so every trim keeps
 them.
 
@@ -378,13 +378,13 @@ verifies:
 
 ## Acceptance
 <!-- id: REQ-SHELL-013.A1 -->
-- In a project with fewer than 500 indexed files, with and without a small-model session, the listed tools include every `specship_yolo_*` tool the server serves, while the trimmed code-graph tools (`specship_callers`, `specship_impact`) stay absent.
+- In a project with fewer than 500 indexed files, with and without a small-model session, the listed tools include every `specship_god_*` tool the server serves, while the trimmed code-graph tools (`specship_callers`, `specship_impact`) stay absent.
 
 <!-- id: REQ-SHELL-012 -->
 ## The trust policies MUST cover the new tools
 
-Both policies allow the eight new tools. `specship_yolo_toolchain` and
-`specship_yolo_port_info` also join the read-only tool list (REQ-AGY-002);
+Both policies allow the eight new tools. `specship_god_toolchain` and
+`specship_god_port_info` also join the read-only tool list (REQ-AGY-002);
 the six that change a repository or install or run code do not.
 
 implementations:
@@ -398,3 +398,39 @@ verifies:
 ## Acceptance
 <!-- id: REQ-SHELL-012.A1 -->
 - Both policies allow all eight new tools; the two read tools are in `ReadOnlySpecShipTools` and the other six are absent from it.
+
+<!-- id: REQ-SHELL-014 -->
+## The tools that replace shell commands MUST be named `specship_god_*`
+
+The tools that run git, builds, local services and declared commands were
+named `specship_yolo_*`. They are now `specship_god_*`. Only the prefix
+changed: each tool keeps the rest of its name, its arguments, its checks and
+its refusals.
+
+Gemini CLI's own "YOLO mode" and its `--yolo` flag are Google's names and are
+not part of this rename.
+
+Non-goal: serving the old names as aliases. A call to an old name is answered
+with the new name, so an agent working from an old note corrects itself in one
+step.
+
+implementations:
+  - src/mcp/tools.ts:RENAMED_TOOL_PREFIX
+  - src/mcp/tools.ts:ToolHandler.execute
+  - src/telemetry/session-capture.ts:toolGroup
+
+properties: none — a fixed prefix over a fixed tool list; the examples check every served name
+
+verifies:
+  - __tests__/shell-coverage.test.ts:reqShell014A1
+  - __tests__/shell-coverage.test.ts:reqShell014A2
+  - __tests__/shell-coverage.test.ts:reqShell014A3
+
+## Acceptance
+<!-- id: REQ-SHELL-014.A1 -->
+- The server serves 0 tools whose name contains `yolo` and at least 36 tools whose name starts with `specship_god_`; neither trust policy and neither server instruction text contains `yolo`.
+<!-- id: REQ-SHELL-014.A2 -->
+- A call to `specship_yolo_git_status` returns an error whose text names `specship_god_git_status` and runs nothing; a call to `specship_yolo_nothing` is answered the same way, naming `specship_god_nothing`.
+<!-- id: REQ-SHELL-014.A3 -->
+- The telemetry tool group of `mcp_specship_specship_god_git_status` is `specship_action`, and the group of `mcp_specship_specship_explore` is `specship_lookup`.
+

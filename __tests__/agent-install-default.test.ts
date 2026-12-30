@@ -35,7 +35,7 @@ describe('REQ-GEMINI-009 — specship install writes the trust policy by default
     let r = install({});
     expect(r.status, String(r.stderr)).toBe(0);
     expect(fs.existsSync(policy)).toBe(true);
-    expect(fs.readFileSync(policy, 'utf-8')).toContain('specship_yolo_mvn_run');
+    expect(fs.readFileSync(policy, 'utf-8')).toContain('specship_god_mvn_run');
     expect(String(r.stdout) + String(r.stderr)).toContain('--no-trust');
     r = install({}, ['--no-trust']);
     expect(r.status, String(r.stderr)).toBe(0);

@@ -1,5 +1,5 @@
 /**
- * REQ-GIT-001 — the yolo git read tools report repository state without
+ * REQ-GIT-001 — the god git read tools report repository state without
  * changing it (specs/lite-git-tools.md).
  *
  * Drives the real ToolHandler.execute against a temp repository, so the
@@ -45,7 +45,7 @@ afterEach(() => {
 });
 
 async function call(name: string, args: Record<string, unknown> = {}): Promise<{ text: string; isError: boolean }> {
-  const res = await new ToolHandler(null).execute(`specship_yolo_git_${name}`, args);
+  const res = await new ToolHandler(null).execute(`specship_god_git_${name}`, args);
   return { text: res.content.map((c) => c.text).join('\n'), isError: res.isError === true };
 }
 
@@ -199,7 +199,7 @@ async function reqGit001P2(): Promise<void> {
   );
 }
 
-describe('yolo git read tools (REQ-GIT-001)', () => {
+describe('god git read tools (REQ-GIT-001)', () => {
   it('REQ-GIT-001.A1: status lists branch and staged, modified, untracked files', reqGit001A1);
   it('REQ-GIT-001.A2: diff shows staged only, a range, and name-status', reqGit001A2);
   it('REQ-GIT-001.A3: log returns 10 by default and at most 200', reqGit001A3);

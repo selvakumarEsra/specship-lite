@@ -1,5 +1,5 @@
 /**
- * What the yolo git tools may do (GIT-DOC). One module for every git policy
+ * What the god git tools may do (GIT-DOC). One module for every git policy
  * decision, so the feature adds few files to the published package
  * (REQ-SLIM-001.A2's file budget).
  *

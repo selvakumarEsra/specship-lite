@@ -18,7 +18,7 @@ Found on 2026-12-28 on a client's Windows machine. Gemini CLI's `specship`
 tool calls returned `Not connected` part-way through a session, right after
 `specship doctor` had run in Gemini's shell. The model then fell back to
 shell commands (`git log`, `mvn clean install`), and each of those asked for
-approval, which is what the yolo tools exist to avoid. `specship doctor` in
+approval, which is what the god tools exist to avoid. `specship doctor` in
 the shell still reported the server healthy, because it starts a server of
 its own.
 
@@ -45,7 +45,7 @@ as it already does when the daemon never comes up.
 A tool call that was sent to the daemon and not yet answered when the
 connection closed MUST receive a JSON-RPC error saying the SpecShip daemon
 stopped and the call should be made again. The session MUST NOT send that
-call again by itself: yolo tools start services, commit and build, so
+call again by itself: god tools start services, commit and build, so
 running one twice is not safe.
 
 If the daemon is lost 3 times within 10 minutes, the session MUST stop

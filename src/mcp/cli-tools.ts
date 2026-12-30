@@ -435,7 +435,7 @@ export const CLI_TOOL_DEFINITIONS: ToolDefinition[] = [
   },
   {
     name: 'specship_lint',
-    description: `Lint spec files (specship lint --json): missing id markers, criteria, link blocks, property ledgers. Returns the findings; fails when any is an error. ${NOT_SHELL}`,
+    description: `Lint spec files (specship lint --json): missing id markers, criteria, link blocks, property ledgers, and the depth contract (intent, rules, data, examples). Each finding carries a hint (how to fix it) and sometimes a question to ask the developer; the report gives a depth score. Fails when any finding is an error. ${NOT_SHELL}`,
     inputSchema: { type: 'object', properties: { paths: { type: 'array', items: { type: 'string' }, description: 'Spec files (default: all under specs/).' }, projectPath: PROJECT_PATH } },
   },
   {

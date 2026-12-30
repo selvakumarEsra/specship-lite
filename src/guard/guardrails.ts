@@ -364,7 +364,7 @@ export function routePrompt(input: RouteInput): string | null {
       );
     case 'speccing':
       return (
-        `SpecShip router (G1): ${req} is being specified. Put this change into the spec under specs/ (criteria and properties), ` +
+        `SpecShip router (G1): ${req} is being specified. Put this change into the spec under specs/ (depth: full — intent, rules, data, examples, criteria and properties), lint it and apply the hint of each finding, ` +
         `run \`specship ready ${s.requirement ?? '<REQ>'}\`, and ask the developer to approve it with \`specship approve\` in their terminal. Do not edit source files yet.`
       );
     case 'approved':

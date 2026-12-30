@@ -46,6 +46,17 @@ Pattern: `[-*]\s+([^\s:]+)\s*:\s*([A-Za-z0-9_$.]+)`. Common breakages:
 
 Finding format: *"Line N: implementations entry `…` doesn't match the parser pattern. The link won't be extracted."*
 
+### S6. The depth findings are clear
+
+Run `mcp__specship__specship_lint` on the file. Under `depth: full` every
+finding whose code starts with `depth_` is an error: a missing `## Intent`,
+`## Rules`, `## Data` or `## Examples`; an input with no domain; a rule no
+criterion checks; a criterion that cites no rule; a range bound that appears in
+no example; a vague word. Each finding carries a `hint` (apply it) and
+sometimes a `question` (ask the developer).
+
+Finding format: *"REQ-X: `depth_rule_uncovered` — rule R3 is checked by no criterion. Add a criterion ending `(rules: R3)`."*
+
 ## Quality checks (block writing on critical, warn on minor)
 
 ### Q1. RFC 2119 keyword used (CRITICAL if missing)
@@ -132,11 +143,11 @@ These are work-in-progress signals that shouldn't ship in a spec.
 
 Finding format: *"Line N contains `TODO`. Specs are contracts; address before committing."*
 
-### H4. Body is concise
+### H4. The prose carries no rule the sections lack
 
-Spec bodies that read like essays usually contain narrative justification that belongs in the commit message, not the spec.
+A limit, a condition or an error that appears only in the requirement's prose is invisible to the lint, the property harvest and the test plan. Move it into `## Rules` (and its values into `## Data` and `## Examples`). Keep the rules; move only history and motivation to the commit message.
 
-Finding format (subjective): *"REQ-X body is ~N words. Consider trimming the rationale — keep the spec to the contract; put motivation in the commit message."*
+Finding format: *"REQ-X prose says 'at most 3 retries' but no rule states it. Add `- R4: A failed send is retried at most 3 times.` and a criterion that checks it."*
 
 ## Sample review output
 

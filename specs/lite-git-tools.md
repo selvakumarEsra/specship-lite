@@ -37,10 +37,10 @@ Tools:
 
 | Tool | Kind |
 |---|---|
-| `specship_yolo_git_repos`, `specship_yolo_git_status`, `specship_yolo_git_diff`, `specship_yolo_git_log`, `specship_yolo_git_show`, `specship_yolo_git_blame` | read |
-| `specship_yolo_git_raw` | read, allowlisted subcommands |
-| `specship_yolo_git_add`, `specship_yolo_git_commit`, `specship_yolo_git_smart_commit` | write, guarded |
-| `specship_yolo_git_push` | write, stage 12 only (specified; not served yet) |
+| `specship_god_git_repos`, `specship_god_git_status`, `specship_god_git_diff`, `specship_god_git_log`, `specship_god_git_show`, `specship_god_git_blame` | read |
+| `specship_god_git_raw` | read, allowlisted subcommands |
+| `specship_god_git_add`, `specship_god_git_commit`, `specship_god_git_smart_commit` | write, guarded |
+| `specship_god_git_push` | write, stage 12 only (specified; not served yet) |
 
 Non-goals:
 
@@ -53,14 +53,14 @@ Non-goals:
 <!-- id: REQ-GIT-001 -->
 ## The read tools MUST report repository state without changing it
 
-`specship_yolo_git_status` reports the current branch, its upstream and how far
+`specship_god_git_status` reports the current branch, its upstream and how far
 ahead or behind it is, and the staged, modified, deleted, renamed and untracked
-files. `specship_yolo_git_diff` shows unstaged changes by default, staged changes with
+files. `specship_god_git_diff` shows unstaged changes by default, staged changes with
 `staged`, or a comparison given as `revisionRange`, as `from` and `to`, or as
 `from` alone; it can be narrowed to one `filePath` and summarised as `stat`,
-`nameStatus` or `nameOnly`. `specship_yolo_git_log` returns the last `maxCount`
+`nameStatus` or `nameOnly`. `specship_god_git_log` returns the last `maxCount`
 commits (default 10, at most 200), optionally `oneline`, with `stat`, or over a
-range. `specship_yolo_git_show` shows one commit, and `specship_yolo_git_blame` annotates
+range. `specship_god_git_show` shows one commit, and `specship_god_git_blame` annotates
 one file, optionally a line range. None of them changes the index, the working
 tree, refs or config.
 
@@ -82,11 +82,11 @@ verifies:
 
 ## Acceptance
 <!-- id: REQ-GIT-001.A1 -->
-- On a repository with one staged, one modified and one untracked file, `specship_yolo_git_status` returns the branch name and each file in its own list.
+- On a repository with one staged, one modified and one untracked file, `specship_god_git_status` returns the branch name and each file in its own list.
 <!-- id: REQ-GIT-001.A2 -->
-- `specship_yolo_git_diff` with `staged: true` shows only the staged change; with `revisionRange: "main..feature"` it shows the commits' changes; with `nameStatus: true` each line is a status letter and a path.
+- `specship_god_git_diff` with `staged: true` shows only the staged change; with `revisionRange: "main..feature"` it shows the commits' changes; with `nameStatus: true` each line is a status letter and a path.
 <!-- id: REQ-GIT-001.A3 -->
-- `specship_yolo_git_log` with no `maxCount` returns at most 10 commits, and a `maxCount` above 200 returns at most 200.
+- `specship_god_git_log` with no `maxCount` returns at most 10 commits, and a `maxCount` above 200 returns at most 200.
 <!-- id: REQ-GIT-001.A4 -->
 - After any sequence of read-tool calls, `git status --porcelain`, the refs and `.git/config` are byte-identical to before.
 <!-- id: REQ-GIT-001.A5 -->
@@ -163,7 +163,7 @@ verifies:
   tags: security
 
 <!-- id: REQ-GIT-003 -->
-## `specship_yolo_git_raw` MUST run only allowlisted read-only git commands
+## `specship_god_git_raw` MUST run only allowlisted read-only git commands
 
 `args` is a list of git arguments. The first argument must be one of `log`,
 `show`, `diff`, `blame`, `status`, `rev-parse`, `ls-files`, `merge-base`,
@@ -217,7 +217,7 @@ verifies:
 <!-- id: REQ-GIT-004 -->
 ## Staging MUST refuse guard, credential and index files
 
-`specship_yolo_git_add` takes `files`. `["."]` stages every change in the working
+`specship_god_git_add` takes `files`. `["."]` stages every change in the working
 tree except refused paths, which it lists as skipped. A refused path named
 explicitly fails the whole call and stages nothing. Refused paths are guard files
 (REQ-GUARD-002), files under `.specship/`, credential files SpecShip knows
@@ -258,7 +258,7 @@ verifies:
 <!-- id: REQ-GIT-005 -->
 ## A commit through the tools MUST pass the same gate as the pre-commit hook
 
-`specship_yolo_git_commit` and `specship_yolo_git_smart_commit` refuse to commit when the
+`specship_god_git_commit` and `specship_god_git_smart_commit` refuse to commit when the
 staged files change source and the work state is not `building` or
 `awaiting-final` and no bypass is recorded, exactly as `decidePreCommit`
 decides (REQ-GUARD-012). Spec and documentation files may be committed in any
@@ -355,7 +355,7 @@ verifies:
   covers: A1, A4
 
 <!-- id: REQ-GIT-007 -->
-## `specship_yolo_git_smart_commit` MUST stage, commit and summarise in one call
+## `specship_god_git_smart_commit` MUST stage, commit and summarise in one call
 
 It stages `files` (default `["."]`) under REQ-GIT-004, commits under REQ-GIT-005
 and REQ-GIT-006, and returns the commit hash, branch, final message, the
@@ -390,7 +390,7 @@ verifies:
 - In a project folder holding three repositories, two with changes on feature branches and one on `main` with changes, `allRepos: true` commits the two, refuses the third naming its protected branch with its index unchanged, and returns three entries.
 
 <!-- id: REQ-GIT-008 -->
-## `specship_yolo_git_push` MUST push only at stage 12, after approval 2
+## `specship_god_git_push` MUST push only at stage 12, after approval 2
 
 The push is allowed only when the work state records approval 2 for the active
 requirement, the current branch is the work state's branch, and that branch is
@@ -465,7 +465,7 @@ verifies:
 
 So that one trust decision covers git work, the `--trust` policy
 (REQ-GEMINI-009) and the managed administrator policy (REQ-GUARD-015) both allow
-all fifteen `specship_yolo_git_*` tools: the seven read tools and the eight write tools (the four of REQ-SHELL-004..007 included). The read tools also join the agy driver's
+all fifteen `specship_god_git_*` tools: the seven read tools and the eight write tools (the four of REQ-SHELL-004..007 included). The read tools also join the agy driver's
 per-step allow rule (REQ-AGY-002). The G9 shell denial of `git push` is
 unchanged. The G10 rule for connector writes does not apply to the git tools,
 because they enforce their own gates.
@@ -485,7 +485,7 @@ verifies:
 
 ## Acceptance
 <!-- id: REQ-GIT-010.A1 -->
-- The `--trust` policy and the administrator policy each list all fifteen `specship_yolo_git_*` tools under a `decision = "allow"` rule for `mcpName = "specship"`.
+- The `--trust` policy and the administrator policy each list all fifteen `specship_god_git_*` tools under a `decision = "allow"` rule for `mcpName = "specship"`.
 <!-- id: REQ-GIT-010.A2 -->
 - The administrator policy still denies `run_shell_command` with the prefix `git push`.
 <!-- id: REQ-GIT-010.A3 -->
@@ -527,7 +527,7 @@ verifies:
 - On Windows, the tools find `git` on PATH and run it without a shell.
 
 <!-- id: REQ-GIT-012 -->
-## `specship_yolo_git_repos` MUST list the project's repositories
+## `specship_god_git_repos` MUST list the project's repositories
 
 It lists the repository holding the project folder, if there is one, and every
 repository inside the project folder up to four folders deep. It does not
