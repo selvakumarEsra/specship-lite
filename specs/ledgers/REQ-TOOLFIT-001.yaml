@@ -1,0 +1,54 @@
+requirement: REQ-TOOLFIT-001
+criteria:
+  A1: PROPERTY P1
+  A2: PROPERTY P1
+  A3: PROPERTY P1
+  A4: PROPERTY P1
+  A5: PROPERTY P1
+targets:
+  src/mcp/tool-fit.ts:normalizeToolArgs:
+    round-trip: DOES NOT APPLY — renaming an argument has no inverse operation
+    idempotence: APPLIES P1
+    conservation: DOES NOT APPLY — no total is carried
+    invariant: COVERED BY P1
+    metamorphic: DOES NOT APPLY — the spec states no input change with a known output change
+    model: DOES NOT APPLY — the alias table is the model; the examples A1 to A3 pin it
+    monotonic: DOES NOT APPLY — the spec states no ordering between inputs and the result
+    total: COVERED BY P1
+    authorization: DOES NOT APPLY — no role or scope; which commands may run is CLITOOLS-DOC
+    stateful: DOES NOT APPLY — keeps no state between calls
+  src/mcp/cli-tools.ts:handleCliTool:
+    round-trip: DOES NOT APPLY — renaming an argument has no inverse operation
+    idempotence: COVERED BY P1
+    conservation: DOES NOT APPLY — no total is carried
+    invariant: COVERED BY P1
+    metamorphic: DOES NOT APPLY — the spec states no input change with a known output change
+    model: DOES NOT APPLY — the alias table is the model; the examples A1 to A3 pin it
+    monotonic: DOES NOT APPLY — the spec states no ordering between inputs and the result
+    total: COVERED BY P1
+    authorization: DOES NOT APPLY — no role or scope; which commands may run is CLITOOLS-DOC
+    stateful: DOES NOT APPLY — keeps no state between calls
+signals:
+  spec:rule:REQ-TOOLFIT-001:R1: COVERED BY P1
+  spec:rule:REQ-TOOLFIT-001:R2: COVERED BY P1
+  spec:rule:REQ-TOOLFIT-001:R3: COVERED BY P1
+  spec:rule:REQ-TOOLFIT-001:R4: COVERED BY P1
+  spec:rule:REQ-TOOLFIT-001:R5: COVERED BY P1
+  spec:data:REQ-TOOLFIT-001:arguments: COVERED BY P1
+  spec:data:REQ-TOOLFIT-001:toolName: COVERED BY P1
+  spec:number:REQ-TOOLFIT-001.A2:20: COVERED BY P1
+  spec:number:REQ-TOOLFIT-001.A2:10 characters: COVERED BY P1
+  spec:number:REQ-TOOLFIT-001.A2:64 characters: COVERED BY P1
+  signature:src/mcp/tool-fit.ts:normalizeToolArgs: COVERED BY P1
+  tests:src/mcp/tool-fit.ts:normalizeToolArgs:__tests__/tool-fit.test.ts:reqToolfit001A1: COVERED BY P1
+  tests:src/mcp/tool-fit.ts:normalizeToolArgs:__tests__/tool-fit.test.ts:reqToolfit001A2: COVERED BY P1
+  tests:src/mcp/tool-fit.ts:normalizeToolArgs:__tests__/tool-fit.test.ts:reqToolfit001A3: COVERED BY P1
+  tests:src/mcp/tool-fit.ts:normalizeToolArgs:__tests__/tool-fit.test.ts:reqToolfit001P1: COVERED BY P1
+  callers:src/mcp/tool-fit.ts:normalizeToolArgs:src/mcp/cli-tools.ts:handleCliTool: COVERED BY P1
+  signature:src/mcp/cli-tools.ts:handleCliTool: COVERED BY P1
+  callers:src/mcp/tool-fit.ts:normalizeToolArgs:src/mcp/tools.ts:ToolHandler.execute: COVERED BY P1
+  callers:src/mcp/cli-tools.ts:handleCliTool:src/mcp/tools.ts:ToolHandler.executeTool: COVERED BY P1
+  spec:rule:REQ-TOOLFIT-001:R6: COVERED BY P1
+  tests:src/mcp/tool-fit.ts:normalizeToolArgs:__tests__/tool-fit.test.ts:reqToolfit001A5: COVERED BY P1
+  callers:src/mcp/tool-fit.ts:normalizeToolArgs:src/mcp/batch-tools.ts:handleBatchTool: COVERED BY P1
+  tests:src/mcp/cli-tools.ts:handleCliTool:__tests__/telemetry-collect.test.ts:reqCollect002A4: COVERED BY P1

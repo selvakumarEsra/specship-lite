@@ -62,3 +62,12 @@ targets:
 signals:
   spec:number:REQ-PEVID-002.A2:100: COVERED BY P1
   spec:word:REQ-PEVID-002.A2:never: COVERED BY P1
+  signature:src/properties/evidence/coverage.ts:parseIstanbulCoverage: "EXAMPLE — a parser of one tool's report format; fixed reports pin what it reads, and the measure computed from it is P1"
+  validation:src/properties/evidence/coverage.ts:parseIstanbulCoverage:throw new error: "EXAMPLE — a report that is not in the tool's format is refused with one error; one malformed report pins the message"
+  signature:src/properties/evidence/coverage.ts:parseJacocoXml: "EXAMPLE — a parser of one tool's report format; fixed reports pin what it reads, and the measure computed from it is P1"
+  validation:src/properties/evidence/coverage.ts:parseJacocoXml:throw new error: "EXAMPLE — a report that is not in the tool's format is refused with one error; one malformed report pins the message"
+  signature:src/properties/evidence/coverage.ts:parseCoberturaXml: "EXAMPLE — a parser of one tool's report format; fixed reports pin what it reads, and the measure computed from it is P1"
+  validation:src/properties/evidence/coverage.ts:parseCoberturaXml:throw new error: "EXAMPLE — a report that is not in the tool's format is refused with one error; one malformed report pins the message"
+  signature:src/properties/evidence/coverage.ts:parseGoCoverprofile: "EXAMPLE — a parser of one tool's report format; fixed reports pin what it reads, and the measure computed from it is P1"
+  validation:src/properties/evidence/coverage.ts:parseGoCoverprofile:throw new error: "EXAMPLE — a report that is not in the tool's format is refused with one error; one malformed report pins the message"
+  signature:src/properties/evidence/coverage.ts:computeReach: COVERED BY P1

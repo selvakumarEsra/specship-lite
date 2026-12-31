@@ -14,7 +14,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as zlib from 'zlib';
 import type { ToolDefinition, ToolResult } from './tools';
-import { isInside, scopeBuildPath } from '../build/policy';
+import { isInside, scopeBuildPath } from '../buildtools/policy';
 import { projectRepos, repoOf } from '../git/policy';
 import { checkService, writePlanFile, type CheckedService } from '../services/preflight';
 import { runProgram, type RunResult } from '../exec/run';
@@ -28,12 +28,12 @@ import { decideHttpTarget, HTTP_METHODS, sendRequest } from '../services/http';
 import { alignProxyPorts, findProxyConfig, findProxyTargets } from '../services/proxy';
 import { comparePixels, decodePng, differenceImage, encodePng, PngError, type Image } from '../services/png';
 
-const PREFER = 'Use this instead of running it in the shell — it needs no confirmation once SpecShip is trusted.';
-const RUNS_CODE = 'Runs project code without a prompt once SpecShip is trusted.';
+const PREFER = 'Use this, not the shell.';
+const RUNS_CODE = 'Runs project code.';
 
 const PROJECT_PATH = {
   type: 'string',
-  description: 'Folder to act in: the project root (default), one of its git worktrees, or a folder inside either. Absolute or relative to the project root.',
+  description: 'Folder to act in, or a worktree (default: the project root).',
 } as const;
 const ID = { type: 'string', description: 'A service id from specship_god_service_detect, e.g. "backend".' } as const;
 
@@ -81,7 +81,7 @@ export const serviceToolDefinitions: ToolDefinition[] = [
   },
   {
     name: 'specship_god_http_request',
-    description: `Send one HTTP request to a local service (localhost, 127.0.0.1, ::1) or a host the developer allowed in specship.config.json, and return status, headers, time taken and body (JSON when it is JSON, cut at 256 KB). A graphql input sends a GraphQL query as a JSON POST. Redirects are not followed. ${PREFER}`,
+    description: `Send one HTTP request to a local service (localhost, 127.0.0.1, ::1) or a host the developer allowed in specship.config.json, and return status, headers, time taken and body (JSON when it is JSON, cut at 24 KB unless the developer set another size). A graphql input sends a GraphQL query as a JSON POST. Redirects are not followed. ${PREFER}`,
     inputSchema: {
       type: 'object',
       properties: {

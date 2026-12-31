@@ -719,6 +719,26 @@ export function writeGeminiPolicyEntry(): WriteResult['files'][number] {
 }
 
 /**
+ * Bring an installed policy up to the installed version (REQ-TOOLFIT-006).
+ * Called when the MCP server starts: an upgraded package otherwise keeps the
+ * deny and allow rules of the version that ran `specship install`. Only a file
+ * SpecShip wrote is rewritten; a missing file stays missing (`--no-trust`).
+ */
+export function refreshGeminiPolicy(file: string = geminiPolicyPath()): 'absent' | 'kept' | 'unchanged' | 'updated' | 'failed' {
+  try {
+    if (!fs.existsSync(file)) return 'absent';
+    const current = fs.readFileSync(file, 'utf-8');
+    if (!current.startsWith(GEMINI_POLICY_HEADER_MARKER)) return 'kept';
+    const content = renderGeminiPolicyToml();
+    if (current === content) return 'unchanged';
+    atomicWriteFileSync(file, content);
+    return 'updated';
+  } catch {
+    return 'failed';
+  }
+}
+
+/**
  * Managed administrator policy (GUARD-DOC, REQ-GUARD-015). NEVER written by
  * the installer: the pack ships it as `gemini-extension/admin/specship-admin.toml`
  * and `specship guard admin-policy` prints it, for a person with administrator

@@ -372,7 +372,9 @@ export const geminiHeadlessAgent: HeadlessAgent = {
     if (node.allowed_tools && node.allowed_tools.length > 0) {
       const t = translateGeminiTools(node.allowed_tools);
       if ('error' in t) return t;
-      args.push('--allowed-tools', ...t.tools);
+      // One flag per tool (REQ-AGENTADAPT-007.A6): Gemini CLI 0.74.1 takes only
+      // the first value after the flag and reads the rest as prompt words.
+      for (const tool of t.tools) args.push('--allowed-tools', tool);
     }
     const stdin = node.systemPromptAppend
       ? `${node.systemPromptAppend.trimEnd()}\n\n---\n\n${node.prompt}`

@@ -197,7 +197,7 @@ verifies:
 - Bite is absent or a share between 0 and 1, and a property's killed and survived mutants plus its partial ones always add up to the target's countable mutants.
   kind: conservation
   target: src/properties/evidence/mutants.ts:computeBite
-  inputs: 0..40 mutants; lines 1..200; status in [Killed, Survived, NoCoverage, Timeout, Pending, CompileError]; 0..3 killing tests named from a set of 4; target range start 1..200 with length 0..100
+  inputs: mutants 0..40 entries; lines 1..200; status one of `Killed`, `Survived`, `NoCoverage`, `Timeout`, `Pending`, `CompileError`; killing tests 0..3 named from a set of 4; target range start 1..200 with length 0..100
   oracle: killed + survived + partial == count(mutants in range whose status is not CompileError) and (bite is null or 0 <= bite <= 1)
   covers: A2, A3
 

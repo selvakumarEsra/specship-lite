@@ -1,61 +1,66 @@
 requirement: REQ-GIT-001
 criteria:
-  A1: "EXAMPLE — a temp repo with one staged, one modified and one untracked file"
-  A2: "EXAMPLE — three fixed diff requests (staged, a range, nameStatus)"
-  A3: "COVERED BY P2 — the count cap and default"
-  A4: "EXAMPLE — status, refs and .git/config compared before and after a sequence of read calls"
-  A5: "COVERED BY P1 — a value starting with `-` is refused"
+  A1: EXAMPLE — a temp repo with one staged, one modified and one untracked file
+  A2: EXAMPLE — three fixed diff requests (staged, a range, nameStatus)
+  A3: COVERED BY P2 — the count cap and default
+  A4: EXAMPLE — status, refs and .git/config compared before and after a sequence of read calls
+  A5: COVERED BY P1 — a value starting with `-` is refused
 targets:
   src/mcp/git-tools.ts:handleGitRead:
-    round-trip: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    idempotence: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    conservation: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    invariant: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    metamorphic: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    model: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    monotonic: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    total: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    authorization: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    stateful: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
+    round-trip: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    idempotence: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    conservation: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    invariant: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    metamorphic: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    model: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    monotonic: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    total: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    authorization: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    stateful: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
   src/git/read.ts:buildDiffArgs:
-    round-trip: "DOES NOT APPLY — an argument-list builder with no inverse, quantity, order or access rule; P1 states its one invariant"
-    idempotence: "DOES NOT APPLY — an argument-list builder with no inverse, quantity, order or access rule; P1 states its one invariant"
-    conservation: "DOES NOT APPLY — an argument-list builder with no inverse, quantity, order or access rule; P1 states its one invariant"
-    invariant: "APPLIES P1"
-    metamorphic: "DOES NOT APPLY — an argument-list builder with no inverse, quantity, order or access rule; P1 states its one invariant"
-    model: "DOES NOT APPLY — an argument-list builder with no inverse, quantity, order or access rule; P1 states its one invariant"
-    monotonic: "DOES NOT APPLY — an argument-list builder with no inverse, quantity, order or access rule; P1 states its one invariant"
-    total: "COVERED BY P1 — every flag combination and value shape is generated; each either builds or throws invalid-argument"
-    authorization: "DOES NOT APPLY — an argument-list builder with no inverse, quantity, order or access rule; P1 states its one invariant"
-    stateful: "DOES NOT APPLY — an argument-list builder with no inverse, quantity, order or access rule; P1 states its one invariant"
+    round-trip: DOES NOT APPLY — an argument-list builder with no inverse, quantity, order or access rule; P1 states its one invariant
+    idempotence: DOES NOT APPLY — an argument-list builder with no inverse, quantity, order or access rule; P1 states its one invariant
+    conservation: DOES NOT APPLY — an argument-list builder with no inverse, quantity, order or access rule; P1 states its one invariant
+    invariant: APPLIES P1
+    metamorphic: DOES NOT APPLY — an argument-list builder with no inverse, quantity, order or access rule; P1 states its one invariant
+    model: DOES NOT APPLY — an argument-list builder with no inverse, quantity, order or access rule; P1 states its one invariant
+    monotonic: DOES NOT APPLY — an argument-list builder with no inverse, quantity, order or access rule; P1 states its one invariant
+    total: COVERED BY P1 — every flag combination and value shape is generated; each either builds or throws invalid-argument
+    authorization: DOES NOT APPLY — an argument-list builder with no inverse, quantity, order or access rule; P1 states its one invariant
+    stateful: DOES NOT APPLY — an argument-list builder with no inverse, quantity, order or access rule; P1 states its one invariant
   src/git/read.ts:buildLogArgs:
-    round-trip: "DOES NOT APPLY — an argument-list builder; P2 states the count bound"
-    idempotence: "DOES NOT APPLY — an argument-list builder; P2 states the count bound"
-    conservation: "DOES NOT APPLY — an argument-list builder; P2 states the count bound"
-    invariant: "APPLIES P2"
-    metamorphic: "DOES NOT APPLY — an argument-list builder; P2 states the count bound"
-    model: "DOES NOT APPLY — an argument-list builder; P2 states the count bound"
-    monotonic: "COVERED BY P2 — the cap is min(200, n), which is non-decreasing in n"
-    total: "COVERED BY P2 — negative, zero, fractional and absent counts are generated"
-    authorization: "DOES NOT APPLY — an argument-list builder; P2 states the count bound"
-    stateful: "DOES NOT APPLY — an argument-list builder; P2 states the count bound"
+    round-trip: DOES NOT APPLY — an argument-list builder; P2 states the count bound
+    idempotence: DOES NOT APPLY — an argument-list builder; P2 states the count bound
+    conservation: DOES NOT APPLY — an argument-list builder; P2 states the count bound
+    invariant: APPLIES P2
+    metamorphic: DOES NOT APPLY — an argument-list builder; P2 states the count bound
+    model: DOES NOT APPLY — an argument-list builder; P2 states the count bound
+    monotonic: COVERED BY P2 — the cap is min(200, n), which is non-decreasing in n
+    total: COVERED BY P2 — negative, zero, fractional and absent counts are generated
+    authorization: DOES NOT APPLY — an argument-list builder; P2 states the count bound
+    stateful: DOES NOT APPLY — an argument-list builder; P2 states the count bound
   src/git/read.ts:parseStatus:
-    round-trip: "DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files"
-    idempotence: "DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files"
-    conservation: "DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files"
-    invariant: "DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files"
-    metamorphic: "DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files"
-    model: "DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files"
-    monotonic: "DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files"
-    total: "EXAMPLE — A1 and A4 parse real status output including renames; unknown entry types are skipped, never thrown"
-    authorization: "DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files"
-    stateful: "DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files"
+    round-trip: DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files
+    idempotence: DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files
+    conservation: DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files
+    invariant: DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files
+    metamorphic: DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files
+    model: DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files
+    monotonic: DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files
+    total: EXAMPLE — A1 and A4 parse real status output including renames; unknown entry types are skipped, never thrown
+    authorization: DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files
+    stateful: DOES NOT APPLY — parses git's fixed porcelain v2 output into lists; A1 drives it on a real repository with staged, modified and untracked files
 signals:
-  spec:number:REQ-GIT-001:10: "COVERED BY P2"
-  spec:number:REQ-GIT-001:at most 200: "COVERED BY P2"
-  spec:word:REQ-GIT-001:at most: "COVERED BY P2"
-  spec:word:REQ-GIT-001.A2:only: "EXAMPLE — A2 checks the staged diff holds only the staged change"
-  spec:number:REQ-GIT-001.A3:at most 10: "COVERED BY P2"
-  spec:number:REQ-GIT-001.A3:200: "COVERED BY P2"
-  spec:number:REQ-GIT-001.A3:at most 200: "COVERED BY P2"
-  spec:word:REQ-GIT-001.A3:at most: "COVERED BY P2"
+  spec:number:REQ-GIT-001:10: COVERED BY P2
+  spec:number:REQ-GIT-001:at most 200: COVERED BY P2
+  spec:word:REQ-GIT-001:at most: COVERED BY P2
+  spec:word:REQ-GIT-001.A2:only: EXAMPLE — A2 checks the staged diff holds only the staged change
+  spec:number:REQ-GIT-001.A3:at most 10: COVERED BY P2
+  spec:number:REQ-GIT-001.A3:200: COVERED BY P2
+  spec:number:REQ-GIT-001.A3:at most 200: COVERED BY P2
+  spec:word:REQ-GIT-001.A3:at most: COVERED BY P2
+  signature:src/mcp/git-tools.ts:handleGitRead: "EXAMPLE — each read tool runs in a fixture repository in the acceptance tests, which also check that nothing changed; the arguments it builds are P1 and P2"
+  signature:src/git/read.ts:buildDiffArgs: COVERED BY P1
+  signature:src/git/read.ts:buildLogArgs: COVERED BY P2
+  signature:src/git/read.ts:parseStatus: "EXAMPLE — fixed porcelain outputs parsed in the acceptance tests"
+  "state:src/git/read.ts:parseStatus:status:": "DOES NOT APPLY — git's status letter for a file (added, modified), not a lifecycle state"

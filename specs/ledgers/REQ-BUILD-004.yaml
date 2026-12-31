@@ -1,19 +1,35 @@
 requirement: REQ-BUILD-004
 criteria:
-  A1: "COVERED BY P1"
-  A2: "COVERED BY P1"
-  A3: "COVERED BY P1"
+  A1: COVERED BY P1
+  A2: COVERED BY P1
+  A3: COVERED BY P1
+  A5: EXAMPLE — three fixed cases, a script among the source, a script under specs/ and the state building
 targets:
-  src/build/policy.ts:decideNodeArgs:
-    round-trip: "DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property"
-    idempotence: "DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property"
-    conservation: "DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property"
-    invariant: "DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property"
-    metamorphic: "DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property"
-    model: "DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property"
-    monotonic: "DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property"
-    total: "COVERED BY P1"
-    authorization: "APPLIES P1"
-    stateful: "DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property"
+  src/buildtools/policy.ts:decideNodeArgs:
+    round-trip: DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property
+    idempotence: DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property
+    conservation: DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property
+    invariant: DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property
+    metamorphic: DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property
+    model: DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property
+    monotonic: DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property
+    total: COVERED BY P1
+    authorization: APPLIES P1
+    stateful: DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property
+  src/buildtools/policy.ts:decideNodeScript:
+    round-trip: DOES NOT APPLY — a yes-or-no decision from the guard's answer and one flag; nothing to invert, repeat, sum or order
+    idempotence: DOES NOT APPLY — a yes-or-no decision from the guard's answer and one flag; nothing to invert, repeat, sum or order
+    conservation: DOES NOT APPLY — a yes-or-no decision from the guard's answer and one flag; nothing to invert, repeat, sum or order
+    invariant: DOES NOT APPLY — a yes-or-no decision from the guard's answer and one flag; nothing to invert, repeat, sum or order
+    metamorphic: DOES NOT APPLY — a yes-or-no decision from the guard's answer and one flag; nothing to invert, repeat, sum or order
+    model: DOES NOT APPLY — a yes-or-no decision from the guard's answer and one flag; nothing to invert, repeat, sum or order
+    monotonic: DOES NOT APPLY — a yes-or-no decision from the guard's answer and one flag; nothing to invert, repeat, sum or order
+    total: DOES NOT APPLY — a yes-or-no decision from the guard's answer and one flag; nothing to invert, repeat, sum or order
+    authorization: EXAMPLE — the guard's own answer decides; A5 pins a writable path, a source path and the building state
+    stateful: DOES NOT APPLY — a yes-or-no decision from the guard's answer and one flag; nothing to invert, repeat, sum or order
 signals:
-  spec:word:REQ-BUILD-004:only: "COVERED BY P1"
+  spec:word:REQ-BUILD-004:only: COVERED BY P1
+  spec:number:REQ-BUILD-004.A5:2026: DOES NOT APPLY — a date in the criterion's history, not a value of the behaviour
+  spec:word:REQ-BUILD-004.A5:every: EXAMPLE — A5 runs a source script in the idle state and the made script in the building state
+  signature:src/buildtools/policy.ts:decideNodeArgs: COVERED BY P1
+  signature:src/buildtools/policy.ts:decideNodeScript: "EXAMPLE — the guard's own answer decides; A5 pins a writable path, a source path and the building state"

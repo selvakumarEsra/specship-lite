@@ -1,21 +1,25 @@
 requirement: REQ-BUILD-005
 criteria:
-  A1: "COVERED BY P1"
-  A2: "COVERED BY P1"
-  A3: "COVERED BY P1"
+  A1: COVERED BY P1
+  A2: COVERED BY P1
+  A3: COVERED BY P1
+  A4: PROPERTY P1
 targets:
-  src/build/policy.ts:decideNpxArgs:
-    round-trip: "DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property"
-    idempotence: "DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property"
-    conservation: "DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property"
-    invariant: "DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property"
-    metamorphic: "DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property"
-    model: "DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property"
-    monotonic: "DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property"
-    total: "COVERED BY P1"
-    authorization: "APPLIES P1"
-    stateful: "DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property"
+  src/buildtools/policy.ts:decideNpxArgs:
+    round-trip: DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property
+    idempotence: DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property
+    conservation: DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property
+    invariant: DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property
+    metamorphic: DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property
+    model: DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property
+    monotonic: DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property
+    total: COVERED BY P1
+    authorization: APPLIES P1
+    stateful: DOES NOT APPLY — a pure decision on its inputs; P1 is its authorization property
 signals:
-  spec:word:REQ-BUILD-005:only: "COVERED BY P1"
-  spec:word:REQ-BUILD-005:always: "COVERED BY P1"
-  spec:word:REQ-BUILD-005:never: "COVERED BY P1"
+  spec:word:REQ-BUILD-005:only: COVERED BY P1
+  spec:word:REQ-BUILD-005:always: COVERED BY P1
+  spec:word:REQ-BUILD-005:never: COVERED BY P1
+  spec:number:REQ-BUILD-005.A4:more than 300 characters: COVERED BY P1
+  spec:number:REQ-BUILD-005.A4:2026: COVERED BY P1
+  signature:src/buildtools/policy.ts:decideNpxArgs: COVERED BY P1

@@ -33,7 +33,7 @@ import { bodyChangedSince, formatBodyChanged } from '../resolution/body-fingerpr
 const projectPathProperty = {
   type: 'string',
   description:
-    'Path to a different project with .specship/ initialized. If omitted, uses current project. Use this to query other codebases.',
+    'Another SpecShip project to query (default: this one).',
 } as const;
 
 export const SPEC_LINK_STATES: SpecLinkState[] = [

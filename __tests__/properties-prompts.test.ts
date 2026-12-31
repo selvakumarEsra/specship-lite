@@ -79,7 +79,7 @@ function reqProp010A3(): void {
   expect(ref).toContain(CRITIC_PROMPT);
   for (const k of PROPERTY_CATALOG) expect(ref).toContain(`| \`${k.kind}\` | ${k.shape} |`);
   for (const rule of PROPERTY_RULES) expect(ref).toContain(`\`${rule}\``);
-  expect(PROPERTY_RULES).toHaveLength(10);
+  expect(PROPERTY_RULES).toHaveLength(11);
   expect(ref).not.toContain('prop_excess');
   expect(ref).toContain('## Properties');
   expect(ref).toContain('specs/ledgers/<REQ-ID>.yaml');
@@ -131,7 +131,7 @@ function reqProp010A5(): void {
 describe('property prompts, skill and workflow (REQ-PROP-010)', () => {
   it('REQ-PROP-010.A1: the discovery prompt has six passes and four parts; the CLI fills its inputs', reqProp010A1);
   it('REQ-PROP-010.A2: the critic prompt disputes, names three defects per target and carries the ledger', reqProp010A2);
-  it('REQ-PROP-010.A3: references/properties.md holds the format, catalog, both prompts, ledger and ten rules', reqProp010A3);
+  it('REQ-PROP-010.A3: references/properties.md holds the format, catalog, both prompts, ledger and eleven rules', reqProp010A3);
   it('REQ-PROP-010.A4: the skill has a catalog-walk step and lists the reference', reqProp010A4);
   it('REQ-PROP-010.A6: the skill and the discovery steps keep every relevant property, no count limit', reqProp010A6);
   it('REQ-PROP-010.A5: the spec-author workflow runs derive then a context-free critic before quality review', reqProp010A5);

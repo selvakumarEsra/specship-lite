@@ -188,8 +188,9 @@ verifies:
 
 `specship build <REQ>` requires approval 1, moves the state to `building`, and
 starts the bundled `specship-build` workflow in a worktree with the
-requirement and the Jira key as inputs. Its stages are: tests first (prompt),
-the fail-first check (bash, REQ-GUARD-004), implement (prompt), the static gate
+requirement and the Jira key as inputs. A first step indexes the worktree
+(bash). Its stages are then: tests first (prompt),
+the fail-first check (gate, REQ-GUARD-004), implement (prompt), the static gate
 (gate: readiness, lint and the suppression scan), the test stage (gate: the
 stack's test lane and the report ingest), review (read-only prompt), the report
 (bash: builds the quality report summary and moves the state to
@@ -208,10 +209,12 @@ verifies:
   - __tests__/four-commands.test.ts:reqGate005A3
   - __tests__/four-commands.test.ts:reqGate005A4
   - __tests__/four-commands.test.ts:reqGate005A5
+  - __tests__/four-commands.test.ts:reqGate005A6
+  - __tests__/four-commands.test.ts:reqGate005A7
 
 ## Acceptance
 <!-- id: REQ-GATE-005.A1 -->
-- The bundled `specship-build` workflow validates, runs in a worktree, has the stages in the order above, uses `gate` nodes for the static gate and the test stage, gives the review stage no write tool, and pauses at one approval node before the pull request node.
+- The bundled `specship-build` workflow validates, runs in a worktree, has the stages in the order above, uses `gate` nodes for the fail-first check, the static gate and the test stage, gives the review stage no write tool, and pauses at one approval node before the pull request node.
 <!-- id: REQ-GATE-005.A2 -->
 - `build` without approval 1 refuses and names `specship approve`; with it, the state becomes `building` with the run id and branch recorded.
 <!-- id: REQ-GATE-005.A3 -->
@@ -219,7 +222,12 @@ verifies:
 <!-- id: REQ-GATE-005.A4 -->
 - The tests-first stage may add only a signature stub that throws "not implemented" when the target does not exist yet, so tests in a typed language (TypeScript, Java, Go) compile and then fail when run; and a fail-first check that sees `build-failed` says the tests do not compile against the target and names the stub. A test that names a missing symbol cannot compile, so without the stub fail-first never sees the tests fail (seen in the 2026-12-28 local pilot).
 <!-- id: REQ-GATE-005.A5 -->
-- The fail-first stage indexes the worktree once, before implement runs, and the static gate syncs that index (or builds it if it is missing) before the readiness check. Implement, the gates and review then see the code as built in the worktree, and the new code's property signals open ledger rows there, so the gate's fix attempt fills them before approval 2. Stage 12 removes the index with `git clean -fdxq -- .specship` before committing, which leaves tracked files under `.specship/` alone. Without an index the gate passed, and the merged requirement failed `specship lint` on the main checkout (seen in the 2026-12-28 local pilot).
+- The first step of the build, before the tests-first stage, indexes the worktree once; the fail-first stage and the static gate sync that index (or build it if it is missing) before they check anything. Every stage, the gates and review then see the code as built in the worktree, and the new code's property signals open ledger rows there, so the gate's fix attempt fills them before approval 2. Stage 12 removes the index with `git clean -fdxq -- .specship` before committing, which leaves tracked files under `.specship/` alone. Without an index the gate passed, and the merged requirement failed `specship lint` on the main checkout (seen in the 2026-12-28 local pilot).
+<!-- id: REQ-GATE-005.A6 -->
+- The tests-first stage depends on the indexing step, so no stage's agent starts in a worktree that has no index of its own. A worktree without one makes the stage's SpecShip tools use the main checkout (REQ-GATE-010): on Gemini CLI 0.74.1 with `gemini-3.8-flash` the tests-first stage wrote its tests and stub into the developer's main checkout through `specship_edit`, the worktree stayed empty and fail-first ended `no-tests` (seen on 2026-12-31).
+
+<!-- id: REQ-GATE-005.A7 -->
+- Every stage that reads files lists `specship_read`, and every stage or gate fix that writes files lists `specship_edit`, next to the agent's built-in file tools; the review stage lists `specship_read` and no tool that writes. In an indexed project the guard refuses the built-in read and write tools and names these two (BATCH-DOC), and a headless Gemini CLI session hides any tool the stage does not list. Without them the tests-first stage on Gemini CLI 0.74.1 had no way to write a file: it ended "completed" with the tests printed in its answer and nothing on disk, after 138 tool calls (seen on 2026-12-31).
 
 <!-- id: REQ-GATE-006 -->
 ## Stage 12 MUST push the branch, raise the Bitbucket pull request and move the Jira issue
@@ -349,11 +357,13 @@ implementations:
   - src/directory.ts:findNearestSpecShipRoot
   - src/directory.ts:mainCheckoutOfWorktree
   - src/guard/work-state.ts:resolveWorkRoot
+  - src/mcp/batch-tools.ts:editBatch
 
 verifies:
   - __tests__/worktree-root.test.ts:reqGate010A1
   - __tests__/worktree-root.test.ts:reqGate010A2
   - __tests__/worktree-root.test.ts:reqGate010A3
+  - __tests__/worktree-root.test.ts:reqGate010A4
 
 ## Acceptance
 <!-- id: REQ-GATE-010.A1 -->
@@ -362,3 +372,5 @@ verifies:
 - A `.git` file that is not a `gitdir:` pointer, points at a missing directory, or leads to an uninitialized checkout returns null, as before.
 <!-- id: REQ-GATE-010.A3 -->
 - The work state and the commit guard resolve to the main checkout from inside a linked worktree even when the worktree has a `.specship/` of its own (the build's index, or tracked team files), using the same worktree lookup as the index; outside a worktree they keep the nearest `.specship/`.
+<!-- id: REQ-GATE-010.A4 -->
+- `specship_edit` called from a worktree that has an index of its own decides with the main checkout's work state and writes the files in the worktree. Read from the worktree, the state is always `idle`, so every test and source edit of a build stage was refused with "no source edit without an approved spec (state: idle)" (seen on 2026-12-31 on Gemini CLI 0.74.1, once the worktree was indexed before the tests-first stage).

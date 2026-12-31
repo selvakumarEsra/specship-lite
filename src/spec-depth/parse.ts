@@ -62,6 +62,88 @@ export interface MalformedBullet {
   text: string;
 }
 
+/** `examples only: R2, R5 — <reason>`: rules that worked examples cover, with the reason (REQ-DEPTH-008). */
+export interface ExamplesOnly {
+  rules: string[];
+  reason: string;
+  line: number;
+}
+
+const EXAMPLES_ONLY = /^examples only\s*:\s*(.*)$/i;
+
+/** The `examples only:` line of a requirement's own prose, or null. */
+export function parseExamplesOnly(lines: string[], firstLine = 1): ExamplesOnly | null {
+  for (let i = 0; i < lines.length; i++) {
+    const m = (lines[i] ?? '').match(EXAMPLES_ONLY);
+    if (!m) continue;
+    const parts = (m[1] ?? '').split(/\s+(?:—|–|-)\s+|\s*(?:—|–)\s*/);
+    const rules = [...new Set([...(parts[0] ?? '').matchAll(/\bR(\d+)\b/gi)].map((r) => `R${r[1]}`))];
+    return { rules, reason: parts.slice(1).join(' — ').trim(), line: firstLine + i };
+  }
+  return null;
+}
+
+/**
+ * A rule's own values (REQ-DEPTH-008): its numbers other than 0, its codes
+ * (capitals with an underscore) and its backticked values.
+ */
+export function ruleValues(ruleText: string): { numbers: number[]; literals: string[] } {
+  const literals = new Set<string>();
+  for (const m of ruleText.matchAll(/`([^`]+)`/g)) literals.add(m[1]!.trim());
+  const bare = ruleText.replace(/`[^`]*`/g, ' ');
+  for (const m of bare.matchAll(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g)) literals.add(m[0]);
+  const numbers = [...new Set(numbersIn(ruleText).filter((n) => n !== 0))];
+  return { numbers, literals: [...literals].filter(Boolean) };
+}
+
+/**
+ * True when a property's text speaks about a rule: it holds one of the rule's
+ * own values. A rule with no value of its own cannot be checked this way, so
+ * any property speaks about it.
+ */
+export function propertySpeaksAbout(ruleText: string, propertyText: string): boolean {
+  const { numbers, literals } = ruleValues(ruleText);
+  if (numbers.length === 0 && literals.length === 0) return true;
+  if (literals.some((l) => propertyText.includes(l))) return true;
+  const present = new Set(numbersIn(propertyText));
+  return numbers.some((n) => present.has(n));
+}
+
+const REFUSAL_WORD = /refus|reject|\berror|\bcode\b|\breason\b|\bfail|denied|declin/i;
+export const PRECEDENCE =
+  /\bprecedence\b|\bpriority\b|\bin this order\b|\bin the order\b|\bchecked first\b|\bfirst failing\b|\bfirst broken\b|\bmore than one rule\b|\bseveral rules\b|\bany one of\b|\bany of the\b|\bwins\b/i;
+
+/** The distinct refusal codes a requirement's rules name (REQ-DEPTH-010). */
+export function refusalCodes(rules: Array<{ text: string }>): string[] {
+  const out = new Set<string>();
+  for (const r of rules) {
+    if (!REFUSAL_WORD.test(r.text)) continue;
+    for (const m of r.text.matchAll(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g)) out.add(m[0]);
+  }
+  return [...out];
+}
+
+
+/**
+ * True when a property proves a rule (REQ-DEPTH-008 / REQ-DEPTH-016). A rule
+ * with exactly one refusal code is proved only by a property about that code
+ * alone; any other rule by a property that holds one of the rule's own values.
+ */
+export function propertyProvesRule(ruleText: string, propertyText: string, allCodes: string[]): boolean {
+  const own = PRECEDENCE.test(ruleText) ? [] : refusalCodes([{ text: ruleText }]);
+  if (own.length === 1) {
+    return propertyText.includes(own[0]!) && !allCodes.some((c) => c !== own[0] && propertyText.includes(c));
+  }
+  return propertySpeaksAbout(ruleText, propertyText);
+}
+
+/** True when a written reason says nothing: under three words, or a stock phrase. */
+export function reasonIsEmpty(reason: string): boolean {
+  const text = (reason ?? '').trim().replace(/[.\s]+$/, '');
+  if (/^(not applicable|n\/?a|none|no reason|obvious|trivial|see above|same|example|examples)$/i.test(text)) return true;
+  return text.split(/\s+/).filter(Boolean).length < 3;
+}
+
 export interface DepthSections {
   present: Record<DepthSectionName, boolean>;
   intent: Map<string, string>;
@@ -73,6 +155,8 @@ export interface DepthSections {
   malformed: MalformedBullet[];
   /** 0-based indexes, into the lines given, of every line inside a depth section. */
   sectionLineIdx: Set<number>;
+  /** The requirement's `examples only:` line, when it has one. */
+  examplesOnly: ExamplesOnly | null;
 }
 
 const HEADING = /^#{1,6}\s+(.+?)\s*$/;
@@ -102,6 +186,7 @@ export function parseDepthSections(lines: string[], firstLine = 1): DepthSection
     examples: [],
     malformed: [],
     sectionLineIdx: new Set(),
+    examplesOnly: parseExamplesOnly(lines, firstLine),
   };
   let section: DepthSectionName | null = null;
   for (let i = 0; i < lines.length; i++) {
@@ -285,7 +370,8 @@ export function requirementDepth(result: SpecExtractionResult, source: string, r
 
 const NUM = '-?(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?(?:e[+-]?\\d+)?';
 const RANGE = new RegExp(`(${NUM})\\s*\\.\\.\\s*(${NUM})`, 'gi');
-const NUMBER_IN_TEXT = new RegExp(`(?<![\\w.])${NUM}`, 'gi');
+// Not inside a word, and not the fraction of a decimal (`0.01`); the upper bound of `0..999999` is a number.
+const NUMBER_IN_TEXT = new RegExp(`(?<!\\w)(?<!\\d\\.)${NUM}`, 'gi');
 
 export function toNumber(literal: string): number {
   return Number(literal.replace(/,/g, ''));

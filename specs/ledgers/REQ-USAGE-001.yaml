@@ -6,60 +6,69 @@ criteria:
   A4: EXAMPLE — the fixed shared metric fixture, before and after
 targets:
   src/analytics/ingest/transcripts/gemini.ts:readGeminiTurns:
-    round-trip: "DOES NOT APPLY — parses one fixed external format; the A1 example over the real transcript checks it"
-    idempotence: "DOES NOT APPLY — parses one fixed external format; the A1 example over the real transcript checks it"
-    conservation: "DOES NOT APPLY — parses one fixed external format; the A1 example over the real transcript checks it"
-    invariant: "DOES NOT APPLY — parses one fixed external format; the A1 example over the real transcript checks it"
-    metamorphic: "DOES NOT APPLY — parses one fixed external format; the A1 example over the real transcript checks it"
-    model: "DOES NOT APPLY — parses one fixed external format; the A1 example over the real transcript checks it"
-    monotonic: "DOES NOT APPLY — parses one fixed external format; the A1 example over the real transcript checks it"
-    total: "EXAMPLE — malformed transcripts are covered by REQ-DEVPORTAL-005.A4"
-    authorization: "DOES NOT APPLY — parses one fixed external format; the A1 example over the real transcript checks it"
-    stateful: "DOES NOT APPLY — parses one fixed external format; the A1 example over the real transcript checks it"
+    round-trip: DOES NOT APPLY — parses one fixed external format; the A1 example over the real transcript checks it
+    idempotence: DOES NOT APPLY — parses one fixed external format; the A1 example over the real transcript checks it
+    conservation: DOES NOT APPLY — parses one fixed external format; the A1 example over the real transcript checks it
+    invariant: DOES NOT APPLY — parses one fixed external format; the A1 example over the real transcript checks it
+    metamorphic: DOES NOT APPLY — parses one fixed external format; the A1 example over the real transcript checks it
+    model: DOES NOT APPLY — parses one fixed external format; the A1 example over the real transcript checks it
+    monotonic: DOES NOT APPLY — parses one fixed external format; the A1 example over the real transcript checks it
+    total: EXAMPLE — malformed transcripts are covered by REQ-DEVPORTAL-005.A4
+    authorization: DOES NOT APPLY — parses one fixed external format; the A1 example over the real transcript checks it
+    stateful: DOES NOT APPLY — parses one fixed external format; the A1 example over the real transcript checks it
   src/telemetry/session-capture.ts:captureTurns:
-    round-trip: "DOES NOT APPLY — I/O over a transcript and the outbox; the token arithmetic is in sumTokens (P1)"
-    idempotence: "DOES NOT APPLY — I/O over a transcript and the outbox; the token arithmetic is in sumTokens (P1)"
-    conservation: "DOES NOT APPLY — I/O over a transcript and the outbox; the token arithmetic is in sumTokens (P1)"
-    invariant: "DOES NOT APPLY — I/O over a transcript and the outbox; the token arithmetic is in sumTokens (P1)"
-    metamorphic: "DOES NOT APPLY — I/O over a transcript and the outbox; the token arithmetic is in sumTokens (P1)"
-    model: "DOES NOT APPLY — I/O over a transcript and the outbox; the token arithmetic is in sumTokens (P1)"
-    monotonic: "DOES NOT APPLY — I/O over a transcript and the outbox; the token arithmetic is in sumTokens (P1)"
-    total: "DOES NOT APPLY — I/O over a transcript and the outbox; the token arithmetic is in sumTokens (P1)"
-    authorization: "DOES NOT APPLY — I/O over a transcript and the outbox; the token arithmetic is in sumTokens (P1)"
-    stateful: "DOES NOT APPLY — I/O over a transcript and the outbox; the token arithmetic is in sumTokens (P1)"
+    round-trip: DOES NOT APPLY — I/O over a transcript and the outbox; the token arithmetic is in sumTokens (P1)
+    idempotence: DOES NOT APPLY — I/O over a transcript and the outbox; the token arithmetic is in sumTokens (P1)
+    conservation: DOES NOT APPLY — I/O over a transcript and the outbox; the token arithmetic is in sumTokens (P1)
+    invariant: DOES NOT APPLY — I/O over a transcript and the outbox; the token arithmetic is in sumTokens (P1)
+    metamorphic: DOES NOT APPLY — I/O over a transcript and the outbox; the token arithmetic is in sumTokens (P1)
+    model: DOES NOT APPLY — I/O over a transcript and the outbox; the token arithmetic is in sumTokens (P1)
+    monotonic: DOES NOT APPLY — I/O over a transcript and the outbox; the token arithmetic is in sumTokens (P1)
+    total: DOES NOT APPLY — I/O over a transcript and the outbox; the token arithmetic is in sumTokens (P1)
+    authorization: DOES NOT APPLY — I/O over a transcript and the outbox; the token arithmetic is in sumTokens (P1)
+    stateful: DOES NOT APPLY — I/O over a transcript and the outbox; the token arithmetic is in sumTokens (P1)
   src/telemetry/session-capture.ts:captureSessionEnd:
-    round-trip: "DOES NOT APPLY — I/O wrapper; its totals come from sumTokens (P1)"
-    idempotence: "DOES NOT APPLY — I/O wrapper; its totals come from sumTokens (P1)"
-    conservation: "DOES NOT APPLY — I/O wrapper; its totals come from sumTokens (P1)"
-    invariant: "DOES NOT APPLY — I/O wrapper; its totals come from sumTokens (P1)"
-    metamorphic: "DOES NOT APPLY — I/O wrapper; its totals come from sumTokens (P1)"
-    model: "DOES NOT APPLY — I/O wrapper; its totals come from sumTokens (P1)"
-    monotonic: "DOES NOT APPLY — I/O wrapper; its totals come from sumTokens (P1)"
-    total: "DOES NOT APPLY — I/O wrapper; its totals come from sumTokens (P1)"
-    authorization: "DOES NOT APPLY — I/O wrapper; its totals come from sumTokens (P1)"
-    stateful: "DOES NOT APPLY — I/O wrapper; its totals come from sumTokens (P1)"
+    round-trip: DOES NOT APPLY — I/O wrapper; its totals come from sumTokens (P1)
+    idempotence: DOES NOT APPLY — I/O wrapper; its totals come from sumTokens (P1)
+    conservation: DOES NOT APPLY — I/O wrapper; its totals come from sumTokens (P1)
+    invariant: DOES NOT APPLY — I/O wrapper; its totals come from sumTokens (P1)
+    metamorphic: DOES NOT APPLY — I/O wrapper; its totals come from sumTokens (P1)
+    model: DOES NOT APPLY — I/O wrapper; its totals come from sumTokens (P1)
+    monotonic: DOES NOT APPLY — I/O wrapper; its totals come from sumTokens (P1)
+    total: DOES NOT APPLY — I/O wrapper; its totals come from sumTokens (P1)
+    authorization: DOES NOT APPLY — I/O wrapper; its totals come from sumTokens (P1)
+    stateful: DOES NOT APPLY — I/O wrapper; its totals come from sumTokens (P1)
   src/telemetry/schemas.ts:TELEMETRY_SCHEMAS:
-    round-trip: "DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation"
-    idempotence: "DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation"
-    conservation: "DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation"
-    invariant: "DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation"
-    metamorphic: "DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation"
-    model: "DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation"
-    monotonic: "DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation"
-    total: "DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation"
-    authorization: "DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation"
-    stateful: "DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation"
+    round-trip: DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation
+    idempotence: DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation
+    conservation: DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation
+    invariant: DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation
+    metamorphic: DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation
+    model: DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation
+    monotonic: DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation
+    total: DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation
+    authorization: DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation
+    stateful: DOES NOT APPLY — a constant schema registry, checked by REQ-USAGE-006 validation
   src/telemetry/session-capture.ts:sumTokens:
-    round-trip: "DOES NOT APPLY — sums are lossy; no inverse"
-    idempotence: "DOES NOT APPLY — summing twice double-counts by design; no idempotent operation"
-    conservation: "APPLIES P1"
-    invariant: "APPLIES P1"
-    metamorphic: "COVERED BY P1 — reordering turns leaves per-model sums unchanged, implied by the sum oracle"
-    model: "COVERED BY P1 — the oracle is the reference sum"
-    monotonic: "COVERED BY P1 — adding a turn with non-negative counts never lowers a sum"
-    total: "COVERED BY P1 — P1 generates absent and present fields for every model"
-    authorization: "DOES NOT APPLY — no roles or scopes"
-    stateful: "DOES NOT APPLY — pure function, no state"
+    round-trip: DOES NOT APPLY — sums are lossy; no inverse
+    idempotence: DOES NOT APPLY — summing twice double-counts by design; no idempotent operation
+    conservation: APPLIES P1
+    invariant: APPLIES P1
+    metamorphic: COVERED BY P1 — reordering turns leaves per-model sums unchanged, implied by the sum oracle
+    model: COVERED BY P1 — the oracle is the reference sum
+    monotonic: COVERED BY P1 — adding a turn with non-negative counts never lowers a sum
+    total: COVERED BY P1 — P1 generates absent and present fields for every model
+    authorization: DOES NOT APPLY — no roles or scopes
+    stateful: DOES NOT APPLY — pure function, no state
 signals:
-  "spec:word:REQ-USAGE-001:every": COVERED BY P1
-  "spec:word:REQ-USAGE-001:never": COVERED BY P1
+  spec:word:REQ-USAGE-001:every: COVERED BY P1
+  spec:word:REQ-USAGE-001:never: COVERED BY P1
+  signature:src/analytics/ingest/transcripts/gemini.ts:readGeminiTurns: "EXAMPLE — recorded transcripts pin the turns that are read; the totals are P1"
+  "state:src/analytics/ingest/transcripts/gemini.ts:readGeminiTurns:status:": "DOES NOT APPLY — a tool call's status in the transcript, read as data"
+  signature:src/telemetry/session-capture.ts:captureTurns: "EXAMPLE — fixed sessions are captured and compared event by event; the sums are P1"
+  state:src/telemetry/session-capture.ts:captureTurns:state =: "DOES NOT APPLY — the work state is read here to attribute the turn, which is REQ-USAGE-002; the token counts do not depend on it"
+  state:src/telemetry/session-capture.ts:captureTurns:lifecyclestate: "DOES NOT APPLY — the work state is read here to attribute the turn, which is REQ-USAGE-002; the token counts do not depend on it"
+  signature:src/telemetry/session-capture.ts:captureSessionEnd: "EXAMPLE — one session end is captured and compared; the sums are P1"
+  state:src/telemetry/session-capture.ts:captureSessionEnd:state =: "DOES NOT APPLY — the work state is read here to attribute the turn, which is REQ-USAGE-002; the token counts do not depend on it"
+  signature:src/telemetry/schemas.ts:TELEMETRY_SCHEMAS: "DOES NOT APPLY — the schema table is checked by REQ-TELEM-002; this requirement only adds fields to it"
+  signature:src/telemetry/session-capture.ts:sumTokens: COVERED BY P1

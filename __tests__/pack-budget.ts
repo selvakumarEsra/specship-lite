@@ -32,7 +32,9 @@ import * as path from 'path';
 // (gemini-extension/, 17 files / 109,610 B unpacked — a second copy of the
 // commands, skills and agent in Gemini's format) plus the discovery and
 // rendering modules are the growth. Measured with `npm pack --dry-run`.
-export const MAX_PACKED_BYTES = 2_600_000;
+// Lowered 2.60 MB → 1.75 MB (2026-12-31, REQ-SLIM-005): without comments in
+// dist/ a clean build packs 1,639,510 B (was 2,356,022 B).
+export const MAX_PACKED_BYTES = 1_750_000;
 // Raised 6.20 MB → 6.25 MB and 560 → 580 files (2026-10-27): the headless-agent
 // adapters (dist/workflows/agents/, REQ-AGENTADAPT-005–007) and the shared
 // criterion-id parser add 10 files / ~23 KB; no stale dist assets.
@@ -81,7 +83,16 @@ export const MAX_PACKED_BYTES = 2_600_000;
 // packing the root commands/, agents/ and skills/ directories, which dist/
 // already holds: a clean build (dist/ and gemini-extension/ moved aside first)
 // now packs 6,934,841 B / 789 files. Measured with `npm pack --dry-run`.
-export const MAX_UNPACKED_BYTES = 6_950_000;
+// Raised 6.95 MB → 6.97 MB (2026-12-30, REQ-DEPTH-008..011): rule-to-property
+// coverage, strict ledger reasons, the precedence check, the example-outcome
+// postcheck and the longer skill references add 22,946 B. A clean build packs
+// 6,957,787 B / 789 files (no new file). Still under REQ-SLIM-002.A4's 7 MB.
+// Lowered 6.99 MB → 5.20 MB (2026-12-31, REQ-SLIM-005): the compiler no longer
+// copies the source's comments into dist/. A clean build went from 6,989,083 B
+// to 5,082,672 B unpacked (.js 4,735,390 → 3,541,215 B; .d.ts 1,113,679 →
+// 401,443 B), 789 files both times. The anti-bundling checks (REQ-DEPTH-016)
+// then add a few KB.
+export const MAX_UNPACKED_BYTES = 5_200_000;
 // Raised 530 → 560 (2026-10-26) after investigating a 531-file build: no stale
 // dist assets; the growth is new feature modules (dist/spec-quality/,
 // dist/pulse/, and the 0.30/0.31 knowledge + throughput modules that follow).
@@ -105,7 +116,7 @@ export const MAX_UNPACKED_BYTES = 6_950_000;
 // audit reads by default. Packed 2,136,334 B and unpacked 6,217,376 B stay
 // inside budget; no stale dist files.
 // Raised 740 → 746 (2026-12-28, BUILD-DOC): the god build tools add three
-// modules — dist/exec/run, dist/build/policy and dist/mcp/build-tools, each a
+// modules — dist/exec/run, dist/buildtools/policy and dist/mcp/build-tools, each a
 // .js and a .d.ts. Decided with the spec (one raise for the whole feature).
 // Raised 746 → 760 (2026-12-28, SVC-DOC): the god service tools add seven
 // modules — dist/services/{detect,policy,manager,http,proxy,png} and
@@ -130,7 +141,7 @@ export const MAX_UNPACKED_BYTES = 6_950_000;
 // token baked from the checkout's .env (dist/telemetry/portal-defaults.json,
 // 73 B). `npm pack` of a clean build lists exactly 783 files.
 // Raised 783 → 789 (2026-12-29, REQ-BUILD-017, CLITOOLS-DOC, REQ-USAGE-005):
-// three new modules, each a .js and a .d.ts — dist/build/test-results,
+// three new modules, each a .js and a .d.ts — dist/buildtools/test-results,
 // dist/mcp/cli-tools and dist/telemetry/cli-capture. `npm pack --dry-run`
 // of a clean build lists exactly 789 files; nothing else was added.
 // Raised 789 → 793 (2026-12-29, BATCH-DOC): dist/mcp/batch-tools and
@@ -140,7 +151,11 @@ export const MAX_UNPACKED_BYTES = 6_950_000;
 // files) and two skill references in dist/skills/ and gemini-extension/skills/
 // (4 files); not packing the root commands/, agents/ and skills/ removes 16.
 // `npm pack --dry-run` of a clean build lists exactly 789 files.
-export const MAX_FILE_COUNT = 789;
+// Raised 789 → 791 (2026-12-31, TOOLFIT-DOC): dist/mcp/tool-fit.js and its .d.ts,
+// the argument-name and result-size module. A clean build lists exactly 791 files.
+// Raised 791 → 793 (2026-12-31, REQ-TOOLFIT-011): dist/mcp/project-files.js and its
+// .d.ts, the file listing and text search behind explore's one-call answers.
+export const MAX_FILE_COUNT = 793;
 
 /** REQ-SLIM-002.A4's own ceiling, independent of the ratchet above. */
 export const SLIM_A4_UNPACKED_CEILING = 7_000_000;

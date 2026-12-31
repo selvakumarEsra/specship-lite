@@ -1,0 +1,72 @@
+requirement: REQ-TOOLFIT-011
+criteria:
+  A1: PROPERTY P1
+  A2: PROPERTY P1
+  A3: PROPERTY P1
+  A4: PROPERTY P1
+targets:
+  src/mcp/project-files.ts:listProjectFiles:
+    round-trip: DOES NOT APPLY — a search and a listing have no inverse operation
+    idempotence: DOES NOT APPLY — a pure read of the files; nothing is applied twice
+    conservation: COVERED BY P1
+    invariant: COVERED BY P1
+    metamorphic: DOES NOT APPLY — the spec states no input change with a known output change
+    model: DOES NOT APPLY — the generated lines are the model, compared in P1
+    monotonic: DOES NOT APPLY — the spec states no ordering between inputs and the result
+    total: COVERED BY P1
+    authorization: DOES NOT APPLY — credential files are skipped by the read guard, pinned by BATCH-DOC
+    stateful: DOES NOT APPLY — keeps no state between calls
+  src/mcp/project-files.ts:searchText:
+    round-trip: DOES NOT APPLY — a search and a listing have no inverse operation
+    idempotence: DOES NOT APPLY — a pure read of the files; nothing is applied twice
+    conservation: COVERED BY P1
+    invariant: APPLIES P1
+    metamorphic: DOES NOT APPLY — the spec states no input change with a known output change
+    model: DOES NOT APPLY — the generated lines are the model, compared in P1
+    monotonic: DOES NOT APPLY — the spec states no ordering between inputs and the result
+    total: COVERED BY P1
+    authorization: DOES NOT APPLY — credential files are skipped by the read guard, pinned by BATCH-DOC
+    stateful: DOES NOT APPLY — keeps no state between calls
+  src/mcp/project-files.ts:namedFiles:
+    round-trip: DOES NOT APPLY — a search and a listing have no inverse operation
+    idempotence: DOES NOT APPLY — a pure read of the files; nothing is applied twice
+    conservation: COVERED BY P1
+    invariant: COVERED BY P1
+    metamorphic: DOES NOT APPLY — the spec states no input change with a known output change
+    model: DOES NOT APPLY — the generated lines are the model, compared in P1
+    monotonic: DOES NOT APPLY — the spec states no ordering between inputs and the result
+    total: COVERED BY P1
+    authorization: DOES NOT APPLY — credential files are skipped by the read guard, pinned by BATCH-DOC
+    stateful: DOES NOT APPLY — keeps no state between calls
+signals:
+  spec:number:REQ-TOOLFIT-011:2026: DOES NOT APPLY — the date of the measurement, stated as background
+  spec:number:REQ-TOOLFIT-011:6 calls: DOES NOT APPLY — a measured count stated as background, not a limit
+  spec:number:REQ-TOOLFIT-011:15: DOES NOT APPLY — a measured count stated as background, not a limit
+  spec:number:REQ-TOOLFIT-011:32000: DOES NOT APPLY — a measured size stated as background, not a limit
+  spec:word:REQ-TOOLFIT-011:only: DOES NOT APPLY — describes the earlier behaviour in the background text
+  spec:rule:REQ-TOOLFIT-011:R1: COVERED BY P1
+  spec:rule:REQ-TOOLFIT-011:R2: COVERED BY P1
+  spec:rule:REQ-TOOLFIT-011:R3: COVERED BY P1
+  spec:rule:REQ-TOOLFIT-011:R4: COVERED BY P1
+  spec:rule:REQ-TOOLFIT-011:R5: COVERED BY P1
+  spec:rule:REQ-TOOLFIT-011:R6: COVERED BY P1
+  spec:rule:REQ-TOOLFIT-011:R7: COVERED BY P1
+  spec:data:REQ-TOOLFIT-011:query: COVERED BY P1
+  spec:data:REQ-TOOLFIT-011:words: COVERED BY P1
+  spec:word:REQ-TOOLFIT-011.A1:only: COVERED BY P1
+  spec:number:REQ-TOOLFIT-011.A2:1048577 bytes: COVERED BY P1
+  spec:number:REQ-TOOLFIT-011.A2:100: COVERED BY P1
+  spec:number:REQ-TOOLFIT-011.A2:60: COVERED BY P1
+  spec:number:REQ-TOOLFIT-011.A3:2000 characters: COVERED BY P1
+  spec:number:REQ-TOOLFIT-011.A3:250: COVERED BY P1
+  spec:number:REQ-TOOLFIT-011.A3:200: COVERED BY P1
+  signature:src/mcp/project-files.ts:listProjectFiles: COVERED BY P1
+  ordering:src/mcp/project-files.ts:listProjectFiles:sort: COVERED BY P1
+  callers:src/mcp/project-files.ts:listProjectFiles:src/mcp/tools.ts:ToolHandler.exploreWithoutSymbols: COVERED BY P1
+  callers:src/mcp/project-files.ts:listProjectFiles:src/mcp/tools.ts:ToolHandler.otherFilesSection: COVERED BY P1
+  signature:src/mcp/project-files.ts:searchText: COVERED BY P1
+  ordering:src/mcp/project-files.ts:searchText:sort: COVERED BY P1
+  tests:src/mcp/project-files.ts:searchText:__tests__/tool-fit.test.ts:reqToolfit011P1: COVERED BY P1
+  callers:src/mcp/project-files.ts:searchText:src/mcp/project-files.ts:formatTextMatches: COVERED BY P1
+  signature:src/mcp/project-files.ts:namedFiles: COVERED BY P1
+  callers:src/mcp/project-files.ts:namedFiles:src/mcp/tools.ts:ToolHandler.exploreWithoutSymbols: COVERED BY P1

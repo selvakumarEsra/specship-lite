@@ -15,8 +15,11 @@ import type { Spec, SpecLink, SpecLinkState } from '../types';
 import type { SpecQueries } from '../db/spec-queries';
 import { isNonTestEvidence } from '../resolution/test-title-links';
 import { bodyChangedSince } from '../resolution/body-fingerprint';
+import * as fs from 'fs';
 import * as path from 'path';
+import { depthDeclaration } from '../spec-depth/parse';
 import {
+  evidenceSatisfies,
   classifyTestEvidence,
   requiredEvidenceKind,
   EVIDENCE_KINDS,
@@ -82,6 +85,10 @@ export interface EvidenceKindResult {
 }
 
 export interface EvidenceKindOptions {
+  /** Derive `integration` from the criterion's wording (REQ-PIPETRUST-009). */
+  deriveIntegration?: boolean;
+  /** True when the spec's file declares `depth: full`; decides `deriveIntegration` per spec. */
+  depthFullOf?: (spec: Spec) => boolean;
   /** Implements links whose targets decide `linksUi` / `linksRoute`. */
   implementsLinks?: SpecLink[];
   /** Root that relative link target paths resolve against (default: cwd). */
@@ -181,6 +188,7 @@ export function evidenceKindCoverage(
   const requiredKind = requiredEvidenceKind(criterionText, {
     linksUi: impl.some((l) => UI_FILE.test(l.targetFilePath ?? '')),
     linksRoute: impl.some((l) => l.targetNodeKind === 'route'),
+    deriveIntegration: opts.deriveIntegration === true,
   });
   const classify = opts.classify ?? ((abs: string) => classifyTestEvidence(abs));
   const present = new Set<EvidenceKind>();
@@ -191,7 +199,27 @@ export function evidenceKindCoverage(
     present.add(classify(abs, rel));
   }
   const presentKinds = EVIDENCE_KINDS.filter((k) => present.has(k));
-  return { requiredKind, presentKinds, kindSatisfied: present.has(requiredKind) };
+  return { requiredKind, presentKinds, kindSatisfied: evidenceSatisfies(requiredKind, present) };
+}
+
+/** Whether a spec's file declares `depth: full`, read once per file. Unknown or unreadable: false. */
+function depthFullLookup(projectRoot: string | undefined): (spec: Spec) => boolean {
+  const cache = new Map<string, boolean>();
+  return (spec) => {
+    const rel = spec.sourcePath;
+    if (!rel) return false;
+    const hit = cache.get(rel);
+    if (hit !== undefined) return hit;
+    let full = false;
+    try {
+      const abs = path.isAbsolute(rel) || !projectRoot ? rel : path.join(projectRoot, rel);
+      full = depthDeclaration(fs.readFileSync(abs, 'utf-8')).kind === 'full';
+    } catch {
+      full = false;
+    }
+    cache.set(rel, full);
+    return full;
+  };
 }
 
 /** Classify each test file once per report, keyed by absolute path. */
@@ -218,6 +246,7 @@ function coverageOf(
   const otherLinks = links.filter((l) => l.kind !== 'tests' && l.kind !== 'implements');
   const kinds = evidenceKindCoverage(spec.body ?? spec.title, testsLinks, {
     ...kindOpts,
+    deriveIntegration: kindOpts.depthFullOf?.(spec) === true,
     implementsLinks: [...(kindOpts.extraImplements ?? []), ...implementsLinks],
   });
   return {
@@ -250,6 +279,7 @@ export function computeSpecCoverage(
   const kindOpts: EvidenceKindOptions = {
     projectRoot: options.projectRoot,
     classify: cachedClassifier(),
+    depthFullOf: depthFullLookup(options.projectRoot),
   };
   let roots: Spec[];
   if (specId) {

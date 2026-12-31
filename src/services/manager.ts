@@ -19,7 +19,7 @@ import * as http from 'http';
 import * as net from 'net';
 import * as path from 'path';
 import { AGENT_TOOL_ENV, programEnv, runProgram } from '../exec/run';
-import { cmdSafeArgs } from '../build/policy';
+import { cmdSafeArgs } from '../buildtools/policy';
 import { decideStop, type ServiceRecord } from './policy';
 import type { ServicePlan } from './detect';
 

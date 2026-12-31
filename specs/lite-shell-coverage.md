@@ -285,8 +285,8 @@ is Maven's (REQ-BUILD-012).
 
 implementations:
   - src/mcp/build-tools.ts:handleBuildTool
-  - src/build/policy.ts:decideGradleTasks
-  - src/build/policy.ts:gradleCommand
+  - src/buildtools/policy.ts:decideGradleTasks
+  - src/buildtools/policy.ts:gradleCommand
 
 properties: none — the refusals are a fixed list; the examples run a wrapper and each refused kind
 
@@ -313,7 +313,7 @@ registry configured for the folder, as `npm` does, and Maven's time limit.
 
 implementations:
   - src/mcp/build-tools.ts:handleBuildTool
-  - src/build/policy.ts:decideNpmInstall
+  - src/buildtools/policy.ts:decideNpmInstall
 
 properties: none — a small fixed allowlist; the examples cover each refusal and a real install
 

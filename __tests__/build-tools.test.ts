@@ -14,7 +14,7 @@ import * as crypto from 'crypto';
 import { execFileSync } from 'child_process';
 import { ToolHandler, tools } from '../src/mcp/tools';
 import { runProgram } from '../src/exec/run';
-import { loadBuildRules } from '../src/build/policy';
+import { loadBuildRules } from '../src/buildtools/policy';
 import { ReadOnlySpecShipTools, GodBuildReadTools, GodBuildRunTools } from '../src/mcp/readonly-tools';
 import { renderGeminiPolicyToml, renderGeminiAdminPolicyToml } from '../src/installer/targets/gemini';
 

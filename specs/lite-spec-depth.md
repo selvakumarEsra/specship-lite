@@ -157,6 +157,7 @@ tested.
 - R6: For a data field with a numeric range `a..b`, each of `a` and `b` that appears as a number in no criterion and no example gets `depth_boundary_uncovered`. Numbers are compared by value, so `50000`, `50,000` and `50000.00` are the same.
 - R7: A requirement with data fields whose criteria and examples name no refusal or failure gets `depth_no_failure_case`.
 - R8: A criterion with no digit, no quoted or backticked value and no `UPPER_SNAKE` code gets a `depth_criterion_no_value` error; an example with none gets `depth_example_no_value`. Each carries the question to ask.
+- R10: A data bullet that states a lower limit (`min 0`, `>= 10.00`, `non-empty`) may add a phrase such as `upper bound unspecified by ticket`; beside a lower limit that phrase is the honest answer and gets 0 `depth_open_marker` findings.
 - R9: A rule, data bullet, example or criterion that still carries an open marker (`[needs review]`, `[needs user confirmation]`, `TODO`, `TBC`, `QUESTION:`), an unfilled slot (`<OPEN: …>`, or a template slot such as `<lowest>`) or open wording (`open question`, `not specified`, `to be confirmed`, `pending confirmation`) gets `depth_open_marker`, with the question to ask.
 
 ## Data
@@ -197,7 +198,7 @@ properties: none — text rules over parsed sections; one example per rule pins 
 <!-- id: REQ-DEPTH-003.A5 -->
 - A requirement with a data field and success-only criteria gets `depth_no_failure_case`; adding a criterion that says a value of 0 is rejected clears it; a criterion with no digit and no quoted value gets 1 `depth_criterion_no_value` error, and an example reading "given a customer; when they redeem points; then a discount is applied" gets 1 `depth_example_no_value` error; each has a question (rules: R7, R8)
 <!-- id: REQ-DEPTH-003.A6 -->
-- A rule ending `[needs review]`, a data bullet holding `TBC` and an example holding `QUESTION:` each get 1 `depth_open_marker` error that carries a question; so does a rule holding `<OPEN: minimum points>`, a criterion holding the unfilled slot `<lowest>`, and a rule that starts `Open question` with 0 values in it; a rule that only quotes the marker in backticks gets 0 (rules: R9)
+- A rule ending `[needs review]`, a data bullet holding `TBC` and an example holding `QUESTION:` each get 1 `depth_open_marker` error that carries a question; so does a rule holding `<OPEN: minimum points>`, a criterion holding the unfilled slot `<lowest>`, and a rule that starts `Open question` with 0 values in it; a rule that only quotes the marker in backticks gets 0; the data bullet `- balance: integer; >= 0; points (upper bound unspecified by ticket)` gets 0, and `- balance: integer; unspecified` is refused with 1 (rules: R9, R10)
 
 <!-- id: REQ-DEPTH-004 -->
 ## Depth findings MUST say how to fix them, and the lint MUST report a depth score
@@ -227,7 +228,7 @@ getting deeper.
 ## Examples
 - E1 (R1, R2): given a `depth: full` requirement with no data section; when linted; then its `depth_data_missing` finding has a hint naming `## Data` and the question "What inputs does this take, and what are the smallest and largest allowed values of each?"
 - E2 (R3): given 2 requirements that both lack rules; when linted as JSON; then `questions` holds the rules question once per requirement id and no duplicate string
-- E3 (R4, R5): given the complete transfer requirement in the test fixtures; when linted; then `depth.score` is 100; the thin pilot-style requirement scores 20 or less, and never below 0
+- E3 (R4, R5): given the complete transfer requirement in the test fixtures; when linted; then the depth score is 100; the thin pilot-style requirement scores 20 or less, and never below 0
 - E4 (R6): given a finding with a hint; when the text report is printed; then the line after the finding starts with "fix:" and the file's line shows "depth score"; a file with 0 requirements is rejected from scoring and reports no score
 
 implementations:
@@ -242,6 +243,8 @@ verifies:
   - __tests__/spec-depth.test.ts:reqDepth004A4
   - __tests__/spec-depth.test.ts:reqDepth004P1
   - __tests__/spec-depth.test.ts:reqDepth004P2
+
+examples only: R2, R3, R6 — fixed codes and report shapes with no input range, pinned by A1, A2 and A4
 
 ## Acceptance
 <!-- id: REQ-DEPTH-004.A1 -->
@@ -289,7 +292,7 @@ rule, and the discovery prompt receives the requirement's full text.
 - R4: The discovery and critic prompts print the requirement's own text (intent, rules, data and examples) under REQUIREMENT, and each linked domain fact's body under DOMAIN FACTS.
 - R5: The prompts tell the model to take input bounds from DATA and to give every rule a property or a reason.
 - R6: A requirement with no depth section harvests the same signals as before this document.
-- R7: A property whose `inputs` state no domain (`none`, or open wording such as `bounds pending`) gets `prop_inputs_missing`.
+- R7: A property whose `inputs` state no domain (`none`, or open wording such as `bounds pending`) gets `prop_inputs_missing`; a value quoted in backticks is a literal of the domain and is not read as open wording.
 
 ## Data
 - rules: list; 0..200 items; the rules of one requirement
@@ -298,7 +301,7 @@ rule, and the discovery prompt receives the requirement's full text.
 ## Examples
 - E1 (R1, R2, R3): given a requirement with rules R1 and R2 and the field `- amount: decimal; 0.01..50000.00`; when harvested; then the keys include `spec:rule:REQ-T-001:R1`, `spec:rule:REQ-T-001:R2` and `spec:data:REQ-T-001:amount`, and 0 keys start with `spec:number:REQ-T-001:0.01`
 - E2 (R4, R5): given the same requirement; when the discovery prompt is built; then it contains the text of rule R1, the line `amount: decimal; 0.01..50000.00` and the words "from DATA"
-- E4 (R7): given a property with `inputs: none — bounds pending open questions`; when linted; then it gets 1 `prop_inputs_missing` error; with `inputs: amount 0.01..50000.00` it is refused 0 times
+- E4 (R7): given a property with `inputs: none — bounds pending open questions`; when linted; then it gets 1 `prop_inputs_missing` error; with `inputs: amount 0.01..50000.00` it is refused 0 times, and with a status named `Pending` quoted in its inputs it is refused 0 times
 - E3 (R6): given a requirement with 0 rules and 0 fields; when harvested; then its signals equal the signals harvested before this change; a requirement with 200 rules is not refused
 
 implementations:
@@ -449,3 +452,464 @@ properties: none — shipped text; the tests pin the sentences and lint the ship
 - The quality rubric and the review checklist contain 0 occurrences of "Strip the narrative" and of "Body is concise", and the rubric contains "concrete values" (rules: R4)
 <!-- id: REQ-DEPTH-007.A4 -->
 - The `spec-author` workflow has a node `intent` placed before `draft`, its first approval message contains `$intent.output`, and it has 1 `gate` node whose command contains "lint"; the server instructions contain "hint" in the sentence about linting a spec; a workflow file missing the gate is rejected (rules: R5, R6)
+
+<!-- id: REQ-DEPTH-008 -->
+## Every rule MUST reach a property or carry a written reason
+
+On 2026-12-30 Gemini wrote 8 rules and 3 properties for one requirement, and
+its ledger passed with eight rows reading "EXAMPLE: not applicable". A rule
+with no property and no reason is a rule nobody decided how to test.
+
+## Intent
+- actor: the model deriving properties, and the reviewer reading them
+- trigger: `specship lint`, or the readiness gate, reads a `depth: full` spec that declares properties
+- outcome: each rule is checked by a property, or the spec says in words why worked examples are enough for it
+- out of scope: judging whether a property's oracle is strong enough
+
+## Rules
+- R1: A property reaches a rule when the property's `covers` lists a criterion that cites the rule, and the property speaks about the rule. A rule's own values are its numbers other than 0, its codes (words in capitals with an underscore) and its backticked values; when the rule has any, the property's statement, inputs or oracle must hold at least 1 of them. A rule with no value of its own is reached by `covers` alone.
+- R2: Under `depth: full`, in a requirement with 1 or more properties, a rule that no property reaches gets `depth_rule_no_property`, unless the requirement's `examples only:` line names it.
+- R3: The line is `examples only: R2, R5 — <reason>`. A reason of fewer than 3 words, or one of `not applicable`, `n/a`, `none`, `obvious`, `trivial`, gets `depth_examples_only_invalid`. A rule it names that the requirement does not declare gets `depth_unknown_rule`.
+- R4: A requirement that waives properties with `properties: none — <reason>` gets 0 `depth_rule_no_property` findings.
+- R5: Under `depth: full`, a ledger row whose disposition is `EXAMPLE`, `NOT APPLICABLE` or `DOES NOT APPLY` with a reason of fewer than 3 words, or one of the reasons listed in R3, counts as not dispositioned.
+- R7: The `depth_rule_no_property` finding of a rule that a property covers without speaking about it names that property and lists the rule's own values.
+- R6: A property input clause that holds a numeric range and names no field of `## Data` gets a `depth_property_input_undeclared` warning. Clauses about the test itself (repeats, sequences, runs, steps, calls) are exempt.
+
+## Data
+- none — the inputs are the text of a spec file and of its ledger
+
+## Examples
+- E1 (R1, R2): given rules R1 and R2, criterion A1 tagged `(rules: R1)`, A2 tagged `(rules: R2)` and 1 property with `covers: A1`; when linted; then R2 gets 1 `depth_rule_no_property` error and R1 gets 0
+- E2 (R2, R3): given the same spec plus the line `examples only: R2 — one fixed code, pinned by A2`; when linted; then there are 0 `depth_rule_no_property` errors; with the reason `n/a` there is 1 `depth_examples_only_invalid` error; with `examples only: R9 — one fixed code` there is 1 `depth_unknown_rule` error
+- E3 (R4): given the same rules and `properties: none — glue code`; when linted; then there are 0 `depth_rule_no_property` errors
+- E4 (R5): given a ledger row `EXAMPLE: not applicable` under `depth: full`; when the ledger is checked; then the row is refused as not dispositioned; the row `EXAMPLE — one fixed cut-off date` is accepted; without `depth: full` the first row is accepted as before
+- E6 (R1, R7): given 7 rules that each refuse with their own code, 7 criteria citing 1 rule each, and 1 property "For every refused request, the balance is unchanged" with `covers` listing all 7 criteria; when linted; then each of the 7 rules gets 1 `depth_rule_no_property` error naming P1 and the rule's code; a second property whose statement holds `POINTS_BELOW_MINIMUM` reaches the rule that names that code, leaving 6
+- E5 (R6): given `- amount: decimal; 0.01..50000.00` and a property with `inputs: amount 0.01..50000.00; balance 0.00..999999.00; repeats 2..5`; when linted; then `balance` gets 1 `depth_property_input_undeclared` warning and `amount` and `repeats` get 0
+
+implementations:
+  - src/spec-depth/lint.ts:lintDepth
+  - src/spec-depth/parse.ts:parseExamplesOnly
+  - src/spec-depth/parse.ts:propertySpeaksAbout
+  - src/properties/ledger.ts:dispositionProblem
+
+verifies:
+  - __tests__/spec-depth-evidence.test.ts:reqDepth008A1
+  - __tests__/spec-depth-evidence.test.ts:reqDepth008A2
+  - __tests__/spec-depth-evidence.test.ts:reqDepth008A3
+  - __tests__/spec-depth-evidence.test.ts:reqDepth008A4
+  - __tests__/spec-depth-evidence.test.ts:reqDepth008A5
+
+properties: none — set membership over parsed bullets and a word count; one example per rule pins them
+
+## Acceptance
+<!-- id: REQ-DEPTH-008.A1 -->
+- With rules R1 and R2, criteria citing 1 rule each and 1 property with `covers: A1`, R2 gets exactly 1 `depth_rule_no_property` error carrying a hint, and R1 gets 0; with `properties: none — glue code` and no property there are 0 (rules: R1, R2, R4)
+<!-- id: REQ-DEPTH-008.A2 -->
+- The line `examples only: R2 — one fixed code, pinned by A2` clears the error; the reason `n/a` gets 1 `depth_examples_only_invalid` error; naming `R9` gets 1 `depth_unknown_rule` error (rules: R3)
+<!-- id: REQ-DEPTH-008.A3 -->
+- With strict reasons on, `EXAMPLE: not applicable`, `EXAMPLE` with 0 words of reason and `DOES NOT APPLY — n/a` are each refused, and `EXAMPLE — one fixed cut-off date` is accepted; with strict reasons off, `EXAMPLE` with 0 words is accepted as before (rules: R5)
+<!-- id: REQ-DEPTH-008.A4 -->
+- A property that covers the criteria of 7 rules, each with its own refusal code, and whose text holds none of those codes reaches 0 of the 7 rules: each gets 1 `depth_rule_no_property` error that names the property and the rule's code; a rule with no number, code or backticked value is reached by `covers` alone (rules: R1, R7)
+<!-- id: REQ-DEPTH-008.A5 -->
+- A property with `inputs: amount 0.01..50000.00; balance 0.00..999999.00; repeats 2..5` beside the data field `amount` gets exactly 1 `depth_property_input_undeclared` warning, naming `balance`; a requirement with 0 data fields gets 0 (rules: R6)
+
+<!-- id: REQ-DEPTH-009 -->
+## Postcheck MUST find each example's codes in the tests
+
+Naming an example in a test title proves the test exists, not that it checks
+the example. The error codes, states and other literal values an example
+promises in its `then` part must appear in the tests.
+
+## Intent
+- actor: the postcheck that runs after implementation
+- trigger: `specship postcheck <REQ>` on a `depth: full` requirement with examples and a `verifies:` block
+- outcome: a test that names an example without asserting its outcome is reported
+- out of scope: numbers, because tests may hold them in another unit (cents for EUR); reading a test's assertions
+
+## Rules
+- R1: A code is a word in capitals of 3 or more characters, backticked or holding an underscore, in an example's `then` part: an error code or a state such as `ORDER_TOO_SMALL` or `ACTIVE`. A backticked field name, number or phrase is the spec's wording, not a code.
+- R2: Under `depth: full`, each code that appears in none of the test files listed under `verifies:` gets 1 postcheck finding naming the example and the code.
+- R3: A requirement with 0 examples, or a spec without `depth: full`, gets 0 such findings.
+
+## Data
+- none — the inputs are a spec file and the test files it lists
+
+## Examples
+- E1 (R1, R2): given example E2 ending "then it is refused with `AMOUNT_OUT_OF_RANGE`" and a test file that names `REQ-T-001.E2` and holds no such code; when postcheck runs; then it reports 1 finding naming E2 and `AMOUNT_OUT_OF_RANGE`
+- E2 (R2): given the same test file with the text `AMOUNT_OUT_OF_RANGE` added; when postcheck runs; then it reports 0 code findings
+- E3 (R3): given the same spec without `depth: full`; when postcheck runs; then 0 code findings are reported and nothing is refused
+
+implementations:
+  - src/spec-quality/postcheck.ts:checkExampleValues
+
+verifies:
+  - __tests__/spec-depth-evidence.test.ts:reqDepth009A1
+  - __tests__/spec-depth-evidence.test.ts:reqDepth009A2
+
+properties: none — substring search over listed files; the examples pin both outcomes
+
+## Acceptance
+<!-- id: REQ-DEPTH-009.A1 -->
+- With example E2 ending "then it is refused with `AMOUNT_OUT_OF_RANGE`" and a verifies-listed test file that lacks that code, postcheck fails with exactly 1 finding that names `REQ-T-001.E2` and `AMOUNT_OUT_OF_RANGE`; adding the code to the test file gives 0; a backticked phrase such as `amount 0.01`, a field name such as `orderTotalEur` and a number such as `20.00` are never asked for (rules: R1, R2)
+<!-- id: REQ-DEPTH-009.A2 -->
+- The same spec without `depth: full`, and a `depth: full` requirement with 0 examples, each get 0 code findings (rules: R3)
+
+<!-- id: REQ-DEPTH-010 -->
+## A requirement with two or more refusal codes MUST say which one wins
+
+Nearly every run on a detailed ticket ended with the same open question: when
+a request breaks two rules at once, which error comes back? No ticket said, and
+no spec did either, so each implementation would have chosen for itself.
+
+## Intent
+- actor: the model drafting a spec, and the developer who answers
+- trigger: the lint reads a `depth: full` requirement whose rules name 2 or more refusal codes
+- outcome: the spec states the order of the checks, or states that any one code may be returned
+- out of scope: checking that the stated order is the right one
+
+## Rules
+- R1: A refusal code is a word in capitals with an underscore, in a rule that also speaks of refusing, rejecting, an error, a code or a reason.
+- R2: Under `depth: full`, a requirement whose rules name 2 or more distinct refusal codes, and whose rules never speak of precedence, gets 1 `depth_precedence_unstated` error with the question to ask.
+- R3: A rule speaks of precedence when it holds one of: `precedence`, `priority`, `in this order`, `in the order`, `checked first`, `first failing`, `first broken`, `more than one rule`, `several rules`, `any one of`, `any of the`, `wins`.
+- R4: A requirement whose rules name 0 or 1 refusal codes gets 0 such errors.
+
+## Data
+- none — the input is the text of the requirement's rules
+
+## Examples
+- E1 (R1, R2): given 2 rules that refuse with `AMOUNT_TOO_LOW` and `AMOUNT_TOO_HIGH` and no rule about order; when linted; then the requirement gets 1 `depth_precedence_unstated` error whose question holds "which"
+- E2 (R3): given the same rules plus a rule reading "When more than one rule is broken, the first failing check in the order R1, R2 gives the code."; when linted; then there are 0 such errors
+- E3 (R4): given rules that name 1 refusal code, or the 2 states `IN_PROGRESS` and `NOT_STARTED` with no refusal word; when linted; then 0 such errors are reported and nothing is refused
+
+implementations:
+  - src/spec-depth/lint.ts:lintDepth
+  - src/spec-depth/parse.ts:refusalCodes
+
+verifies:
+  - __tests__/spec-depth-evidence.test.ts:reqDepth010A1
+  - __tests__/spec-depth-evidence.test.ts:reqDepth010A2
+  - __tests__/spec-depth-evidence.test.ts:reqDepth010A3
+
+properties: none — a word search over the rules; the examples pin each branch
+
+## Acceptance
+<!-- id: REQ-DEPTH-010.A1 -->
+- Rules that refuse with `AMOUNT_TOO_LOW` and `AMOUNT_TOO_HIGH` and state no order get exactly 1 `depth_precedence_unstated` error with a question; adding a rule that holds "more than one rule" and "first failing" gives 0 (rules: R1, R2, R3)
+<!-- id: REQ-DEPTH-010.A2 -->
+- Rules naming 1 refusal code get 0 such errors; rules naming the 2 states `IN_PROGRESS` and `NOT_STARTED` with no refusal word get 0 (rules: R4)
+<!-- id: REQ-DEPTH-010.A3 -->
+- The hint of `depth_precedence_unstated` holds "ask the developer" and offers 0 ready-made answers; a criterion holding the words `precedence order pending user confirmation` outside backticks gets 1 `depth_open_marker` error (rules: R2)
+
+<!-- id: REQ-DEPTH-011 -->
+## A project MAY require `depth: full` for every spec
+
+A spec with no `depth` key gets one warning, so a model that leaves the key out
+escapes every depth check. A team that wants the contract enforced sets one
+project key.
+
+## Intent
+- actor: a team lead setting the project's rules
+- trigger: `specship lint`, or the readiness gate, runs in a project whose `specship.config.json` sets `spec.depth` to `required`
+- outcome: a spec without a depth declaration cannot pass the gate
+- out of scope: changing the default for projects that do not set the key; rewriting existing specs
+
+## Rules
+- R1: With `"spec": { "depth": "required" }` in `specship.config.json`, a spec with requirements and no `depth` key gets `spec_depth_undeclared` as an error.
+- R2: With the key set, `depth: legacy` followed by a reason still gets 0 depth findings.
+- R3: With no config file, an unreadable one, or any other value, `spec_depth_undeclared` stays a warning.
+
+## Data
+- spec.depth: enum; required | optional; a key of `specship.config.json`
+
+## Examples
+- E1 (R1): given a project whose config sets `spec.depth` to `required` and a spec with no `depth` key; when linted; then `spec_depth_undeclared` has severity error and the lint is refused with exit code 1
+- E2 (R2, R3): given the same project and a spec with `depth: legacy — written before DEPTH-DOC`; when linted; then there are 0 depth findings; with the config value `optional`, or with no config file, the undeclared spec gets 1 warning and exit code 0
+
+implementations:
+  - src/spec-depth/lint.ts:depthRequired
+  - src/spec-lint/lint.ts:lintSpecSource
+
+verifies:
+  - __tests__/spec-depth-evidence.test.ts:reqDepth011A1
+  - __tests__/spec-depth-evidence.test.ts:reqDepth011A2
+
+properties: none — one config key read; the examples pin each value
+
+## Acceptance
+<!-- id: REQ-DEPTH-011.A1 -->
+- In a project whose `specship.config.json` holds `"spec": { "depth": "required" }`, an undeclared spec gets `spec_depth_undeclared` with severity error and the report has errors; the same spec with `depth: legacy — written before DEPTH-DOC` gets 0 depth findings (rules: R1, R2)
+<!-- id: REQ-DEPTH-011.A2 -->
+- With the value `optional`, with no config file and with a config file that is not valid JSON, the undeclared spec gets exactly 1 `spec_depth_undeclared` warning and 0 errors from it; a value outside `required | optional` is refused as a requirement and treated as `optional` (rules: R3)
+
+<!-- id: REQ-DEPTH-012 -->
+## The lint report MUST say what to do next
+
+On 2026-12-30 Gemini ran `/specship:start` through its MCP tools, linted once,
+got 11 errors and stopped. At least 4 of them needed no developer: a missing
+ledger and three property targets that only lacked the `new:` prefix. The
+property findings carried no hint, and nothing in the report said to continue.
+A smaller model follows the last thing a tool tells it.
+
+## Intent
+- actor: the model in its lint loop
+- trigger: `specship lint` returns a report that holds 1 or more errors
+- outcome: the model fixes what it can fix alone, asks the developer the rest in one message, and lints again
+- out of scope: fixing a finding for the model; deciding an answer only the developer has
+
+## Rules
+- R1: An error that carries a `question` needs the developer; every other error can be fixed now.
+- R2: A report with 1 or more errors has a `next` entry holding `fixNow` (the count of errors to fix now), `askDeveloper` (the count that need the developer) and an `instruction` sentence that names both counts.
+- R3: When `fixNow` is 1 or more, the instruction tells the model to fix those findings from their hints and run the lint again, and holds the words "Do not stop".
+- R4: When `fixNow` is 0 and `askDeveloper` is 1 or more, the instruction tells the model to ask the listed questions in one message and to report the spec as not ready.
+- R5: A report with 0 errors has no `next` entry, and its text output is unchanged.
+- R6: Every finding whose code starts with `prop_` carries a non-empty `hint`. The hint of `prop_target_unresolved` names the `new:` prefix, and the hint of `prop_ledger_incomplete` names the ledger command.
+- R7: The text report ends with a line starting "Next:" that holds the instruction.
+
+## Data
+- fixNow: integer; min 0; errors with no question
+- askDeveloper: integer; min 0; errors with a question
+
+## Examples
+- E1 (R1, R2, R3): given a spec with 2 errors that carry a question and 3 that do not; when linted as JSON; then `fixNow` is 3, `askDeveloper` is 2 and the instruction holds "Do not stop"
+- E2 (R4): given a spec whose 2 errors both carry a question; when linted; then `fixNow` is 0 and the instruction holds "not ready" and is refused the words "Do not stop"
+- E3 (R5, R7): given a spec with 0 errors; when linted; then the report has no `next` entry and its text holds 0 lines starting "Next:"; with 1 error the last line of the text starts "Next:"
+- E4 (R6): given a property whose target `src/pay/transfer.ts:transfer` matches no symbol; when linted with an index; then its `prop_target_unresolved` error has a hint holding `new:`; a `prop_ledger_incomplete` error has a hint holding "ledger"
+
+implementations:
+  - src/spec-lint/lint.ts:nextAction
+  - src/spec-lint/lint.ts:formatLintReport
+  - src/spec-lint/lint.ts:propertyHint
+
+verifies:
+  - __tests__/spec-depth-evidence.test.ts:reqDepth012A1
+  - __tests__/spec-depth-evidence.test.ts:reqDepth012A2
+  - __tests__/spec-depth-evidence.test.ts:reqDepth012A3
+
+properties: none — two counts over the findings and fixed sentences; the examples pin each branch
+
+## Acceptance
+<!-- id: REQ-DEPTH-012.A1 -->
+- A report with 3 errors that carry no question and 2 that carry one has `next.fixNow` 3 and `next.askDeveloper` 2, its instruction holds "3" and "2" and "Do not stop", and the last line of its text output starts "Next:" (rules: R1, R2, R3, R7)
+<!-- id: REQ-DEPTH-012.A2 -->
+- A report whose errors all carry a question has `next.fixNow` 0, and its instruction holds "not ready" and 0 occurrences of "Do not stop"; a report with 0 errors has no `next` entry and 0 text lines starting "Next:" (rules: R4, R5)
+<!-- id: REQ-DEPTH-012.A3 -->
+- Every `prop_` finding of a spec with a missing ledger, an unresolved target and a property with no inputs carries a non-empty hint; the `prop_target_unresolved` hint holds `new:` and the `prop_ledger_incomplete` hint holds "ledger"; a `prop_` code with no hint is refused by the test (rules: R6)
+
+<!-- id: REQ-DEPTH-013 -->
+## Writing the ledger MUST fill the rows the spec already answers
+
+On 2026-12-30 Gemini Helium at low effort created a ledger of 67 rows and left
+every row empty. Many of those rows have one answer that follows from the spec:
+a criterion a property covers, a rule a property reaches. The tool writes those,
+and the model decides only the rows that need judgement.
+
+## Intent
+- actor: the model filling a property ledger
+- trigger: `specship properties ledger <REQ> --write` runs for a requirement that declares properties
+- outcome: every row the spec already answers is filled, and the rows left empty are the ones that need a decision
+- out of scope: filling a row that needs judgement; changing a row someone already filled
+
+## Rules
+- R1: An empty criterion row is filled with `PROPERTY P<n>` for each property whose `covers` lists the criterion.
+- R2: An empty target-and-kind row is filled with `APPLIES P<n>` for each property with that target and that kind.
+- R3: An empty row of a rule signal is filled with `COVERED BY P<n>` when a property reaches the rule, and with `EXAMPLE — <reason>` when the requirement's `examples only:` line names the rule and gives a real reason.
+- R4: An empty row of a data signal is filled with `COVERED BY P<n>` for each property whose `inputs` name the field.
+- R5: An empty row of a number or word signal located in a criterion is filled with `COVERED BY P<n>` for each property that covers that criterion.
+- R6: A row that already holds text is never changed, and a row no rule above answers stays empty.
+- R7: The command's output states how many rows it filled from the spec and how many still need a disposition.
+
+## Data
+- none — the inputs are a spec file and its ledger file
+
+## Examples
+- E1 (R1, R2, R7): given a requirement with criteria A1 and A2, 1 property of kind `total` with `covers: A1` and no ledger; when the ledger is written; then row `A1` reads `PROPERTY P1`, the row of the property's target and kind `total` reads `APPLIES P1`, row `A2` is empty, and the output holds "filled from the spec"
+- E2 (R3, R4, R5): given rules R1 and R2, A1 tagged `(rules: R1)`, the data field `amount`, a property with `covers: A1` and `inputs: amount 0.01..50000.00`, and the line `examples only: R2 — one fixed code, pinned by A2`; when the ledger is written; then the rule row `R1` reads `COVERED BY P1`, the rule row `R2` starts `EXAMPLE —`, the data row `amount` reads `COVERED BY P1`, and a number signal inside A1 reads `COVERED BY P1`
+- E3 (R6): given a ledger whose row `A1` already reads `EXAMPLE — one fixed date`; when the ledger is written again; then row `A1` still reads `EXAMPLE — one fixed date` and a change to it is refused
+
+implementations:
+  - src/properties/ledger.ts:prefillLedger
+  - src/properties/cli.ts:derivedDispositions
+  - src/properties/cli.ts:runPropertiesCli
+
+verifies:
+  - __tests__/spec-depth-evidence.test.ts:reqDepth013A1
+  - __tests__/spec-depth-evidence.test.ts:reqDepth013A2
+  - __tests__/spec-depth-evidence.test.ts:reqDepth013A3
+
+properties: none — a fixed mapping from parsed spec parts to ledger rows; the examples pin every row kind
+
+## Acceptance
+<!-- id: REQ-DEPTH-013.A1 -->
+- Writing the ledger of a requirement with criteria A1 and A2 and 1 `total` property with `covers: A1` fills row `A1` with `PROPERTY P1` and the target's `total` row with `APPLIES P1`, leaves row `A2` empty, and prints a line holding "filled from the spec" and the count of rows still open (rules: R1, R2, R7)
+<!-- id: REQ-DEPTH-013.A2 -->
+- The rule row of R1 reads `COVERED BY P1`, the rule row of R2 starts `EXAMPLE —` and holds the reason from the `examples only:` line, the data row `amount` reads `COVERED BY P1`, and a number signal located in A1 reads `COVERED BY P1` (rules: R3, R4, R5)
+<!-- id: REQ-DEPTH-013.A3 -->
+- A row that already reads `EXAMPLE — one fixed date` is unchanged after a second write, 0 filled rows name a property the requirement does not declare, and the ledger check accepts every filled row (rules: R6)
+
+<!-- id: REQ-DEPTH-014 -->
+## The readiness plan MUST list the values the ticket does not state
+
+At low effort both Gemini models invented upper limits the ticket never gave:
+0..1000000 for a points balance, a length of 1..128 for a request id. The lint
+cannot tell an invented limit from a real one. The ticket can: `specship start`
+records its text, so every number in the spec that is absent from the ticket is
+a value someone must confirm.
+
+## Intent
+- actor: the developer about to give approval 1, and the model reading the gate's answer
+- trigger: `specship ready <REQ>` or `specship approve --spec <REQ>` runs in a project whose work state holds the ticket text
+- outcome: the developer sees, before approving, each number in the spec's Rules and Data that the ticket does not state
+- out of scope: blocking the approval; judging whether a value is right; values in examples and criteria, which repeat the rules
+
+## Rules
+- R1: A value to confirm is a number written in a rule or in a data bullet of the requirement that appears, by value, nowhere in the recorded ticket text.
+- R2: Numbers are compared by value: `20,000`, `20000` and `20000.00` are the same. The number 0 is never listed.
+- R3: Each value is listed once, with the rule or the data field it comes from.
+- R4: The readiness result holds the list as `confirm`, and the printed plan shows it under a line holding "not in the ticket".
+- R5: With no recorded ticket text, the list is empty and the plan prints no such line.
+- R6: The list never changes whether the requirement is ready: the model cannot confirm a value, so the gate does not ask it to.
+- R9: `specship approve` refuses approval 1 while the list holds 1 or more entries, prints the list, and names the flag `--confirm-values`. With that flag the approval is recorded together with the count of values confirmed. On 2026-12-31 `gemini-3.8-flash` turned a one-line ticket into a spec with an invented rate, 3 invented error codes and invented limits, and the gate passed it.
+- R7: A code (a word in capitals with an underscore) that a rule names and the ticket text does not hold is listed, once.
+- R8: When a rule states which error is returned for a request that breaks more than one rule and the ticket text says nothing about that order, the list holds 1 entry for it, naming the rule.
+
+## Data
+- value: decimal; -1e15..1e15; a number written in a rule or a data bullet
+
+## Examples
+- E1 (R1, R2, R3): given a ticket holding "at least 0.01 and at most 50,000 EUR" and a spec whose rules and data hold 0.01, 50000.00 and a balance range 0..999999; when the plan is built; then `confirm` holds exactly 1 entry, for 999999, naming the data field `balance`
+- E2 (R4, R5): given the same spec; when the plan is printed; then it holds a line with "not in the ticket" and the value 999999; with no recorded ticket the plan holds 0 such lines and the list is refused any entry
+- E4 (R7, R8): given the same ticket and rules naming `AMOUNT_OUT_OF_RANGE` and `LIMIT_REACHED`, plus a rule reading "When more than one rule is broken, any of the codes may be returned."; when the plan is built; then the list holds `LIMIT_REACHED` and 1 entry about which error is returned, and it holds 0 entries for `AMOUNT_OUT_OF_RANGE`, which the ticket names
+- E3 (R6, R9): given the same project in the `speccing` state; when approval 1 is asked for with no flag; then it is refused and the output holds 999999, "not in the ticket" and `--confirm-values`; with the flag the approval is recorded with 1 value confirmed; the limits -1e15 and 1e15 are read as numbers
+
+implementations:
+  - src/spec-depth/cases.ts:valuesToConfirm
+  - src/spec-quality/readiness.ts:formatEvidencePlan
+  - src/lifecycle/approve.ts:recordApproval
+
+verifies:
+  - __tests__/spec-depth-evidence.test.ts:reqDepth014A1
+  - __tests__/spec-depth-evidence.test.ts:reqDepth014A2
+  - __tests__/spec-depth-evidence.test.ts:reqDepth014A3
+  - __tests__/spec-depth-evidence.test.ts:reqDepth014A4
+
+properties: none — a set difference over numbers; the examples pin the comparison and both outputs
+
+## Acceptance
+<!-- id: REQ-DEPTH-014.A1 -->
+- With a ticket holding "at least 0.01 and at most 50,000 EUR" and a spec holding 0.01, 50000.00 and the data bullet `- balance: integer; 0..999999`, the list has exactly 1 entry, for 999999, naming `balance`; the bounds -1e15 and 1e15 written in a data bullet are compared as numbers (rules: R1, R2, R3)
+<!-- id: REQ-DEPTH-014.A2 -->
+- The printed plan holds one line with "not in the ticket" followed by the value 999999; with no recorded ticket text the result's `confirm` is empty and the plan holds 0 lines with "not in the ticket" (rules: R4, R5)
+<!-- id: REQ-DEPTH-014.A3 -->
+- Approval 1 for a ready requirement with 1 value to confirm is refused without `--confirm-values`, and its output holds 999999, "not in the ticket" and the flag's name; with the flag it is recorded and the approval holds 1 confirmed value; a requirement with 0 values to confirm is approved with no flag; one that is not ready is refused either way (rules: R6, R9)
+<!-- id: REQ-DEPTH-014.A4 -->
+- With rules naming `AMOUNT_OUT_OF_RANGE` (in the ticket) and `LIMIT_REACHED` (not in it), and a rule on which code is returned when more than one rule is broken, the list holds `LIMIT_REACHED` once, exactly 1 entry about which error is returned, and 0 entries for `AMOUNT_OUT_OF_RANGE`; when the ticket itself says "checked in this order", that entry is absent (rules: R7, R8)
+
+<!-- id: REQ-DEPTH-015 -->
+## The static gate MUST keep the ledger current after the code is written
+
+On 2026-12-31 a real build on Gemini wrote 32 passing tests and the
+implementation, then failed its static gate 3 times. Writing the code had added
+3 code signals (a signature, a money word, an idempotence word), so the ledger
+was missing 3 rows. The gate printed the fault without its fix, and its fix
+step had no tool to refresh the ledger.
+
+## Intent
+- actor: the build workflow at its static gate, and the model in the gate's fix step
+- trigger: stage 7 of `/specship:build` runs after the implementation exists
+- outcome: rows for the new code's signals exist and are filled where the spec answers them, so the gate fails only on a row that needs a decision
+- out of scope: deciding a row that needs judgement; the stale ledgers of other requirements
+
+## Rules
+- R1: The static gate writes the requirement's ledger (`properties ledger <REQ> --write`) after it refreshes the index and before it checks readiness.
+- R2: An empty row of a code signal is filled with `COVERED BY P<n>` for each property that targets the signal's symbol and whose kind is one the signal suggests. A `signature`, `callers` or `tests` signal is covered by any property that targets the symbol.
+- R3: Each readiness reason that comes from a lint finding with a hint ends with "Fix:" and the hint.
+- R4: The gate's fix step may call the CLI tool and the lint tool, and its prompt tells the model to give each empty ledger row a disposition.
+- R5: A code signal that no property answers stays empty, and a filled row is never changed.
+- R6: The static gate runs `postcheck` for the requirement, so a `verifies:` bullet that names no real function, a criterion with no test and an example with no test each fail the gate.
+- R7: The tests-first step tells the model to write each test as a named function passed to `it()`, shows 1 example of that shape, and says the `verifies:` bullet names the function.
+
+## Data
+- none — the inputs are a spec file, its ledger and the code index
+
+## Examples
+- E1 (R2, R5): given a property of kind `conservation` targeting `src/pay/transfer.ts:transfer`, and code signals of that symbol with sources `signature`, `money` (suggests conservation, model) and `security` (suggests authorization); when the ledger is written; then the `signature` and `money` rows read `COVERED BY P1` and the `security` row is empty and is refused a guess
+- E2 (R3): given a requirement whose lint has 1 error with a hint; when readiness is assessed; then its reason holds "Fix:" followed by the hint; a finding with 0 hint text adds 0 "Fix:" text
+- E3 (R1, R4): given the build workflow; when read; then the static gate's run step holds `properties ledger` before `ready`, its fix tools include `specship_cli_run`, and its fix prompt names the ledger file
+- E4 (R6, R7): given the build workflow; when read; then the static gate's run step holds `postcheck`, and the tests-first prompt holds "NAMED function" and a line of the shape `it('REQ-X.A1 …', nameOfFunction)`; on 2026-12-31 a real build listed 43 `verifies:` bullets naming ids and 0 naming a function, which this step is refused
+
+implementations:
+  - src/properties/cli.ts:derivedDispositions
+  - src/spec-quality/readiness.ts:assessReadiness
+  - src/workflows/defaults/specship-build.yaml
+
+verifies:
+  - __tests__/spec-depth-evidence.test.ts:reqDepth015A1
+  - __tests__/spec-depth-evidence.test.ts:reqDepth015A2
+  - __tests__/spec-depth-evidence.test.ts:reqDepth015A3
+  - __tests__/spec-depth-evidence.test.ts:reqDepth015A4
+
+properties: none — a mapping from signal sources to property kinds, and fixed text; the examples pin each part
+
+## Acceptance
+<!-- id: REQ-DEPTH-015.A1 -->
+- With 1 `conservation` property targeting a symbol, the symbol's `signature` and `money` code signals are derived as `COVERED BY P1` and its `security` signal gets 0 derived rows; a property that targets another symbol covers 0 of them (rules: R2, R5)
+<!-- id: REQ-DEPTH-015.A2 -->
+- A readiness reason for a lint error whose finding has a hint holds "Fix:" and the hint's text; `READY=no` is still printed first (rules: R3)
+<!-- id: REQ-DEPTH-015.A3 -->
+- In the build workflow the static gate's run step names `properties ledger $INPUT.SPEC_ID --write` on a line before the line that runs `ready`, its fix tools hold `specship_cli_run` and `specship_lint`, and its fix prompt holds "specs/ledgers"; a gate with 0 ledger step is refused by the test (rules: R1, R4)
+<!-- id: REQ-DEPTH-015.A4 -->
+- The static gate's run step holds `postcheck $INPUT.SPEC_ID`; the tests-first prompt holds "NAMED function" and 1 example line passing a function name to `it()`; a `verifies:` bullet `path:REQ-T-001.A1` is reported by postcheck as naming no defined symbol (rules: R6, R7)
+
+<!-- id: REQ-DEPTH-016 -->
+## A rule, a criterion and a property MUST each state one thing
+
+On 2026-12-31 two low-effort Gemini runs passed every check with 3 properties
+for 8 and 10 rules. One rule held three limits. One criterion listed seven
+refusals. One property said the error "is one of" seven codes, which names
+every rule's code and proves no rule: a request for 400 points answered with
+the wrong code would pass it.
+
+## Intent
+- actor: the model drafting a spec, and the tester who writes one test per criterion
+- trigger: `specship lint`, or the readiness gate, reads a `depth: full` spec whose rules name refusal codes
+- outcome: each refusal code has its own rule, its own criterion and its own property, so each gets its own test
+- out of scope: rules that name no refusal code; judging whether a condition is the right one
+
+## Rules
+- R1: Every refusal code the rules name must have a rule of its own: a rule that names that code and no other. A code named only in rules that list 2 or more codes gets `depth_code_unmapped`.
+- R2: A criterion that names 2 or more of the requirement's refusal codes gets `depth_criterion_bundled`, unless it cites a rule about which error is returned when more than one rule is broken.
+- R3: A property speaks about a rule that has exactly 1 refusal code only when its text holds that code and holds no other refusal code of the requirement.
+- R4: The `examples only:` line may not name a rule that holds a number: a limit holds for a whole range of inputs, so it needs a property. Such a line gets `depth_examples_only_invalid` naming the rule and the number.
+- R5: A rule that lists 2 or more codes (for example "a refusal returns one of …") is allowed beside the per-code rules, and a requirement whose rules name 0 or 1 refusal codes gets 0 findings from R1 and R2.
+
+## Data
+- none — the input is the text of the requirement's rules, criteria and properties
+
+## Examples
+- E1 (R1, R5): given a rule "Points are at least 500 and at most 20000." and a rule "A refusal returns one of `POINTS_BELOW_MINIMUM`, `POINTS_ABOVE_MAXIMUM`."; when linted; then each of the 2 codes gets 1 `depth_code_unmapped` error; after adding "Fewer than 500 points is refused with `POINTS_BELOW_MINIMUM`." and "More than 20000 points is refused with `POINTS_ABOVE_MAXIMUM`." there are 0, and the list rule is still accepted
+- E2 (R2): given a criterion "400 points is refused with `POINTS_BELOW_MINIMUM`; 20100 points with `POINTS_ABOVE_MAXIMUM`"; when linted; then it gets 1 `depth_criterion_bundled` error; a criterion that names both codes and cites the order-of-checks rule is refused 0 times
+- E3 (R3): given a property whose oracle reads "code in {POINTS_BELOW_MINIMUM, POINTS_ABOVE_MAXIMUM}" covering both criteria; when linted; then both per-code rules get `depth_rule_no_property`; a property whose statement holds only `POINTS_BELOW_MINIMUM` reaches its rule, leaving 1
+- E4 (R4): given the line `examples only: R2 — the limit is checked by A2` where R2 holds the number 500; when linted; then there is 1 `depth_examples_only_invalid` error naming R2 and 500; a rule with 0 numbers on that line is accepted
+
+implementations:
+  - src/spec-depth/lint.ts:lintDepth
+  - src/spec-depth/lint.ts:refusalCodes
+
+verifies:
+  - __tests__/spec-depth-evidence.test.ts:reqDepth016A1
+  - __tests__/spec-depth-evidence.test.ts:reqDepth016A2
+  - __tests__/spec-depth-evidence.test.ts:reqDepth016A3
+  - __tests__/spec-depth-evidence.test.ts:reqDepth016A4
+
+properties: none — set operations over the codes each bullet names; the examples pin each rule
+
+## Acceptance
+<!-- id: REQ-DEPTH-016.A1 -->
+- With a limit rule that names 0 codes and a list rule naming 2 codes, each of the 2 codes gets exactly 1 `depth_code_unmapped` error with a hint; adding 1 rule per code gives 0, with the list rule kept (rules: R1, R5)
+<!-- id: REQ-DEPTH-016.A2 -->
+- A criterion naming 2 refusal codes gets exactly 1 `depth_criterion_bundled` error; the same criterion citing the order-of-checks rule gets 0; a requirement whose rules name 1 refusal code gets 0 `depth_code_unmapped` and 0 `depth_criterion_bundled` (rules: R2, R5)
+<!-- id: REQ-DEPTH-016.A3 -->
+- A property naming 2 refusal codes and covering both criteria reaches 0 of the 2 per-code rules; a property naming exactly 1 of the codes reaches that code's rule (rules: R3)
+<!-- id: REQ-DEPTH-016.A4 -->
+- `examples only: R2 — the limit is checked by A2`, where R2 holds 500, gets exactly 1 `depth_examples_only_invalid` error whose message holds R2 and 500; the same line naming a rule that holds 0 numbers gets 0 (rules: R4)
+

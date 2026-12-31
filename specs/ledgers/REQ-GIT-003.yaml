@@ -1,23 +1,24 @@
 requirement: REQ-GIT-003
 criteria:
-  A1: "COVERED BY P1 — allowlisted subcommands with benign options"
-  A2: "COVERED BY P1 — write subcommands, refused global options and refused options"
-  A3: "EXAMPLE — an empty args list"
-  A4: "COVERED BY P1 — branch with a name and no --list is refused; the example also checks no branch exists"
-  A5: "COVERED BY P1 — --no-index and --contents are refused options"
-  A6: "EXAMPLE — a diff.external program in repo config; diff, show and log -p run without it"
+  A1: COVERED BY P1 — allowlisted subcommands with benign options
+  A2: COVERED BY P1 — write subcommands, refused global options and refused options
+  A3: EXAMPLE — an empty args list
+  A4: COVERED BY P1 — branch with a name and no --list is refused; the example also checks no branch exists
+  A5: COVERED BY P1 — --no-index and --contents are refused options
+  A6: EXAMPLE — a diff.external program in repo config; diff, show and log -p run without it
 targets:
   src/git/policy.ts:decideRawArgs:
-    round-trip: "DOES NOT APPLY — an allowlist decision with no inverse, quantity or order"
-    idempotence: "DOES NOT APPLY — an allowlist decision with no inverse, quantity or order"
-    conservation: "DOES NOT APPLY — an allowlist decision with no inverse, quantity or order"
-    invariant: "DOES NOT APPLY — an allowlist decision with no inverse, quantity or order"
-    metamorphic: "DOES NOT APPLY — an allowlist decision with no inverse, quantity or order"
-    model: "DOES NOT APPLY — an allowlist decision with no inverse, quantity or order"
-    monotonic: "DOES NOT APPLY — an allowlist decision with no inverse, quantity or order"
-    total: "COVERED BY P1 — every generated list gets a decision"
-    authorization: "APPLIES P1"
-    stateful: "DOES NOT APPLY — an allowlist decision with no inverse, quantity or order"
+    round-trip: DOES NOT APPLY — an allowlist decision with no inverse, quantity or order
+    idempotence: DOES NOT APPLY — an allowlist decision with no inverse, quantity or order
+    conservation: DOES NOT APPLY — an allowlist decision with no inverse, quantity or order
+    invariant: DOES NOT APPLY — an allowlist decision with no inverse, quantity or order
+    metamorphic: DOES NOT APPLY — an allowlist decision with no inverse, quantity or order
+    model: DOES NOT APPLY — an allowlist decision with no inverse, quantity or order
+    monotonic: DOES NOT APPLY — an allowlist decision with no inverse, quantity or order
+    total: COVERED BY P1 — every generated list gets a decision
+    authorization: APPLIES P1
+    stateful: DOES NOT APPLY — an allowlist decision with no inverse, quantity or order
 signals:
-  spec:word:REQ-GIT-003:only: "COVERED BY P1"
-  "spec:word:REQ-GIT-003:always": "EXAMPLE — A6 checks diff, show and log always run with no external program"
+  spec:word:REQ-GIT-003:only: COVERED BY P1
+  spec:word:REQ-GIT-003:always: EXAMPLE — A6 checks diff, show and log always run with no external program
+  signature:src/git/policy.ts:decideRawArgs: COVERED BY P1

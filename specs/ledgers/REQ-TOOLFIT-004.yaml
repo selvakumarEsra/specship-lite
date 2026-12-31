@@ -1,0 +1,77 @@
+requirement: REQ-TOOLFIT-004
+criteria:
+  A1: PROPERTY P1
+  A2: PROPERTY P1
+  A3: PROPERTY P1
+  A4: PROPERTY P1, P2
+targets:
+  src/mcp/batch-tools.ts:readBatch:
+    round-trip: APPLIES P1
+    idempotence: DOES NOT APPLY — a pure function of its input and the files; nothing is applied twice
+    conservation: COVERED BY P1
+    invariant: COVERED BY P1
+    metamorphic: DOES NOT APPLY — the spec states no input change with a known output change
+    model: DOES NOT APPLY — the file itself is the model, compared in P1
+    monotonic: DOES NOT APPLY — the spec states no ordering between inputs and the result
+    total: COVERED BY P1
+    authorization: DOES NOT APPLY — which files may be read is BATCH-DOC and the guards
+    stateful: DOES NOT APPLY — keeps no state between calls
+  src/mcp/tool-fit.ts:fitResult:
+    round-trip: DOES NOT APPLY — a cut result cannot be restored
+    idempotence: DOES NOT APPLY — a pure function of its input and the files; nothing is applied twice
+    conservation: DOES NOT APPLY — a cut result drops characters by design; P2 bounds what is kept
+    invariant: APPLIES P2
+    metamorphic: DOES NOT APPLY — the spec states no input change with a known output change
+    model: DOES NOT APPLY — the oracle of P2 is the whole definition
+    monotonic: DOES NOT APPLY — the spec states no ordering between inputs and the result
+    total: COVERED BY P2
+    authorization: DOES NOT APPLY — which files may be read is BATCH-DOC and the guards
+    stateful: DOES NOT APPLY — keeps no state between calls
+signals:
+  spec:number:REQ-TOOLFIT-004:40,000 characters: DOES NOT APPLY — the host's limit, stated as background; SpecShip's own limit of 36000 is covered by P2
+  spec:number:REQ-TOOLFIT-004:65,536 bytes: DOES NOT APPLY — the host's limit, stated as background; SpecShip's own limit of 57344 is covered by P1
+  spec:rule:REQ-TOOLFIT-004:R1: COVERED BY P1
+  spec:rule:REQ-TOOLFIT-004:R2: COVERED BY P1
+  spec:rule:REQ-TOOLFIT-004:R3: COVERED BY P1
+  spec:rule:REQ-TOOLFIT-004:R4: COVERED BY P1, P2
+  spec:rule:REQ-TOOLFIT-004:R5: COVERED BY P1
+  spec:data:REQ-TOOLFIT-004:files: COVERED BY P1, P2
+  spec:data:REQ-TOOLFIT-004:fileSize: COVERED BY P1, P2
+  spec:number:REQ-TOOLFIT-004.A1:10000 bytes: COVERED BY P1
+  spec:number:REQ-TOOLFIT-004.A1:at most 57344 bytes: COVERED BY P1
+  spec:number:REQ-TOOLFIT-004.A1:30: COVERED BY P1
+  spec:number:REQ-TOOLFIT-004.A1:100 bytes: COVERED BY P1
+  spec:number:REQ-TOOLFIT-004.A1:0 bytes: COVERED BY P1
+  spec:word:REQ-TOOLFIT-004.A1:at most: COVERED BY P1
+  spec:number:REQ-TOOLFIT-004.A2:120000 bytes: COVERED BY P1
+  spec:number:REQ-TOOLFIT-004.A2:at most 57344 bytes: COVERED BY P1
+  spec:number:REQ-TOOLFIT-004.A2:1200: COVERED BY P1
+  spec:number:REQ-TOOLFIT-004.A2:50000 bytes: COVERED BY P1
+  spec:number:REQ-TOOLFIT-004.A2:30000 bytes: COVERED BY P1
+  spec:word:REQ-TOOLFIT-004.A2:at most: COVERED BY P1
+  spec:number:REQ-TOOLFIT-004.A3:45000 characters: COVERED BY P1
+  spec:number:REQ-TOOLFIT-004.A3:at most 36000 characters: COVERED BY P1
+  spec:word:REQ-TOOLFIT-004.A3:at most: COVERED BY P1
+  spec:number:REQ-TOOLFIT-004.A4:50000 characters: COVERED BY P1, P2
+  spec:number:REQ-TOOLFIT-004.A4:at most 36200 characters: COVERED BY P1, P2
+  spec:number:REQ-TOOLFIT-004.A4:14000: COVERED BY P1, P2
+  spec:number:REQ-TOOLFIT-004.A4:36000 characters: COVERED BY P1, P2
+  spec:word:REQ-TOOLFIT-004.A4:at most: COVERED BY P1, P2
+  signature:src/mcp/batch-tools.ts:readBatch: COVERED BY P1
+  validation:src/mcp/batch-tools.ts:readBatch:throw new error: COVERED BY P1
+  tests:src/mcp/batch-tools.ts:readBatch:__tests__/tool-fit.test.ts:readAll: COVERED BY P1
+  tests:src/mcp/batch-tools.ts:readBatch:__tests__/tool-fit.test.ts:reqToolfit004A1: COVERED BY P1
+  tests:src/mcp/batch-tools.ts:readBatch:__tests__/tool-fit.test.ts:reqToolfit004A2: COVERED BY P1
+  tests:src/mcp/batch-tools.ts:readBatch:__tests__/tool-fit.test.ts:reqToolfit004A3: COVERED BY P1
+  tests:src/mcp/batch-tools.ts:readBatch:__tests__/tool-fit.test.ts:reqToolfit004A4: COVERED BY P1
+  tests:src/mcp/batch-tools.ts:readBatch:__tests__/tool-fit.test.ts:reqToolfit004P1: COVERED BY P1
+  callers:src/mcp/batch-tools.ts:readBatch:src/mcp/batch-tools.ts:handleBatchTool: COVERED BY P1
+  signature:src/mcp/tool-fit.ts:fitResult: COVERED BY P2
+  tests:src/mcp/tool-fit.ts:fitResult:__tests__/tool-fit.test.ts:reqToolfit003A3: COVERED BY P2
+  tests:src/mcp/tool-fit.ts:fitResult:__tests__/tool-fit.test.ts:reqToolfit004A4: COVERED BY P2
+  tests:src/mcp/tool-fit.ts:fitResult:__tests__/tool-fit.test.ts:reqToolfit004P2: COVERED BY P2
+  callers:src/mcp/tool-fit.ts:fitResult:src/mcp/tools.ts:ToolHandler.execute: COVERED BY P2
+  spec:number:REQ-TOOLFIT-004.A4:6000: COVERED BY P1, P2
+  spec:number:REQ-TOOLFIT-004.A4:30000: COVERED BY P1, P2
+  callers:src/mcp/batch-tools.ts:readBatch:src/mcp/tools.ts:ToolHandler.exploreWithoutSymbols: COVERED BY P1
+  tests:src/mcp/batch-tools.ts:readBatch:__tests__/spec-check.test.ts:reqToolfit012A5: COVERED BY P1

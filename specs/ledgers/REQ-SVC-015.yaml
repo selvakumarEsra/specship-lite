@@ -1,21 +1,23 @@
 requirement: REQ-SVC-015
 criteria:
-  A1: "EXAMPLE — an example test drives this criterion"
-  A2: "COVERED BY P1"
+  A1: EXAMPLE — an example test drives this criterion
+  A2: COVERED BY P1
 targets:
   src/services/policy.ts:decideComposeArgs:
-    round-trip: "DOES NOT APPLY — P1 states this target's contract as a authorization property"
-    idempotence: "DOES NOT APPLY — P1 states this target's contract as a authorization property"
-    conservation: "DOES NOT APPLY — P1 states this target's contract as a authorization property"
-    invariant: "DOES NOT APPLY — P1 states this target's contract as a authorization property"
-    metamorphic: "DOES NOT APPLY — P1 states this target's contract as a authorization property"
-    model: "DOES NOT APPLY — P1 states this target's contract as a authorization property"
-    monotonic: "DOES NOT APPLY — P1 states this target's contract as a authorization property"
-    total: "COVERED BY P1"
-    authorization: "APPLIES P1"
-    stateful: "DOES NOT APPLY — P1 states this target's contract as a authorization property"
+    round-trip: DOES NOT APPLY — P1 states this target's contract as a authorization property
+    idempotence: DOES NOT APPLY — P1 states this target's contract as a authorization property
+    conservation: DOES NOT APPLY — P1 states this target's contract as a authorization property
+    invariant: DOES NOT APPLY — P1 states this target's contract as a authorization property
+    metamorphic: DOES NOT APPLY — P1 states this target's contract as a authorization property
+    model: DOES NOT APPLY — P1 states this target's contract as a authorization property
+    monotonic: DOES NOT APPLY — P1 states this target's contract as a authorization property
+    total: COVERED BY P1
+    authorization: APPLIES P1
+    stateful: DOES NOT APPLY — P1 states this target's contract as a authorization property
 signals:
-  spec:number:REQ-SVC-015:300: "COVERED BY P1"
-  spec:word:REQ-SVC-015:only: "COVERED BY P1"
-  spec:word:REQ-SVC-015:always: "COVERED BY P1"
-  spec:word:REQ-SVC-015:never: "COVERED BY P1"
+  spec:number:REQ-SVC-015:300: COVERED BY P1
+  spec:word:REQ-SVC-015:only: COVERED BY P1
+  spec:word:REQ-SVC-015:always: COVERED BY P1
+  spec:word:REQ-SVC-015:never: COVERED BY P1
+  signature:src/services/policy.ts:decideComposeArgs: COVERED BY P1
+  "state:src/services/policy.ts:decideComposeArgs:status:": "DOES NOT APPLY — `status` is the name of one of the four compose actions, not a state"

@@ -260,3 +260,5 @@ verifies:
 - A step allowing a tool with no Gemini equivalent, or declaring `denied_tools`, fails before spawning, naming the item.
 <!-- id: REQ-AGENTADAPT-007.A5 -->
 - Recorded Gemini stream-json lines yield tool-call and message events, the concatenated assistant messages as the step's text, the init model and duration as stats, and a failed step when the result status is `error`.
+<!-- id: REQ-AGENTADAPT-007.A6 -->
+- Each allowed tool is passed as its own `--allowed-tools <tool>` pair, never as several values after one flag. Gemini CLI 0.74.1 takes only the first value after the flag and reads the others as words of the prompt, so a step that listed `read_file` first had no tool that writes: the build's tests-first stage could not write a file (seen on 2026-12-31 with `gemini-3.8-flash`).

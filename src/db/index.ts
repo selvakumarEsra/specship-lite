@@ -61,6 +61,10 @@ export class DatabaseConnection {
       fs.mkdirSync(dir, { recursive: true });
     }
 
+    // A file that was here before this call is someone's index: a failure
+    // below must never remove it (REQ-TOOLFIT-008).
+    const existedBefore = fs.existsSync(dbPath);
+
     // Create and configure database
     const { db, backend } = createDatabase(dbPath);
 
@@ -91,8 +95,10 @@ export class DatabaseConnection {
       })();
     } catch (e) {
       try { db.close(); } catch { /* ignore */ }
-      for (const suffix of ['', '-wal', '-shm', '-journal']) {
-        try { fs.unlinkSync(dbPath + suffix); } catch { /* ignore */ }
+      if (!existedBefore) {
+        for (const suffix of ['', '-wal', '-shm', '-journal']) {
+          try { fs.unlinkSync(dbPath + suffix); } catch { /* ignore */ }
+        }
       }
       throw e;
     }

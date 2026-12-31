@@ -56,6 +56,19 @@ export const CODE_SOURCES: ReadonlySet<SignalSource> = new Set([
   'signature', 'validation', 'paired', 'state', 'money', 'ordering', 'persistence', 'security', 'callers', 'tests',
 ]);
 
+/**
+ * Signals that say who uses a target, not what it does: its callers and the
+ * tests that reach it. They are harvested as leads for finding properties and
+ * are never ledger rows (REQ-PROP-007.A6): they change whenever other code or
+ * another requirement's test changes, and a new one asks for no decision.
+ */
+export const USAGE_SOURCES: ReadonlySet<SignalSource> = new Set(['callers', 'tests']);
+
+/** The signals a ledger must disposition: no usage signals, and no code signals without an index. */
+export function ledgerSignals(signals: readonly Signal[], codeAvailable: boolean): Signal[] {
+  return signals.filter((s) => !USAGE_SOURCES.has(s.source) && (codeAvailable || !CODE_SOURCES.has(s.source)));
+}
+
 /** One requirement's slice of a parsed spec file. */
 export interface RequirementSlice {
   requirement: Spec;

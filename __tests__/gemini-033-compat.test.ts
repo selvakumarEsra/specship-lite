@@ -208,7 +208,7 @@ function reqAgentswitch018A3(): void {
   const inv = geminiHeadlessAgent.build(node, {}, {});
   if ('error' in inv) throw new Error(inv.error);
   const at = inv.args.indexOf('--allowed-tools');
-  expect(inv.args.slice(at + 1)).toEqual(['mcp_specship_specship_spec', 'read_file']);
+  expect(inv.args.slice(at)).toEqual(['--allowed-tools', 'mcp_specship_specship_spec', '--allowed-tools', 'read_file']);
 }
 
 function reqAgentswitch018A4(): void {

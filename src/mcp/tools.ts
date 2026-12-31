@@ -571,7 +571,7 @@ export interface ToolResult {
  */
 const projectPathProperty: PropertySchema = {
   type: 'string',
-  description: 'Path to a different project with .specship/ initialized. If omitted, uses current project. Use this to query other codebases.',
+  description: 'Another SpecShip project to query (default: this one).',
 };
 
 /**
@@ -604,7 +604,9 @@ import {
 import { gitReadToolDefinitions, gitWriteToolDefinitions, handleGitRead, handleGitWrite } from './git-tools';
 import { buildToolDefinitions, handleBuildTool } from './build-tools';
 import { CLI_TOOL_DEFINITIONS, handleCliTool } from './cli-tools';
-import { BATCH_TOOL_DEFINITIONS, handleBatchTool } from './batch-tools';
+import { applySpeccingTrim, fitResult, normalizeToolArgs, watchSpeccing } from './tool-fit';
+import { BATCH_TOOL_DEFINITIONS, handleBatchTool, readBatch } from './batch-tools';
+import { formatTextMatches, listProjectFiles, namedFiles } from './project-files';
 import { serviceToolDefinitions, handleServiceTool } from './service-tools';
 import { commandToolDefinition, handleCommandRun, watchCommandTools, withCommandTools, COMMAND_TOOL_NAME } from './command-tools';
 import {
@@ -776,7 +778,7 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: 'specship_files',
-    description: 'Indexed file tree with language + symbol counts. Faster than Glob for project layout.',
+    description: 'Every file of the project in one call: the indexed code as a tree with language and symbol counts, then the other files (docs, config). Use it instead of ls, find or git ls-files.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -882,7 +884,8 @@ export function filterIntegrationTools(
  * static list trim too (A4); `hint` may be any path at or under the project
  * (the nearest `.specship/` root wins).
  */
-const LITE_CORE_TOOLS = new Set(['specship_explore', 'specship_search', 'specship_node']);
+// `specship_files` stays: the deny message for `ls` and `find` names it (REQ-TOOLFIT-005).
+const LITE_CORE_TOOLS = new Set(['specship_explore', 'specship_search', 'specship_node', 'specship_files']);
 // `specship_status` is deliberately NOT in this group (REQ-SURF-006.A2): it
 // carries the server-identity answer, so the lite tier must keep it.
 const CODE_GRAPH_GROUP = new Set([
@@ -899,6 +902,16 @@ const CODE_GRAPH_GROUP = new Set([
 const SPEC_LAYER_TOOLS = new Set([
   'specship_spec', 'specship_link_assert', 'specship_link_verify', 'specship_drifted',
 ]);
+/**
+ * Tools listed in every project, whatever its size (REQ-TOOLFIT-007): SpecShip's
+ * own commands, the batch tools, and the file listing the `ls` deny message names.
+ */
+export const ALWAYS_LISTED_TOOLS: ReadonlySet<string> = new Set([
+  ...CLI_TOOL_DEFINITIONS.map((t) => t.name),
+  ...BATCH_TOOL_DEFINITIONS.map((t) => t.name),
+  'specship_files',
+]);
+
 export function applyLiteTierTrim(list: ToolDefinition[], hint: string | null): ToolDefinition[] {
   if (!hint) return list;
   const root = findNearestSpecShipRoot(hint);
@@ -925,7 +938,7 @@ export function getStaticTools(projectRootHint?: string | null): ToolDefinition[
   const trimmed = applyLiteTierTrim(visible, projectRootHint ?? null);
   // REQ-CMD-006: the declared commands of the project, read at listing time.
   const root = projectRootHint ? findNearestSpecShipRoot(projectRootHint) ?? projectRootHint : null;
-  return withCommandTools(trimmed, root);
+  return applySpeccingTrim(withCommandTools(trimmed, root), root);
 }
 
 /**
@@ -1049,7 +1062,8 @@ export class ToolHandler {
     let root: string | null = null;
     try { root = this.cg?.getProjectRoot() ?? null; } catch { root = null; }
     if (root) this.ensureCommandWatch(root);
-    return withCommandTools(this.listTools(), root);
+    // While a spec is being written the build, service and git-write tools are not listed (REQ-TOOLFIT-013).
+    return applySpeccingTrim(withCommandTools(this.listTools(), root), root);
   }
 
   private toolsChangedListeners = new Set<() => void>();
@@ -1069,7 +1083,12 @@ export class ToolHandler {
         try { cb(); } catch { /* a listener never breaks the server */ }
       }
     });
-    this.commandWatch = { root, stop };
+    const stopSpeccing = watchSpeccing(root, () => {
+      for (const cb of this.toolsChangedListeners) {
+        try { cb(); } catch { /* a listener never breaks the server */ }
+      }
+    });
+    this.commandWatch = { root, stop: () => { stop(); stopSpeccing(); } };
   }
 
   private listTools(): ToolDefinition[] {
@@ -1130,6 +1149,9 @@ export class ToolHandler {
         visible = visible.filter(
           t => TINY_REPO_CORE_TOOLS.has(t.name)
             || t.name.startsWith('specship_god_')
+            // The tools the commands and the deny messages name are not code-graph
+            // lookups: without them the model can only use the shell (REQ-TOOLFIT-007).
+            || ALWAYS_LISTED_TOOLS.has(t.name)
             || (keepSpecLayer && (SPEC_LAYER_TOOLS.has(t.name) || t.name.startsWith('specship_jira_')))
         );
       }
@@ -1466,7 +1488,9 @@ export class ToolHandler {
     // Server-measured tool event (REQ-DEVPORTAL-007): timed here, recorded on
     // the next tick so the response is never delayed or changed by capture.
     const started = performance.now();
-    const result = await this.executeTool(toolName, args);
+    // TOOLFIT-DOC: the call under the schema's names, and a result the host passes on whole.
+    args = normalizeToolArgs(toolName, args);
+    const result = fitResult(await this.executeTool(toolName, args));
     const cg = this.cg;
     if (cg && toolCaptureEnabled()) {
       const durationMs = performance.now() - started;
@@ -2546,6 +2570,10 @@ export class ToolHandler {
       if (domainOnly) {
         return this.textResult(`## Exploration: ${query}\n\n${domainOnly}`);
       }
+      // No symbol matched. The request may still name a file, or a word that
+      // appears as text: answer that here, in this call (REQ-TOOLFIT-011).
+      const fallback = this.exploreWithoutSymbols(projectRoot, query);
+      if (fallback) return fallback;
       return this.textResult(`No relevant code found for "${query}"`);
     }
 
@@ -3879,6 +3907,43 @@ export class ToolHandler {
   /**
    * Handle specship_files - get project file structure from the index
    */
+  /**
+   * The answer to an explore request that matched no symbol: the files the
+   * request names, whole, or the lines where its words appear (REQ-TOOLFIT-011).
+   */
+  private exploreWithoutSymbols(projectRoot: string, query: string): ToolResult | null {
+    let files: string[];
+    try {
+      files = listProjectFiles(projectRoot);
+    } catch {
+      return null;
+    }
+    const named = namedFiles(query, files);
+    if (named.length > 0) {
+      const read = readBatch(projectRoot, named.slice(0, 30));
+      if (!read.isError) {
+        read.content.unshift({ type: 'text', text: `## Exploration: ${query}\n\nNo indexed symbol matches; these are the files the request names, whole.` });
+        return read;
+      }
+    }
+    const text = formatTextMatches(query, projectRoot, files);
+    return text ? this.textResult(`## Exploration: ${query}\n\nNo indexed symbol matches.\n\n${text}`) : null;
+  }
+
+  /** The project's files the index does not hold (docs, config, data), filtered like the indexed ones. */
+  private otherFilesSection(projectRoot: string, indexed: ReadonlySet<string>, prefix: string, regex: RegExp | null): string {
+    let all: string[];
+    try {
+      all = listProjectFiles(projectRoot);
+    } catch {
+      return '';
+    }
+    const rest = all.filter((f) => !indexed.has(f) && (!prefix || f === prefix || f.startsWith(prefix + '/')) && (!regex || regex.test(f)));
+    if (rest.length === 0) return '';
+    const shown = rest.slice(0, 200);
+    return `\n\n## Other files, not indexed (${rest.length})\n\n${shown.join('\n')}${rest.length > shown.length ? `\n… and ${rest.length - shown.length} more: narrow with path or pattern` : ''}`;
+  }
+
   private async handleFiles(args: Record<string, unknown>): Promise<ToolResult> {
     const cg = this.getSpecShip(args.projectPath as string | undefined);
     const pathFilter = args.path as string | undefined;
@@ -3890,8 +3955,10 @@ export class ToolHandler {
     // Get all files from the index
     const allFiles = cg.getFiles();
 
+    const indexedPaths = new Set(allFiles.map((f) => f.path));
     if (allFiles.length === 0) {
-      return this.textResult('No files indexed. Run `specship index` first.');
+      const others = this.otherFilesSection(cg.getProjectRoot(), indexedPaths, '', null);
+      return this.textResult(`No files indexed. Run \`specship index\` first.${others}`);
     }
 
     // Filter by path prefix. Stored paths are project-relative POSIX (e.g.
@@ -3916,8 +3983,10 @@ export class ToolHandler {
       files = files.filter(f => regex.test(f.path));
     }
 
+    // Docs, config and data files are part of "the files in this project" too (REQ-TOOLFIT-011).
+    const others = this.otherFilesSection(cg.getProjectRoot(), indexedPaths, normalizedFilter, pattern ? this.globToRegex(pattern) : null);
     if (files.length === 0) {
-      return this.textResult(`No files found matching the criteria.`);
+      return this.textResult(others ? `No indexed files match.${others}` : `No files found matching the criteria.`);
     }
 
     // Format output
@@ -3935,7 +4004,7 @@ export class ToolHandler {
         break;
     }
 
-    return this.textResult(this.truncateOutput(output));
+    return this.textResult(this.truncateOutput(output) + others);
   }
 
   /**

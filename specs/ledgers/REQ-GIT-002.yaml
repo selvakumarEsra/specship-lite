@@ -31,3 +31,5 @@ targets:
 signals:
   spec:word:REQ-GIT-002:every: COVERED BY P1
   spec:word:REQ-GIT-002:only: COVERED BY P1
+  signature:src/git/policy.ts:decideRepoScope: COVERED BY P1
+  signature:src/git/policy.ts:scopeRepo: "COVERED BY P1 — it resolves the path and hands the decision to the function P1 checks"

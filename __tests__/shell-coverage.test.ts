@@ -126,7 +126,7 @@ async function reqShell001A2(): Promise<void> {
   for (const cmd of [
     'npm install lodash', 'npm i -D typescript', 'git checkout -- src/a.ts', 'git checkout main -- x', 'git restore src/a.ts',
     'git stash drop', 'git stash clear', 'git reset --hard', 'git branch -D x', 'git tag v9', 'git remote add o u',
-    'curl https://example.com', 'ls -la', 'mvnx', 'gitstatus', 'git\\status', 'nodemon app.js', 'npm installx',
+    'curl https://example.com', 'lsx -la', 'mvnx', 'gitstatus', 'git\\status', 'nodemon app.js', 'npm installx',
   ]) expect(redirectOf(cmd), cmd).toBeNull();
 }
 

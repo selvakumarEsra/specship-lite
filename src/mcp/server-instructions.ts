@@ -21,7 +21,8 @@
  */
 import { shellInstructionsSection } from './shell-redirects';
 import { findNearestSpecShipRoot } from '../directory';
-import { detectModelTier, type ModelTier } from './model-context';
+import { detectModelTier, sessionModelKnown, type ModelTier } from './model-context';
+import { isGeminiHost } from './gemini-session';
 import { DEFAULT_HOST_TRAITS, hostTraitsFor, type HostTraits } from '../activation/hook-output';
 import { UNKNOWN_AGENT, type DetectedAgent } from '../agents/detect';
 
@@ -92,6 +93,19 @@ function vocabForHost(traits: HostTraits): InstructionVocab {
  */
 const DEFAULT_HOST_VOCAB: InstructionVocab = vocabForHost(DEFAULT_HOST_TRAITS);
 
+/**
+ * One request, one call (REQ-TOOLFIT-011): the asks where a model otherwise
+ * spends two to six round trips, each resending the whole context.
+ */
+const ONE_CALL_BULLETS = [
+  '- The developer names the files to show → ONE `specship_read` with all of them; no explore first.',
+  '- Where a word or a text is used → ONE `specship_explore` with the word: when no symbol matches it returns every line that holds the text.',
+  '- List the project\'s files → ONE `specship_files`: it lists every file, indexed or not.',
+  '- Commit → ONE `specship_god_git_smart_commit {message, files}`: it stages, commits and returns the result. No status, diff or log call before or after it unless the developer asks.',
+].join('\n');
+/** The graph tools a standard-tier session keeps and the compact text does not name. */
+const STANDARD_GRAPH_BULLET = '- Who calls X / what X calls / what a change to X breaks → `specship_callers` / `specship_callees` / `specship_impact`.';
+
 /** Shell commands and the tools that replace them (REQ-SHELL-003). */
 const SHELL_SECTION = shellInstructionsSection();
 /** BATCH-DOC, REQ-BATCH-005: plan first, then act in few, large batches. */
@@ -141,12 +155,13 @@ typically one to a few calls; a grep/read exploration is dozens.
 - **"Is this code healthy / does it violate our architecture rules?"** → \`specship_health\` (coupling + oversized symbols + god-files + cycles + dead-code candidates, and architecture-fitness violations; narrow with \`checks: ["maintainability"]\` or \`["fitness"]\`)
 - **User mentions a spec ID or requirement (e.g. "REQ-AUTH-005", "the rate-limit requirement")** → \`specship_spec\` FIRST. Returns spec body + parent/siblings + linked code with state (verified / drifted / orphaned) — more than ${v.readingTheSpecFile} alone. If domain facts (ubiquitous-language terms, business rules) are linked to the spec, they come back inline under "Domain facts" — no separate tool. Then jump into linked code via \`specship_node\`.
 - **User describes a change without naming a spec (a bug, an error, a one-line enhancement) and you need to find which existing spec it belongs to** → \`specship_spec\` with a free-text \`query\`. Returns scored, ranked candidate specs (id, title, kind, snippet) over the spec index — use it to route the change to the right requirement before authoring a new doc. (No \`query\`/\`spec_id\` → the lifecycle funnel; add \`list: true\` for a flat inventory of every requirement's single rolled-up status + per-status totals, or \`ideas: true\` for the ideas review view — the idea-state briefs with age since capture + labels, closing with the promotion hand-off.)
-- **After you write or change a spec file under specs/** → \`specship_lint\` on that file. Each finding says how to fix it: apply its \`hint\`, ask the developer its \`question\` when it has one, and lint again until there are 0 errors. A new spec declares \`depth: full\` (intent, rules, data and examples for every requirement).
+- **After you write or change a spec file under specs/** → read the \"Spec check\" that ends the edit's result: the lint and the spec gate have already run, so do not call them again. Apply each finding's \`fix\` (the lint's \`hint\`), ask the developer what it says to ask (the lint's \`question\`), and edit again until there are 0 errors. A spec written another way → \`specship_lint\` on that file. A new spec declares \`depth: full\` (intent, rules, data and examples for every requirement).
 - **Authoring end-to-end tests for a requirement** → \`specship_spec\` with \`spec_id\` + \`behaviour_surface: true\`. Returns the requirement's linked code plus the surrounding routes / components / handlers grouped into a UI tier (Playwright targets) and a backend/batch tier (API/job targets) — the flow map to write tests from.
 - **After editing code in response to a spec** → call \`specship_link_assert\` before reporting done. Idempotent. Supersedes the \`// @implements REQ-X\` comment backstop (which the extractor catches on its own). The target is validated against the graph — an unresolvable \`file:symbol\` is refused with near-miss suggestions, so re-call it with a real target rather than assuming it recorded.
 - **After running verification (tests) against a spec link** → \`specship_link_verify\` with \`result: "pass" | "fail"\` so the link moves from \`implemented\` to \`verified\` (or \`broken\`). Pass the test name(s) you ran as \`evidence\` (and a \`reason\`) — they're persisted with a timestamp as the audit trail for the claim. Promotion to \`verified\` needs test evidence declared IN A FILE (a \`verifies:\` block in the spec, an \`@verifies REQ-X\` comment on the test, or the spec id inside an \`it()\` title in a test file); an asserted \`tests\` link does not count, and neither does a \`tests\` link pointing outside a test file. For a whole test run, \`specship verify --report <vitest-json>\` moves every matching link from the report itself — deterministic, and it records the run as the evidence.
 - **"Is this requirement actually proven / how much of it has tests?"** → \`specship_spec\` with \`coverage: true\` (with or without a \`spec_id\`). Returns a per-requirement AND per-acceptance-criterion rollup with a verdict of untested / tested / verified / broken. The verdict comes from \`tests\` links ONLY — a criterion with implementing code and no test reads \`untested\`, so never answer "is it done" from the presence of an \`implements\` link.
 - **"What's drifted / broken / orphaned?" / non-coder review queue** → \`specship_drifted\` (optional \`state\` filter).
+${ONE_CALL_BULLETS}
 
 ## Common chains
 
@@ -196,7 +211,7 @@ ${SHELL_SECTION}
  * tools that survive `applyLiteTierTrim`, and the anti-patterns that stop a
  * grep fallback. No JIRA section, and no tool the lite menu trimmed away.
  */
-const liteInstructions = (v: InstructionVocab): string => `# Specship — the code index for this workspace
+const liteInstructions = (v: InstructionVocab, extraTools = ''): string => `# Specship — the code index for this workspace
 
 Specship is a pre-built index of every symbol, file, and call edge here.
 Reads are instant; the index lags file writes by about a second.${v.hostNote}
@@ -218,8 +233,8 @@ ${v.sweepTools} sweep. One call is usually the whole answer.
 - The full body of one named symbol, including every overload of an ambiguous name → \`specship_node\` with \`includeCode\`.
 - Is the index ready / which specship is running → \`specship_status\`.
 - The user names a spec or requirement (e.g. REQ-AUTH-005) → \`specship_spec\`.
-- After you write or change a spec file under specs/ → \`specship_lint\` on that file; apply the \`hint\` of each finding, ask the developer each \`question\`, and lint again until there are 0 errors.
-- After you edit code for a spec → \`specship_link_assert\` before reporting done.
+- After you write or change a spec file under specs/ → read the \"Spec check\" that ends the edit's result (the \`specship_lint\` report and the spec gate, already run; do not call them again); apply each \`fix\` (the lint's \`hint\`), ask the developer what it says to ask (the lint's \`question\`), and edit again until there are 0 errors.
+- After you edit code for a spec → \`specship_link_assert\` before reporting done.${extraTools}
 
 ## Rule 3 — anti-patterns
 
@@ -241,9 +256,24 @@ export const SERVER_INSTRUCTIONS = fullInstructions(DEFAULT_HOST_VOCAB);
 /** The compact (lite-tier) instruction text the default host receives. */
 export const LITE_SERVER_INSTRUCTIONS = liteInstructions(DEFAULT_HOST_VOCAB);
 
-/** Instruction text for a resolved tier (REQ-LOWEND-003.A3: non-lite is unchanged). */
-export function serverInstructionsFor(tier: ModelTier): string {
-  return tier === 'lite' ? LITE_SERVER_INSTRUCTIONS : SERVER_INSTRUCTIONS;
+const standardInstructions = (v: InstructionVocab): string => liteInstructions(v, `\n${STANDARD_GRAPH_BULLET}\n${ONE_CALL_BULLETS}`);
+
+/**
+ * The text a `standard`-tier session receives (REQ-TOOLFIT-010): the compact
+ * contract, plus the graph tools that tier keeps and the one-call rules. It is
+ * sent with every request, so its size is paid on every call.
+ */
+export const STANDARD_SERVER_INSTRUCTIONS = standardInstructions(DEFAULT_HOST_VOCAB);
+
+/** JIRA guidance lives only in the full text, so a session with JIRA enabled keeps it. */
+const jiraEnabled = (env: NodeJS.ProcessEnv = process.env): boolean =>
+  (env.SPECSHIP_INTEGRATIONS ?? '').split(',').map((x) => x.trim().toLowerCase()).includes('jira');
+
+/** Instruction text for a resolved tier (REQ-LOWEND-003, REQ-TOOLFIT-010). */
+export function serverInstructionsFor(tier: ModelTier, env: NodeJS.ProcessEnv = process.env): string {
+  if (tier === 'lite') return LITE_SERVER_INSTRUCTIONS;
+  if (tier === 'standard' && !jiraEnabled(env)) return STANDARD_SERVER_INSTRUCTIONS;
+  return SERVER_INSTRUCTIONS;
 }
 
 /**
@@ -255,7 +285,9 @@ export function serverInstructionsFor(tier: ModelTier): string {
 export function renderServerInstructions(tier: ModelTier, traits?: HostTraits): string {
   if (!traits || traits.id === DEFAULT_HOST_TRAITS.id) return serverInstructionsFor(tier);
   const vocab = vocabForHost(traits);
-  return tier === 'lite' ? liteInstructions(vocab) : fullInstructions(vocab);
+  if (tier === 'lite') return liteInstructions(vocab);
+  if (tier === 'standard' && !jiraEnabled()) return standardInstructions(vocab);
+  return fullInstructions(vocab);
 }
 
 /**
@@ -271,6 +303,10 @@ export function resolveServerInstructions(
 ): string {
   const traits = agent === UNKNOWN_AGENT ? undefined : hostTraitsFor(agent);
   const root = hint ? findNearestSpecShipRoot(hint) : null;
-  const tier: ModelTier = root ? detectModelTier(root) : 'full';
+  let tier: ModelTier = root ? detectModelTier(root) : 'full';
+  // A Gemini CLI session that names no model (started with -m, or on the CLI's
+  // default) is still SpecShip-lite's own host and model family: it gets the
+  // standard text, not the long one written for the largest models (REQ-TOOLFIT-010).
+  if (root && tier === 'full' && isGeminiHost() && process.env.SPECSHIP_COMPACT !== '0' && !sessionModelKnown(root)) tier = 'standard';
   return renderServerInstructions(tier, traits);
 }

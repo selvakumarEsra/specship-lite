@@ -12,7 +12,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import type { ToolDefinition, ToolResult } from './tools';
-import { isInside } from '../build/policy';
+import { isInside } from '../buildtools/policy';
 import { programFailure } from './build-tools';
 import { findProgram, launchCommand } from '../services/manager';
 import { programEnv, runProgram } from '../exec/run';
@@ -244,7 +244,7 @@ export function renderCommandTool(commands: readonly CommandTool[]): ToolDefinit
   return {
     name: COMMAND_TOOL_NAME,
     description: [
-      'Run a command the developer declared for this project (specship.config.json). Use this instead of running these commands in the shell — it needs no confirmation once SpecShip is trusted.',
+      'Run a command the developer declared for this project (specship.config.json). Use this, not the shell.',
       'Declared commands:',
       ...lines,
     ].join('\n'),

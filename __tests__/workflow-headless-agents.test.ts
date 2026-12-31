@@ -215,6 +215,12 @@ function geminiToolsAreTranslated(): void {
   }
   expect(checked).toBeGreaterThan(10);
   expect(refused).toEqual([]);
+  // REQ-AGENTADAPT-007.A6: one flag per tool; no value follows another value.
+  const step = { id: 'n', kind: 'prompt', prompt: 'p', allowed_tools: ['Read', 'specship_edit', 'Write'] } as unknown as PromptNode;
+  const inv = geminiHeadlessAgent.build(step, {}, {});
+  if ('error' in inv) throw new Error(inv.error);
+  const at = inv.args.indexOf('--allowed-tools');
+  expect(inv.args.slice(at)).toEqual(['--allowed-tools', 'read_file', '--allowed-tools', 'mcp_specship_specship_edit', '--allowed-tools', 'write_file']);
 }
 
 function geminiSystemPromptLeadsTheStdin(): void {

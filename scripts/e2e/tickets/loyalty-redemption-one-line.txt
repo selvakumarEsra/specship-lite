@@ -1,0 +1,2 @@
+PAY-501 Let customers redeem loyalty points for a discount at checkout.
+Owner: loyalty-team. Priority: high. New code in src/loyalty/redeem.ts (function redeemPoints); nothing exists yet.

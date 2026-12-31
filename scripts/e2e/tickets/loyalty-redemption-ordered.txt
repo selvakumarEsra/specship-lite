@@ -1,0 +1,10 @@
+PAY-412 Loyalty points redemption at checkout
+
+Customers should be able to pay part of an order with their loyalty points at checkout. Marketing agreed the exchange rate with finance: 100 points are worth 1.00 EUR. People can't redeem tiny amounts, the minimum is 500 points, and we cap it at 20,000 points on a single order. Points are redeemed in blocks of 100 only. Finance also insists the points discount never covers more than half of the order subtotal, and we don't allow redemption at all on orders with a subtotal under 10.00 EUR. Only customers whose loyalty account is ACTIVE can redeem (accounts can also be SUSPENDED or CLOSED). Obviously nobody can spend more points than they have.
+
+When a redemption is refused nothing should change (no points taken, order total unchanged) and the checkout shows one of these codes: POINTS_BELOW_MINIMUM, POINTS_ABOVE_MAXIMUM, POINTS_NOT_MULTIPLE, INSUFFICIENT_POINTS, DISCOUNT_EXCEEDS_LIMIT, ORDER_TOO_SMALL, ACCOUNT_NOT_ACTIVE. When a request breaks more than one rule, the checkout shows only the first that applies, in this order: ACCOUNT_NOT_ACTIVE, ORDER_TOO_SMALL, POINTS_BELOW_MINIMUM, POINTS_ABOVE_MAXIMUM, POINTS_NOT_MULTIPLE, INSUFFICIENT_POINTS, DISCOUNT_EXCEEDS_LIMIT.
+
+The checkout sometimes retries: if the same redemption request id comes in again within 24 hours we must not take the points twice, just return the first result.
+
+Out of scope for now: earning points, gift cards, and refunds of redeemed points.
+Owner: loyalty-team. Priority: high. Code will live in src/loyalty/redeem.ts (function redeemPoints), nothing exists yet.

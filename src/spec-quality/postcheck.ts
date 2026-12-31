@@ -211,6 +211,54 @@ export function checkExampleCoverage(projectRoot: string, specSource: string, re
   return findings;
 }
 
+/**
+ * REQ-DEPTH-009 — under `depth: full`, the codes an example promises in its
+ * `then` part (a backticked word in capitals, or a word in capitals with an underscore)
+ * appear in the test files listed under `verifies:`. Numbers are not checked:
+ * a test may hold them in another unit.
+ */
+export function checkExampleValues(projectRoot: string, specSource: string, requirementId: string): PostcheckFinding[] {
+  if (depthDeclaration(specSource).kind !== 'full') return [];
+  const block = requirementBlock(specSource, requirementId);
+  if (!block) return [];
+  let examples: Array<{ id: string; then: string }>;
+  try {
+    const parsed = new MarkdownSpecExtractor('spec.md', specSource).extract();
+    examples = (requirementDepth(parsed, specSource, requirementId)?.examples ?? []).filter((e) => !e.malformed);
+  } catch {
+    return [];
+  }
+  if (examples.length === 0) return [];
+  let tests = '';
+  for (const bullet of linkBullets(block, 'verifies')) {
+    const idx = bullet.lastIndexOf(':');
+    const file = idx > 0 ? bullet.slice(0, idx) : bullet;
+    try {
+      tests += `\n${fs.readFileSync(path.join(projectRoot, file), 'utf-8')}`;
+    } catch {
+      /* a missing file is reported by checkVerifiesCoverage */
+    }
+  }
+  if (!tests) return []; // no test file yet: checkVerifiesCoverage and checkExampleCoverage report that
+  const findings: PostcheckFinding[] = [];
+  for (const e of examples) {
+    const codes = new Set<string>();
+    // A code is written in capitals: an error code or a state (`ORDER_TOO_SMALL`, `ACTIVE`).
+    // A backticked field name or number is the spec's wording, which a test may
+    // write differently (`orderTotalEur`, `20.00`), so it is not asked for.
+    for (const m of e.then.matchAll(/`([A-Z][A-Z0-9_]{2,})`/g)) codes.add(m[1]!);
+    for (const m of e.then.replace(/`[^`]*`/g, ' ').matchAll(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g)) codes.add(m[0]);
+    for (const code of codes) {
+      if (!code || tests.includes(code)) continue;
+      findings.push({
+        check: 'verifies',
+        message: `${requirementId}.${e.id} promises \`${code}\` but no verifies-listed test file holds it — the test for the example must assert the example's outcome`,
+      });
+    }
+  }
+  return findings;
+}
+
 /** The `## [Unreleased]` section of a CHANGELOG, or '' when absent. */
 export function unreleasedSection(changelog: string): string {
   const start = changelog.indexOf('## [Unreleased]');
@@ -393,6 +441,9 @@ export function runPostcheck(opts: PostcheckOptions): PostcheckResult {
     const e = checkExampleCoverage(opts.projectRoot, specSource, opts.requirementId);
     if (depthDeclaration(specSource).kind === 'full') ran.push(`example coverage: ${e.length === 0 ? 'ok' : `${e.length} finding(s)`}`);
     findings.push(...e);
+    const v = checkExampleValues(opts.projectRoot, specSource, opts.requirementId);
+    if (depthDeclaration(specSource).kind === 'full') ran.push(`example outcomes in tests: ${v.length === 0 ? 'ok' : `${v.length} finding(s)`}`);
+    findings.push(...v);
   }
 
   const c = checkChangelog(opts);

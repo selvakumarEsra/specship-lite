@@ -38,13 +38,14 @@ function rootOf(p?: string): string {
 }
 
 /** The readiness gate as a plain check (`specship ready`). */
-async function readinessCheck(projectRoot: string, requirement: string): Promise<{ ready: boolean; findings: string[] }> {
+async function readinessCheck(projectRoot: string, requirement: string): Promise<{ ready: boolean; findings: string[]; confirm: string[]; confirmCount: number }> {
   const { assessReadinessFromFile } = await import('../spec-quality/readiness');
+  const { formatConfirm } = await import('../spec-depth/cases');
   const { openIndexCodeView } = await import('../properties/open-index');
   const opened = await openIndexCodeView(projectRoot);
   try {
     const r = assessReadinessFromFile(projectRoot, requirement, new Set(), opened?.view ?? null);
-    return { ready: r.ready, findings: r.reasons.length ? r.reasons : r.ready ? [] : ['not ready (see `specship ready`)'] };
+    return { ready: r.ready, findings: r.reasons.length ? r.reasons : r.ready ? [] : ['not ready (see `specship ready`)'], confirm: formatConfirm(r.confirm), confirmCount: r.confirm.length };
   } finally {
     opened?.close();
   }
@@ -360,15 +361,16 @@ export function registerPhase6Commands(program: Command): void {
     .option('-p, --path <path>', 'Project path')
     .option('--spec <REQ>', 'The requirement approval 1 is for (default: the active one)')
     .option('--comment <text>', 'Comment recorded with the approval')
-    .action(async (o: { path?: string; spec?: string; comment?: string }) => {
+    .option('--confirm-values', 'Approval 1: you have checked the values the spec states and the ticket does not')
+    .action(async (o: { path?: string; spec?: string; comment?: string; confirmValues?: boolean }) => {
       const projectRoot = rootOf(o.path);
       const { recordApproval, refuseInsideAgent } = await import('./approve');
       const refusal = refuseInsideAgent('approve');
       if (refusal) fail(refusal);
       const { readWorkState } = await import('../guard/work-state');
       const requirement = o.spec ?? readWorkState(projectRoot).requirement;
-      const pre = requirement ? await readinessCheck(projectRoot, requirement) : { ready: false, findings: [] };
-      const r = recordApproval({ projectRoot, spec: o.spec, comment: o.comment, readiness: () => pre });
+      const pre = requirement ? await readinessCheck(projectRoot, requirement) : { ready: false, findings: [], confirm: [], confirmCount: 0 };
+      const r = recordApproval({ projectRoot, spec: o.spec, comment: o.comment, confirmValues: o.confirmValues === true, readiness: () => pre });
       for (const l of r.lines) out(l);
       if (!r.ok) process.exit(1);
       if (r.stage === 2) {

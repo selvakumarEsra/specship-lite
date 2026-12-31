@@ -63,7 +63,7 @@ implementations:
 <!-- id: REQ-<AREA>-001.P1 -->
 - For every <input> such that <condition>, <what always holds>.
   kind: <round-trip | idempotence | conservation | invariant | metamorphic | model | monotonic | total | authorization | stateful>
-  target: <path/to/file>:<Symbol>
+  target: <new:path/to/file:Symbol when the code is not written yet, else path/to/file:Symbol>
   inputs: <name> <lowest>..<highest>; <name> in {<value>, <value>}
   oracle: <the check, written without calling the target for the expected value>
   covers: A1
@@ -83,10 +83,11 @@ export const AUTHORING_STEPS: string = [
     'rules (every limit, calculation, condition and permission, with exact numbers), ' +
     'data (each input with its lowest and highest allowed value), ' +
     'examples (one success and one refusal, with real values), ' +
-    'failures (the exact error for each broken rule), out of scope. ' +
+    'failures (the exact error for each broken rule, and which error wins when two rules are broken at once), out of scope. ' +
     'Skip a question the ticket already answers. Never invent a business rule or a limit.',
-  '  b. Copy the template below into specs/<slug>.md and fill every <…>. Keep `depth: full`.',
+  '  b. Copy the template below into specs/<slug>.md and fill every <…>. Keep `depth: full`. One limit per rule; each error code gets a rule of its own; one refusal per criterion; one error code per property.',
   '  c. Run the spec lint on the file. For each finding, apply its `hint`; when it has a `question`, ask the developer and use the answer. ' +
     `Repeat until there are 0 errors, for at most ${MAX_LINT_ROUNDS} rounds. If errors remain after ${MAX_LINT_ROUNDS} rounds, stop and show them.`,
-  '  d. Write the `## Properties`: one for every rule that must hold for every input. Take each input bound from `## Data`; never invent one.',
+  '  d. Write the `## Properties`: one for every rule that must hold for every input, listing in `covers` a criterion that cites the rule and naming the rule\'s own number or code in its statement or oracle. ' +
+    'Take each input bound from `## Data`; never invent one. A rule that worked examples really cover goes on one line: `examples only: R5 — <why examples are enough>`.',
 ].join('\n');

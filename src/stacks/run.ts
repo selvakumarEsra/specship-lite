@@ -190,7 +190,12 @@ export function runStackTests(options: StackTestOptions): StackTestResult {
           return envFailed('dependency install failed');
         }
       }
-      if (run(['npm', 'run', 'build', '--if-present']).code !== 0) return buildFailed('npm run build failed');
+      const build = run(['npm', 'run', 'build', '--if-present']);
+      if (build.code !== 0) {
+        // tsc prints its errors on stdout: without them the fix has nothing to go on (REQ-GUARD-004.A4).
+        out(build.stdout);
+        return buildFailed('npm run build failed');
+      }
       testArgv =
         nodeTestRunner(root) === 'jest'
           ? ['npx', 'jest', '--json', `--outputFile=${reportPath}`]

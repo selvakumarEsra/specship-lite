@@ -24,8 +24,9 @@ import { MarkdownSpecExtractor } from '../extraction/specs/markdown-spec-extract
 import { propertyPlan, type PropertyPlanLine } from '../properties/plan';
 import { requirementWaiver } from '../properties/lint';
 import type { PropertyCodeView } from '../properties/code-view';
-import { requirementDepth } from '../spec-depth/parse';
-import { deriveCases, formatCases, type TestCase } from '../spec-depth/cases';
+import { depthDeclaration, requirementDepth } from '../spec-depth/parse';
+import { deriveCases, formatCases, formatConfirm, valuesToConfirm, type TestCase, type ValueToConfirm } from '../spec-depth/cases';
+import { readWorkState, resolveWorkRoot } from '../guard/work-state';
 
 /** UI source files — same rule the behaviour surface uses for Playwright targets. */
 const UI_FILE = /\.(tsx|jsx|vue|svelte|astro)$/i;
@@ -51,6 +52,8 @@ export interface ReadinessResult {
   propertyWaiver?: string;
   /** The cases to test, from the requirement's Examples and Data (REQ-DEPTH-006). */
   cases: TestCase[];
+  /** Numbers the spec states and the recorded ticket does not (REQ-DEPTH-014). Never changes `ready`. */
+  confirm: ValueToConfirm[];
 }
 
 export interface ReadinessInput {
@@ -67,6 +70,10 @@ export interface ReadinessInput {
   propertyWaiver?: string | null;
   /** The cases derived from the requirement's depth sections (REQ-DEPTH-006). */
   cases?: TestCase[];
+  /** The values the ticket does not state (REQ-DEPTH-014). */
+  confirm?: ValueToConfirm[];
+  /** The spec declares `depth: full`: integration evidence may be derived (REQ-PIPETRUST-009). */
+  depthFull?: boolean;
 }
 
 /** Criterion bullet text as stored by the extractor (title, falling back to body). */
@@ -94,12 +101,13 @@ export function assessReadiness(input: ReadinessInput): ReadinessResult {
   const reasons: string[] = [];
 
   if (!requirement) {
-    return { requirementId, ready: false, reasons: [`no spec with id ${requirementId}`], plan: [], properties: [], cases: [] };
+    return { requirementId, ready: false, reasons: [`no spec with id ${requirementId}`], plan: [], properties: [], cases: [], confirm: [] };
   }
 
   const lintErrors = lintFindings.filter((f) => f.severity === 'error');
   for (const f of lintErrors) {
-    reasons.push(`lint error ${f.code}${f.line ? ` (line ${f.line})` : ''}: ${f.message}`);
+    // The fix travels with the fault, so a gate's fix step can act on it (REQ-DEPTH-015).
+    reasons.push(`lint error ${f.code}${f.line ? ` (line ${f.line})` : ''}: ${f.message}${f.hint ? ` Fix: ${f.hint}` : ''}`);
   }
   if (criteria.length === 0) {
     reasons.push(`${requirementId} has no acceptance criteria`);
@@ -115,14 +123,34 @@ export function assessReadiness(input: ReadinessInput): ReadinessResult {
   const plan: EvidencePlanLine[] = criteria.map((c) => ({
     criterionId: c.id,
     text: criterionText(c),
-    kind: requiredEvidenceKind(criterionText(c), { linksUi, linksRoute }),
+    kind: requiredEvidenceKind(criterionText(c), { linksUi, linksRoute, deriveIntegration: input.depthFull === true }),
     testName: suggestedTestName(c.id),
   }));
 
   const properties = propertyPlan(input.properties ?? []);
-  const result: ReadinessResult = { requirementId, ready: reasons.length === 0, reasons, plan, properties, cases: input.cases ?? [] };
+  // A ledger that rules out every business signal is a person's call: it joins what approval 1 confirms (REQ-PROP-008.A4).
+  const ruledOut: ValueToConfirm[] = input.lintFindings
+    .filter((f) => f.code === 'prop_business_ruled_out')
+    .map((f) => ({ value: 'no business property', where: f.message.replace(/^\S+ has no business property: /, '').replace(/ Only a person can say.*$/, '') }));
+  const result: ReadinessResult = { requirementId, ready: reasons.length === 0, reasons, plan, properties, cases: input.cases ?? [], confirm: [...(input.confirm ?? []), ...ruledOut] };
   if (properties.length === 0 && input.propertyWaiver) result.propertyWaiver = input.propertyWaiver;
   return result;
+}
+
+/**
+ * The text of the ticket `specship start` recorded, when the work state is
+ * about this requirement (or names none yet). Null when there is none.
+ */
+export function recordedTicketText(projectRoot: string, requirementId: string): string | null {
+  try {
+    const state = readWorkState(resolveWorkRoot(projectRoot));
+    if (!state.ticket) return null;
+    if (state.requirement && state.requirement !== requirementId) return null;
+    const text = [state.ticket.key, state.ticket.summary, state.ticket.text].filter(Boolean).join('\n').trim();
+    return text || null;
+  } catch {
+    return null;
+  }
 }
 
 /** Human / prompt-facing rendering. The READY marker is the machine contract. */
@@ -153,6 +181,7 @@ export function formatEvidencePlan(result: ReadinessResult): string {
     lines.push(`READY=no ${result.requirementId}`);
     for (const r of result.reasons) lines.push(`- ${r}`);
   }
+  lines.push(...formatConfirm(result.confirm));
   return lines.join('\n');
 }
 
@@ -183,6 +212,8 @@ export function assessReadinessFromIndex(
   let lintFindings: LintFinding[] = [];
   let propertyWaiver: string | null = null;
   let cases: TestCase[] = [];
+  let confirm: ValueToConfirm[] = [];
+  let depthFull = false;
   const abs = path.isAbsolute(requirement.sourcePath)
     ? requirement.sourcePath
     : path.join(projectRoot, requirement.sourcePath);
@@ -191,7 +222,10 @@ export function assessReadinessFromIndex(
     lintFindings = lintSpecSource(requirement.sourcePath, source, { projectRoot, codeView });
     const parsed = new MarkdownSpecExtractor(requirement.sourcePath, source).extract();
     propertyWaiver = requirementWaiver(parsed, source, requirementId)?.reason || null;
-    cases = deriveCases(requirementId, requirementDepth(parsed, source, requirementId));
+    const depth = requirementDepth(parsed, source, requirementId);
+    depthFull = depthDeclaration(source).kind === 'full';
+    cases = deriveCases(requirementId, depth);
+    confirm = valuesToConfirm(depth, recordedTicketText(projectRoot, requirementId));
   } catch (err) {
     lintFindings = [
       {
@@ -206,7 +240,7 @@ export function assessReadinessFromIndex(
   // sibling requirement's lint error must not block an unrelated implement.
   const ownIds = new Set([requirementId, ...criteria.map((c) => c.id), ...properties.map((p) => p.id)]);
   lintFindings = lintFindings.filter((f) => !f.specId || ownIds.has(f.specId));
-  return assessReadiness({ requirementId, requirement, criteria, implementsLinks, lintFindings, properties, propertyWaiver, cases });
+  return assessReadiness({ requirementId, requirement, criteria, implementsLinks, lintFindings, properties, propertyWaiver, cases, confirm, depthFull });
 }
 
 const ID_MARKER = /^<!--\s*id:\s*([A-Za-z0-9._-]+)\s*-->\s*$/;
@@ -279,6 +313,8 @@ export function assessReadinessFromFile(
     properties,
     propertyWaiver: requirementWaiver(parsed, source, requirementId)?.reason || null,
     cases: deriveCases(requirementId, requirementDepth(parsed, source, requirementId)),
+    confirm: valuesToConfirm(requirementDepth(parsed, source, requirementId), recordedTicketText(projectRoot, requirementId)),
+    depthFull: depthDeclaration(source).kind === 'full',
   });
 }
 

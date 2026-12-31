@@ -108,7 +108,8 @@ async function reqCliTools001A1(): Promise<void> {
   fs.writeFileSync(path.join(proj, 'specs/bad.md'), '# No id marker here\n\nSome text.\n');
   try {
     const tool = await call('specship_lint');
-    expect(tool.isError).toBe(true);
+    // Findings are the tool's answer, not a failed call (REQ-TOOLFIT-003).
+    expect(tool.isError).toBe(false);
     const cli = spawnSync(process.execPath, [CLI, 'lint', '--json'], { cwd: proj, encoding: 'utf-8' });
     expect(cli.status).not.toBe(0);
     expect(tool.json.exitCode).toBe(cli.status);
@@ -150,7 +151,9 @@ async function reqCliTools001A6(): Promise<void> {
 
 async function reqCliTools001A4(): Promise<void> {
   const r = await call('specship_ready', { specId: 'REQ-NOPE-001' });
-  expect(r.isError).toBe(true);
+  // The readiness report is the answer (REQ-TOOLFIT-003): READY=no and why.
+  expect(r.isError).toBe(false);
+  expect(r.text.split('\n')[0]).toBe('READY=no REQ-NOPE-001');
   expect(r.text).toContain('no spec with id REQ-NOPE-001');
   // An input is a value, never an option for the CLI.
   const opt = await call('specship_ready', { specId: '--path=/etc' });
@@ -283,16 +286,17 @@ async function reqCliTools003A1(): Promise<void> {
 
 async function reqCliTools003A2(): Promise<void> {
   const r = await call('specship_help');
-  const rows = r.json.commands as Array<{ command: string; route: string; reason?: string; call?: string }>;
+  // One line per command (REQ-TOOLFIT-003): the developer's commands follow their heading.
+  const [mine, theirs] = r.text.split("The developer's alone, in their own terminal:");
+  expect(theirs).toBeDefined();
   for (const key of Object.keys(CLI_DEVELOPER_ONLY).filter((k) => !k.includes(' '))) {
-    const row = rows.find((x) => x.command === key);
+    const row = theirs!.split('\n').find((l) => l.startsWith(`${key}: `));
     expect(row, key).toBeDefined();
-    expect(row!.route, key).toBe('cli-only');
-    expect(row!.reason, key).toMatch(/\S/);
-    expect(row!.call, key).toBeUndefined();
+    expect(row!.slice(key.length + 2), key).toMatch(/\S/);
+    expect(row, key).not.toContain(' | call: ');
+    expect(mine!.split('\n').some((l) => l.startsWith(`${key}: `)), key).toBe(false);
   }
-  const subs = r.json.developerOnlySubcommands.map((x: { command: string }) => x.command);
-  expect(subs).toEqual(expect.arrayContaining(['workflow approve', 'tools add', 'nexus connect', 'telemetry configure']));
+  for (const sub of ['workflow approve', 'tools add', 'nexus connect', 'telemetry configure']) expect(theirs).toContain(sub);
 }
 
 function reqCliTools003A3(): void {
@@ -315,7 +319,8 @@ async function reqCliTools004A1(): Promise<void> {
   expect(unmapped(names)).toEqual([]);
   expect(unmapped([...names, 'frobnicate'])).toEqual(['frobnicate']); // a new command with no mapping fails
   const help = await call('specship_help');
-  for (const row of help.json.commands) expect(['typed', 'runner', 'existing', 'cli-only'], row.command).toContain(row.route);
+  expect(help.text).not.toContain('(no tool)');
+  for (const n of names) expect(help.text.split('\n').filter((l) => l.startsWith(`${n}: `)).length, n).toBe(1);
 }
 
 async function reqCliTools004A2(): Promise<void> {

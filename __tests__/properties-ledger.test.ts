@@ -109,6 +109,43 @@ function reqProp007A3(): void {
   expect(ledgerFindings(lint(dir, { codeView: view }))).toEqual([]);
 }
 
+function reqProp007A6(): void {
+  const dir = project();
+  const target = { file: 'src/pay.ts', qname: 'transfer', source: 'function transfer(amount) { if (amount <= 0) throw new Error("x"); }' };
+  const alone = fakeCodeView([target]);
+  fullLedger(dir, 'EXAMPLE — fixed case', alone);
+  expect(ledgerFindings(lint(dir, { codeView: alone }))).toEqual([]);
+  const rowsBefore = Object.keys(YAML.parse(fs.readFileSync(ledgerFile(dir), 'utf-8')).signals);
+
+  // Another function starts calling the target, and another requirement's test reaches it.
+  const used = fakeCodeView([
+    target,
+    { file: 'src/checkout.ts', qname: 'checkout', calls: ['src/pay.ts:transfer'] },
+    { file: '__tests__/refund.test.ts', qname: 'reqRefund002A1', calls: ['src/pay.ts:transfer'] },
+  ]);
+  // The ledger written before is still complete: usage asks for no decision.
+  expect(ledgerFindings(lint(dir, { codeView: used }))).toEqual([]);
+  // Writing it again adds no row for the caller or the test.
+  expect(runPropertiesCli(['ledger', 'REQ-PAY-001', '--write'], { projectRoot: dir, codeView: used }).exitCode).toBe(0);
+  const rowsAfter = Object.keys(YAML.parse(fs.readFileSync(ledgerFile(dir), 'utf-8')).signals);
+  expect(rowsAfter).toEqual(rowsBefore);
+  expect(rowsAfter.some((k) => k.startsWith('callers:') || k.startsWith('tests:'))).toBe(false);
+
+  // A caller or test row an older ledger holds is kept, and is not checked, even when empty.
+  const doc = YAML.parse(fs.readFileSync(ledgerFile(dir), 'utf-8'));
+  doc.signals['callers:src/pay.ts:transfer:src/checkout.ts:checkout'] = '';
+  doc.signals['tests:src/pay.ts:transfer:__tests__/refund.test.ts:reqRefund002A1'] = 'COVERED BY P1';
+  fs.writeFileSync(ledgerFile(dir), YAML.stringify(doc));
+  expect(ledgerFindings(lint(dir, { codeView: used }))).toEqual([]);
+  expect(runPropertiesCli(['ledger', 'REQ-PAY-001', '--write'], { projectRoot: dir, codeView: used }).exitCode).toBe(0);
+  const kept = YAML.parse(fs.readFileSync(ledgerFile(dir), 'utf-8')).signals;
+  expect(kept['tests:src/pay.ts:transfer:__tests__/refund.test.ts:reqRefund002A1']).toBe('COVERED BY P1');
+
+  // A changed body is still a decision: a new code signal is a missing row.
+  const changed = fakeCodeView([{ ...target, source: 'function transfer(amount) { if (amount <= 0) throw new Error("x"); state = "sent"; }' }]);
+  expect(ledgerFindings(lint(dir, { codeView: changed })).length).toBeGreaterThan(0);
+}
+
 function reqProp007A4(): void {
   const dir = project();
   fs.mkdirSync(path.dirname(ledgerFile(dir)), { recursive: true });
@@ -157,4 +194,5 @@ describe('property ledger (REQ-PROP-007)', () => {
   it('REQ-PROP-007.A3: a fully dispositioned ledger passes; code signals are required only with an index', reqProp007A3);
   it('REQ-PROP-007.A4: ledger --write keeps dispositions and author rows and adds every required row', reqProp007A4);
   it('REQ-PROP-007.A5: a ledger that is not valid YAML is reported, not a crash', reqProp007A5);
+  it('REQ-PROP-007.A6: a new caller or test of a target asks for no ledger row; a changed body still does', reqProp007A6);
 });

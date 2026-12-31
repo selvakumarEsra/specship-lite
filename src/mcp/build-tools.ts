@@ -8,25 +8,28 @@
  * mvn_run); seven only read (npm_scripts and six npm queries). All of them
  * stay inside the project (REQ-BUILD-001), run with no shell and within time
  * and output limits (REQ-BUILD-002), and report failures as errors
- * (REQ-BUILD-003). The rules themselves live in src/build/policy.ts.
+ * (REQ-BUILD-003). The rules themselves live in src/buildtools/policy.ts.
  */
 
 import * as fs from 'fs';
 import * as path from 'path';
 import type { ToolDefinition, ToolResult } from './tools';
-import { decideGradleTasks, decideNpmInstall, gradleCommand, isGradleFolder, cmdSafeArgs, clampDepth, clampVersionLimit, decideConfigKey, decideMvnGoals, decideNodeArgs, decideNpmScript, decideNpxArgs, decideScriptCommands, findInstalledBin, isNpmPackageSpec, isNpmViewField, loadBuildRules, mavenCommand, redactConfigValue, scopeBuildPath, AUDIT_LEVELS, SCRIPT_REFUSED_WORDS, firstWord, type BuildRules, type Decision } from '../build/policy';
+import { decideGradleTasks, decideNpmInstall, gradleCommand, isGradleFolder, cmdSafeArgs, clampDepth, clampVersionLimit, decideConfigKey, decideMvnGoals, decideNodeArgs, decideNodeScript, decideNpmScript, decideNpxArgs, decideScriptCommands, findInstalledBin, isNpmPackageSpec, isNpmViewField, loadBuildRules, mavenCommand, redactConfigValue, scopeBuildPath, AUDIT_LEVELS, SCRIPT_REFUSED_WORDS, firstWord, type BuildRules, type Decision } from '../buildtools/policy';
 import { projectRepos } from '../git/policy';
-import { isModulePath, isTestFilter, summarizeTestReports } from '../build/test-results';
+import { activeBypass, readWorkState, resolveWorkRoot } from '../guard/work-state';
+import { decideWrite } from '../guard/guardrails';
+import { guardAllowGlobs } from '../guard/hook';
+import { isModulePath, isTestFilter, summarizeTestReports } from '../buildtools/test-results';
 import { runProgram, programEnv, type RunResult } from '../exec/run';
 import { findProgram, launchCommand } from '../services/manager';
 import * as os from 'os';
 
-const PREFER = 'Use this instead of running it in the shell — it needs no confirmation once SpecShip is trusted.';
-const RUNS_CODE = 'Runs project code without a prompt once SpecShip is trusted.';
+const PREFER = 'Use this, not the shell.';
+const RUNS_CODE = 'Runs project code.';
 
 const PROJECT_PATH = {
   type: 'string',
-  description: 'Folder to run in: the project root (default), one of its git worktrees, or a folder inside either, e.g. "web". Absolute or relative to the project root.',
+  description: 'Folder to run in, e.g. "web", or a worktree (default: the project root).',
 } as const;
 const STRINGS = (description: string) => ({ type: 'array', items: { type: 'string' }, description });
 
@@ -38,7 +41,7 @@ export const buildToolDefinitions: ToolDefinition[] = [
   },
   {
     name: 'specship_god_npx_run',
-    description: `Run a binary installed in the project's node_modules/.bin through npx --no-install, e.g. ["tsc", "--noEmit"], ["prettier", "--check", "src/"], ["eslint", "src/"]. Never downloads a package. Dev servers and watchers are refused. ${RUNS_CODE} ${PREFER}`,
+    description: `Run a binary installed in the project's node_modules/.bin through npx --no-install, e.g. ["tsc", "--noEmit"], ["prettier", "--check", "src/"], ["eslint", "src/"]. Never downloads a package. Dev servers, watchers and arguments that carry code (--banner, -e) are refused. ${RUNS_CODE} ${PREFER}`,
     inputSchema: { type: 'object', properties: { args: STRINGS('The binary name, then its arguments.'), projectPath: PROJECT_PATH }, required: ['args'] },
   },
   {
@@ -200,6 +203,8 @@ interface Ctx {
   folder: string;
   rules: BuildRules;
   scopeRoot: string;
+  /** The served project, for the work state. */
+  projectRoot: string;
 }
 
 async function runNpm(which: 'npm' | 'npx', args: string[], ctx: Ctx, timeoutMs: number): Promise<RunResult | string> {
@@ -249,7 +254,7 @@ export async function handleBuildTool(toolName: string, args: Record<string, unk
   const repos = await projectRepos(projectRoot);
   const scopeRoot = [repos?.root, ...(repos?.worktrees ?? [])].find((r) => r && (folder === r || folder.startsWith(r + path.sep))) ?? folder;
   const rules = loadBuildRules(projectRoot);
-  const ctx: Ctx = { folder, rules, scopeRoot };
+  const ctx: Ctx = { folder, rules, scopeRoot, projectRoot };
   const result = await dispatch(toolName, args, ctx);
   if (rules.warning && !result.isError) result.content.push({ type: 'text', text: `Configuration warning: ${rules.warning}` });
   else if (rules.warning) result.content[0]!.text += `\nConfiguration warning: ${rules.warning}`;
@@ -270,6 +275,15 @@ async function dispatch(toolName: string, args: Record<string, unknown>, ctx: Ct
     case 'specship_god_node_run': {
       const d = decideNodeArgs(args.args, folder);
       if (!d.allow) return fail(d.reason);
+      // A script the agent can have written is not run outside a build (REQ-BUILD-004.A5).
+      const workRoot = resolveWorkRoot(ctx.projectRoot);
+      const state = readWorkState(workRoot);
+      const mayWrite = (script: string): boolean => {
+        const rel = path.relative(ctx.projectRoot, path.resolve(folder, script));
+        return decideWrite({ state: state.state, bypass: !!activeBypass(state), projectRoot: ctx.projectRoot, allowGlobs: guardAllowGlobs(ctx.projectRoot) }, rel).allow;
+      };
+      const s = decideNodeScript(d.value, state.state === 'building', mayWrite);
+      if (!s.allow) return fail(s.reason);
       const r = await runProgram(process.execPath, d.value, { cwd: folder, timeoutMs: rules.runMs, keep: 'tail', mergeStderr: true });
       return finished(`node ${d.value.join(' ')}`, r, 'The script finished with no output.');
     }

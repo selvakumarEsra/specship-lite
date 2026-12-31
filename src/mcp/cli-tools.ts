@@ -19,6 +19,7 @@ import { spawn } from 'child_process';
 import type { ToolDefinition, ToolResult } from './tools';
 import { runProgram, AGENT_TOOL_ENV } from '../exec/run';
 import { ReadOnlySpecShipTools } from './readonly-tools';
+import { normalizeToolArgs } from './tool-fit';
 
 const TEN_MINUTES = 10 * 60_000;
 const MAX_OUTPUT = 200 * 1024;
@@ -146,7 +147,7 @@ export const CLI_TYPED: Readonly<Record<string, TypedTool>> = Object.freeze({
       return p === null ? 'Refused: paths must be a list of strings.' : p;
     },
   },
-  specship_ready: { command: 'ready', json: true, argv: (a) => (str(a.specId) ? [a.specId as string] : needs('specId')) },
+  specship_ready: { command: 'ready', json: false, argv: (a) => (str(a.specId) ? [a.specId as string] : needs('specId')) },
   specship_postcheck: { command: 'postcheck', json: true, argv: (a) => (str(a.specId) ? [a.specId as string] : needs('specId')) },
   specship_check: { command: 'check', json: true, argv: (a) => (str(a.path) ? [a.path as string] : []) },
   specship_coverage: { command: 'coverage', json: true, argv: (a) => (str(a.spec) ? [a.spec as string] : []) },
@@ -187,7 +188,9 @@ const developerOnly = (key: string): CliDecision => ({
 
 /** Decide one `specship_cli_run` call (REQ-CLITOOLS-002/003). */
 export function decideCliRun(command: unknown, args: unknown): CliDecision {
-  if (typeof command !== 'string' || command.trim() === '') return { allow: false, reason: 'Refused: command is required, e.g. "properties".' };
+  if (typeof command !== 'string' || command.trim() === '') {
+    return { allow: false, reason: 'Refused: specship_cli_run needs a command. Example: specship_cli_run {command: "properties", args: ["ledger", "REQ-X-001", "--write"]}.' };
+  }
   const list = strList(args);
   if (list === null) return { allow: false, reason: 'Refused: args must be a list of strings.' };
   const sub = list[0];
@@ -311,10 +314,11 @@ async function startInBackground(argv: string[], cwd: string): Promise<ToolResul
 
 const text = (t: string): ToolResult => ({ content: [{ type: 'text', text: t }] });
 const fail = (t: string): ToolResult => ({ content: [{ type: 'text', text: t }], isError: true });
-const json = (v: unknown): ToolResult => text(JSON.stringify(v, null, 2));
+// No indentation: an indented report is several times as many lines for the model to page (REQ-TOOLFIT-003).
+const json = (v: unknown): ToolResult => text(JSON.stringify(v));
 
 /** A finished CLI run as a tool result: parsed JSON when the command printed JSON. */
-export function cliResult(label: string, r: CliRun): ToolResult {
+export function cliResult(label: string, r: CliRun, report = false): ToolResult {
   const out = r.truncated ? `[output cut: showing the last 200 KB]\n${r.output}` : r.output;
   if (r.timedOut) return fail(`specship ${label} was stopped after 10 minutes, its time limit.\n${out}`.trimEnd());
   let parsed: unknown;
@@ -323,7 +327,11 @@ export function cliResult(label: string, r: CliRun): ToolResult {
   } catch {
     parsed = undefined;
   }
-  const body = parsed !== undefined ? JSON.stringify({ exitCode: r.code, result: parsed }, null, 2) : `exit code ${r.code}\n${out.trimEnd()}`;
+  const body = parsed !== undefined ? JSON.stringify({ exitCode: r.code, result: parsed }) : `exit code ${r.code}\n${out.trimEnd()}`;
+  // A report that holds findings is the tool's answer, not a failed call (REQ-TOOLFIT-003).
+  if (report && !r.timedOut && (parsed !== undefined || /^READY=(yes|no)\b/.test(r.output))) {
+    return text(parsed !== undefined ? body : out.trimEnd());
+  }
   return r.code === 0 ? text(body) : fail(`specship ${label} failed with exit code ${r.code}.\n${body}`);
 }
 
@@ -377,15 +385,25 @@ export function closest(name: string, names: readonly string[]): string[] {
 export async function cliHelp(command: string | undefined, cwd: string): Promise<ToolResult> {
   const commands = await cliCommands(cwd);
   if (!command) {
-    return json({
-      commands: commands.map((c) => {
-        const route = cliRoute(c.name);
-        if (!route) return { command: c.name, description: c.description, route: 'unmapped' };
-        if (route.kind === 'cli-only') return { command: c.name, description: c.description, route: 'cli-only', reason: route.reason };
-        return { command: c.name, description: c.description, route: route.kind, call: routeCall(c.name, route), ...(route.kind === 'runner' && route.subs ? { allowedSubcommands: route.subs } : {}) };
-      }),
-      developerOnlySubcommands: Object.entries(CLI_DEVELOPER_ONLY).filter(([k]) => k.includes(' ')).map(([k, reason]) => ({ command: k, reason })),
-    });
+    // One line per command, and no more than fits in one result (REQ-TOOLFIT-003).
+    const brief = (d: string): string => (d.length > 70 ? `${d.slice(0, 69).trimEnd()}…` : d);
+    const mine: string[] = [];
+    const theirs: string[] = [];
+    for (const c of commands) {
+      const route = cliRoute(c.name);
+      if (!route) mine.push(`${c.name}: ${brief(c.description)} (no tool)`);
+      else if (route.kind === 'cli-only') theirs.push(`${c.name}: ${route.reason}`);
+      else mine.push(`${c.name}: ${brief(c.description)} | call: ${routeCall(c.name, route)}`);
+    }
+    const subs = Object.entries(CLI_DEVELOPER_ONLY).filter(([k]) => k.includes(' ')).map(([k]) => k);
+    return text([
+      'Commands you run, each with its tool call (specship_help {command} gives the full usage):',
+      ...mine,
+      '',
+      "The developer's alone, in their own terminal:",
+      ...theirs,
+      ...(subs.length ? [`Subcommands that are the developer's alone: ${subs.join(', ')}.`] : []),
+    ].join('\n'));
   }
   if (!commands.some((c) => c.name === command)) {
     const close = closest(command, commands.map((c) => c.name));
@@ -440,7 +458,7 @@ export const CLI_TOOL_DEFINITIONS: ToolDefinition[] = [
   },
   {
     name: 'specship_ready',
-    description: `Check a requirement is ready to implement and return its evidence (specship ready --json). ${NOT_SHELL}`,
+    description: `Check a requirement is ready to implement: the first line is READY=yes or READY=no, then the evidence plan, the cases to test and the values to confirm (specship ready). ${NOT_SHELL}`,
     inputSchema: { type: 'object', properties: { specId: { type: 'string', description: 'e.g. REQ-PAY-031' }, projectPath: PROJECT_PATH }, required: ['specId'] },
   },
   {
@@ -486,23 +504,44 @@ export const CLI_READ_TOOLS: readonly string[] = Object.freeze(
   CLI_TOOL_NAMES.filter((n) => ReadOnlySpecShipTools.includes(n)),
 );
 
+/** Tools whose command prints a report; findings in it are not a failed call (REQ-TOOLFIT-003). */
+const REPORT_TOOLS = new Set(['specship_lint', 'specship_ready', 'specship_postcheck', 'specship_check', 'specship_coverage', 'specship_verify']);
+
 /** The project folder for a call: `projectPath` inside the served project, else the project. */
-function projectFolder(projectRoot: string, projectPath: unknown): string | ToolResult {
-  if (projectPath === undefined) return projectRoot;
+export function projectFolder(projectRoot: string, projectPath: unknown): string | ToolResult {
+  if (projectPath === undefined || projectPath === '') return projectRoot;
   if (typeof projectPath !== 'string') return fail('Refused: projectPath must be a string.');
-  const p = path.resolve(projectRoot, projectPath);
-  const rel = path.relative(projectRoot, p);
-  if (rel.startsWith('..') || path.isAbsolute(rel)) return fail(`Refused: ${projectPath} is outside the project ${projectRoot}.`);
-  if (!fs.existsSync(p)) return fail(`Refused: ${p} does not exist.`);
+  const real = (x: string): string | null => {
+    try {
+      return fs.realpathSync.native(x);
+    } catch {
+      return null;
+    }
+  };
+  // The same folder is written many ways (a link, /var and /private/var, a Windows
+  // short name): compare where the two paths lead (REQ-TOOLFIT-002).
+  const root = real(projectRoot) ?? path.resolve(projectRoot);
+  const p = real(path.resolve(projectRoot, projectPath));
+  if (p === null) return fail(`Refused: ${projectPath} does not exist. Leave projectPath out to use the project ${projectRoot}.`);
+  const rel = path.relative(root, p);
+  if (rel.startsWith('..') || path.isAbsolute(rel)) {
+    return fail(`Refused: ${projectPath} is outside the project ${projectRoot}. Leave projectPath out to use the project.`);
+  }
   return p;
 }
 
 /** Handle one CLI tool. */
-export async function handleCliTool(toolName: string, args: Record<string, unknown>, projectRoot: string): Promise<ToolResult> {
+export async function handleCliTool(toolName: string, rawArgs: Record<string, unknown>, projectRoot: string): Promise<ToolResult> {
+  const args = normalizeToolArgs(toolName, rawArgs);
   const cwd = projectFolder(projectRoot, args.projectPath);
   if (typeof cwd !== 'string') return cwd;
   if (toolName === 'specship_help') return cliHelp(str(args.command), cwd);
   if (toolName === 'specship_cli_run') {
+    // `help` asked through the runner is still a question about a command (REQ-TOOLFIT-001).
+    if (args.command === 'help') {
+      const about = Array.isArray(args.args) && typeof args.args[0] === 'string' ? (args.args[0] as string) : undefined;
+      return cliHelp(about, cwd);
+    }
     const d = decideCliRun(args.command, args.args);
     if (!d.allow) return fail(d.reason);
     if (args.input !== undefined && typeof args.input !== 'string') return fail('Refused: input must be a string.');
@@ -529,7 +568,7 @@ export async function handleCliTool(toolName: string, args: Record<string, unkno
     if (rel.startsWith('..') || path.isAbsolute(rel)) return fail(`Refused: the report ${argv[1]} is outside the project ${projectRoot}.`);
   }
   const full = [t.command, ...argv, ...(t.json ? ['--json'] : [])];
-  return cliResult(full.join(' '), await runCli(full, cwd));
+  return cliResult(full.join(' '), await runCli(full, cwd), REPORT_TOOLS.has(toolName));
 }
 
 // ------------------------------------------------------------------ shell redirect

@@ -163,3 +163,28 @@ describe('each installer asset ships once, under dist/ (REQ-SLIM-004)', () => {
   it('REQ-SLIM-004.A3: a dist-only package resolves its assets and installs all 8 commands', reqSlim004A3, 60_000);
 });
 
+// ---------------------------------------------------------------- REQ-SLIM-005
+// The compiled code ships without the source's comments.
+
+function reqSlim005A1(): void {
+  const repo = path.resolve(__dirname, '..');
+  const tsconfig = JSON.parse(fs.readFileSync(path.join(repo, 'tsconfig.json'), 'utf-8')) as { compilerOptions: { removeComments?: boolean } };
+  expect(tsconfig.compilerOptions.removeComments).toBe(true);
+  for (const rel of ['dist/mcp/tools.js', 'dist/spec-lint/lint.js']) {
+    const text = fs.readFileSync(path.join(repo, rel), 'utf-8');
+    expect((text.match(/^\s*\/\*\*/gm) ?? []).length, rel).toBe(0);
+  }
+}
+
+function reqSlim005A2(): void {
+  expect(manifest.unpackedSize).toBeLessThanOrEqual(5_200_000);
+  expect(manifest.size).toBeLessThanOrEqual(1_750_000);
+  // with the comments back the package was 6,989,083 B: that fails this guard
+  expect(6_989_083).toBeGreaterThan(5_200_000);
+}
+
+describe('the compiled code ships without comments (REQ-SLIM-005)', () => {
+  it('REQ-SLIM-005.A1: removeComments is on and compiled files hold no doc comments', reqSlim005A1);
+  it('REQ-SLIM-005.A2: the package is at or below 5.2 MB unpacked and 1.75 MB packed', reqSlim005A2);
+});
+

@@ -52,3 +52,82 @@ signals:
   spec:word:REQ-GATE-002:only: COVERED BY P1
   spec:word:REQ-GATE-002:every: COVERED BY P1
   spec:word:REQ-GATE-002.A2:only: COVERED BY P1
+  signature:src/guard/work-state.ts:applyTransition: COVERED BY P1
+  "state:src/guard/work-state.ts:applyTransition:state:": COVERED BY P1
+  tests:src/guard/work-state.ts:applyTransition:__tests__/work-state.test.ts:reqGate002A2: COVERED BY P1
+  callers:src/guard/work-state.ts:applyTransition:src/guard/work-state.ts:transitionWorkState: COVERED BY P1
+  signature:src/guard/work-state.ts:readWorkState: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  state:src/guard/work-state.ts:readWorkState:workstate: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  tests:src/guard/work-state.ts:readWorkState:__tests__/four-commands.test.ts:reqGate003A1: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  tests:src/guard/work-state.ts:readWorkState:__tests__/four-commands.test.ts:reqGate003A3: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  tests:src/guard/work-state.ts:readWorkState:__tests__/four-commands.test.ts:reqGate004A1: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  tests:src/guard/work-state.ts:readWorkState:__tests__/four-commands.test.ts:reqGate004A2: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  tests:src/guard/work-state.ts:readWorkState:__tests__/four-commands.test.ts:reqGate004A4: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  tests:src/guard/work-state.ts:readWorkState:__tests__/four-commands.test.ts:reqGate005A2: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  tests:src/guard/work-state.ts:readWorkState:__tests__/four-commands.test.ts:reqGate005A3: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  tests:src/guard/work-state.ts:readWorkState:__tests__/four-commands.test.ts:reqGate006A2: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  tests:src/guard/work-state.ts:readWorkState:__tests__/four-commands.test.ts:reqGate006A3: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  tests:src/guard/work-state.ts:readWorkState:__tests__/git-write-multi.test.ts:reqGit005Bypass: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  tests:src/guard/work-state.ts:readWorkState:__tests__/guard-git-hooks.test.ts:reqGuard012A4: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  tests:src/guard/work-state.ts:readWorkState:__tests__/guard-git-hooks.test.ts:setState: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  tests:src/guard/work-state.ts:readWorkState:__tests__/guard-properties.test.ts:reqGate002P1: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  tests:src/guard/work-state.ts:readWorkState:__tests__/guardrails.test.ts:reqGuard001A1: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  tests:src/guard/work-state.ts:readWorkState:__tests__/guardrails.test.ts:reqGuard006A1: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  tests:src/guard/work-state.ts:readWorkState:__tests__/guardrails.test.ts:reqGuard006A2: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  tests:src/guard/work-state.ts:readWorkState:__tests__/guardrails.test.ts:reqGuard011A3: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  tests:src/guard/work-state.ts:readWorkState:__tests__/phase6-exit.test.ts:note: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  tests:src/guard/work-state.ts:readWorkState:__tests__/phase6-exit.test.ts:reqGate009A1: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  tests:src/guard/work-state.ts:readWorkState:__tests__/phase6-exit.test.ts:reqGate009A2: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  tests:src/guard/work-state.ts:readWorkState:__tests__/work-state.test.ts:reqGate002A1: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  tests:src/guard/work-state.ts:readWorkState:__tests__/work-state.test.ts:reqGate002A3: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  callers:src/guard/work-state.ts:readWorkState:src/connectors/confluence.ts:documentApproval: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  callers:src/guard/work-state.ts:readWorkState:src/guard/git-guard.ts:runPreCommit: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  callers:src/guard/work-state.ts:readWorkState:src/guard/git-guard.ts:runPrePush: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  callers:src/guard/work-state.ts:readWorkState:src/guard/hook.ts:decideToolCall: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  callers:src/guard/work-state.ts:readWorkState:src/guard/hook.ts:runGuardHook: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  callers:src/guard/work-state.ts:readWorkState:src/guard/work-state.ts:patchWorkState: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  callers:src/guard/work-state.ts:readWorkState:src/guard/work-state.ts:transitionWorkState: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  callers:src/guard/work-state.ts:readWorkState:src/lifecycle/approve.ts:recordApproval: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  callers:src/guard/work-state.ts:readWorkState:src/lifecycle/approve.ts:recordBypass: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  callers:src/guard/work-state.ts:readWorkState:src/lifecycle/approve.ts:recordRejection: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  callers:src/guard/work-state.ts:readWorkState:src/lifecycle/build.ts:runBuild: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  callers:src/guard/work-state.ts:readWorkState:src/lifecycle/cli.ts:registerPhase6Commands: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  callers:src/guard/work-state.ts:readWorkState:src/lifecycle/ship.ts:runShip: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  callers:src/guard/work-state.ts:readWorkState:src/lifecycle/start.ts:runStart: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  callers:src/guard/work-state.ts:readWorkState:src/lifecycle/work.ts:buildWorkStatus: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  callers:src/guard/work-state.ts:readWorkState:src/mcp/batch-tools.ts:editBatch: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  callers:src/guard/work-state.ts:readWorkState:src/mcp/build-tools.ts:dispatch: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  callers:src/guard/work-state.ts:readWorkState:src/mcp/git-tools.ts:commitStaged: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  callers:src/guard/work-state.ts:readWorkState:src/mcp/tool-fit.ts:isSpeccing: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  callers:src/guard/work-state.ts:readWorkState:src/spec-quality/readiness.ts:recordedTicketText: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  callers:src/guard/work-state.ts:readWorkState:src/telemetry/report.ts:buildRunReport: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  callers:src/guard/work-state.ts:readWorkState:src/telemetry/session-capture.ts:captureTurns: EXAMPLE — this only reads the stored state; A1 covers a missing and a corrupt file
+  signature:src/guard/work-state.ts:writeWorkState: EXAMPLE — one atomic write; A3 covers it
+  "state:src/guard/work-state.ts:writeWorkState:state:": EXAMPLE — one atomic write; A3 covers it
+  state:src/guard/work-state.ts:writeWorkState:workstate: EXAMPLE — one atomic write; A3 covers it
+  tests:src/guard/work-state.ts:writeWorkState:__tests__/connectors/confluence.test.ts:reqConfl003A2: EXAMPLE — one atomic write; A3 covers it
+  tests:src/guard/work-state.ts:writeWorkState:__tests__/four-commands.test.ts:setState: EXAMPLE — one atomic write; A3 covers it
+  tests:src/guard/work-state.ts:writeWorkState:__tests__/git-write-multi.test.ts:setState: EXAMPLE — one atomic write; A3 covers it
+  tests:src/guard/work-state.ts:writeWorkState:__tests__/guard-git-hooks.test.ts:setState: EXAMPLE — one atomic write; A3 covers it
+  tests:src/guard/work-state.ts:writeWorkState:__tests__/guard-properties.test.ts:reqGate002P1: EXAMPLE — one atomic write; A3 covers it
+  tests:src/guard/work-state.ts:writeWorkState:__tests__/guard-telemetry.test.ts:__tests__/guard-telemetry.test.ts: EXAMPLE — one atomic write; A3 covers it
+  tests:src/guard/work-state.ts:writeWorkState:__tests__/guardrails.test.ts:setState: EXAMPLE — one atomic write; A3 covers it
+  callers:src/guard/work-state.ts:writeWorkState:src/guard/git-guard.ts:runPreCommit: EXAMPLE — one atomic write; A3 covers it
+  callers:src/guard/work-state.ts:writeWorkState:src/guard/git-guard.ts:runPrePush: EXAMPLE — one atomic write; A3 covers it
+  callers:src/guard/work-state.ts:writeWorkState:src/guard/work-state.ts:patchWorkState: EXAMPLE — one atomic write; A3 covers it
+  callers:src/guard/work-state.ts:writeWorkState:src/guard/work-state.ts:transitionWorkState: EXAMPLE — one atomic write; A3 covers it
+  callers:src/guard/work-state.ts:writeWorkState:src/mcp/git-tools.ts:commitStaged: EXAMPLE — one atomic write; A3 covers it
+  signature:src/guard/work-state.ts:transitionWorkState: COVERED BY P1
+  validation:src/guard/work-state.ts:transitionWorkState:throw new workstateerror: COVERED BY P1
+  state:src/guard/work-state.ts:transitionWorkState:workstate: COVERED BY P1
+  "state:src/guard/work-state.ts:transitionWorkState:state:": COVERED BY P1
+  tests:src/guard/work-state.ts:transitionWorkState:__tests__/guard-properties.test.ts:reqGate002P1: COVERED BY P1
+  tests:src/guard/work-state.ts:transitionWorkState:__tests__/work-state.test.ts:reqGate002A2: COVERED BY P1
+  tests:src/guard/work-state.ts:transitionWorkState:__tests__/work-state.test.ts:reqGate002A3: COVERED BY P1
+  callers:src/guard/work-state.ts:transitionWorkState:src/lifecycle/approve.ts:recordApproval: COVERED BY P1
+  callers:src/guard/work-state.ts:transitionWorkState:src/lifecycle/approve.ts:recordRejection: COVERED BY P1
+  callers:src/guard/work-state.ts:transitionWorkState:src/lifecycle/build.ts:runBuild: COVERED BY P1
+  callers:src/guard/work-state.ts:transitionWorkState:src/lifecycle/cli.ts:registerPhase6Commands: COVERED BY P1
+  callers:src/guard/work-state.ts:transitionWorkState:src/lifecycle/ship.ts:runShip: COVERED BY P1
+  callers:src/guard/work-state.ts:transitionWorkState:src/lifecycle/start.ts:runStart: COVERED BY P1
+  callers:src/guard/work-state.ts:transitionWorkState:src/lifecycle/work.ts:recordReport: COVERED BY P1

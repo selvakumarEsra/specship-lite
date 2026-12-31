@@ -3554,7 +3554,9 @@ program
       const { ReflectStore } = await import('../reflect');
       const dbPath = (await import('path')).join(projectPath, '.specship', DATABASE_FILENAME);
       if ((await import('fs')).existsSync(dbPath)) {
-        const conn = DatabaseConnection.initialize(dbPath);
+        // Open, never initialize: initializing an existing index removed it when
+        // the schema step failed (REQ-TOOLFIT-008).
+        const conn = DatabaseConnection.open(dbPath);
         try {
           openProposals = new ReflectStore(conn.getDb()).list('open').length;
         } finally {

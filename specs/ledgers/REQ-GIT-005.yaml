@@ -1,46 +1,54 @@
 requirement: REQ-GIT-005
 criteria:
-  A1: "COVERED BY P1 — idle with source refused, specs allowed"
-  A2: "COVERED BY P1 — building on a feature branch"
-  A3: "COVERED BY P1 — protected branches in every state"
-  A4: "EXAMPLE — a pre-commit hook that exits 1"
-  A5: "EXAMPLE — an empty index"
+  A1: COVERED BY P1 — idle with source refused, specs allowed
+  A2: COVERED BY P1 — building on a feature branch
+  A3: COVERED BY P1 — protected branches in every state
+  A4: EXAMPLE — a pre-commit hook that exits 1
+  A5: EXAMPLE — an empty index
 targets:
   src/mcp/git-tools.ts:handleGitCommit:
-    round-trip: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    idempotence: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    conservation: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    invariant: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    metamorphic: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    model: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    monotonic: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    total: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    authorization: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    stateful: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
+    round-trip: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    idempotence: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    conservation: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    invariant: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    metamorphic: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    model: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    monotonic: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    total: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    authorization: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    stateful: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
   src/guard/git-guard.ts:decidePreCommit:
-    round-trip: "DOES NOT APPLY — existing guard decision covered by REQ-GUARD-012"
-    idempotence: "DOES NOT APPLY — existing guard decision covered by REQ-GUARD-012"
-    conservation: "DOES NOT APPLY — existing guard decision covered by REQ-GUARD-012"
-    invariant: "DOES NOT APPLY — existing guard decision covered by REQ-GUARD-012"
-    metamorphic: "DOES NOT APPLY — existing guard decision covered by REQ-GUARD-012"
-    model: "DOES NOT APPLY — existing guard decision covered by REQ-GUARD-012"
-    monotonic: "DOES NOT APPLY — existing guard decision covered by REQ-GUARD-012"
-    total: "DOES NOT APPLY — existing guard decision covered by REQ-GUARD-012"
-    authorization: "COVERED BY P1 — the oracle composes it; its own cases are REQ-GUARD-012"
-    stateful: "DOES NOT APPLY — existing guard decision covered by REQ-GUARD-012"
+    round-trip: DOES NOT APPLY — existing guard decision covered by REQ-GUARD-012
+    idempotence: DOES NOT APPLY — existing guard decision covered by REQ-GUARD-012
+    conservation: DOES NOT APPLY — existing guard decision covered by REQ-GUARD-012
+    invariant: DOES NOT APPLY — existing guard decision covered by REQ-GUARD-012
+    metamorphic: DOES NOT APPLY — existing guard decision covered by REQ-GUARD-012
+    model: DOES NOT APPLY — existing guard decision covered by REQ-GUARD-012
+    monotonic: DOES NOT APPLY — existing guard decision covered by REQ-GUARD-012
+    total: DOES NOT APPLY — existing guard decision covered by REQ-GUARD-012
+    authorization: COVERED BY P1 — the oracle composes it; its own cases are REQ-GUARD-012
+    stateful: DOES NOT APPLY — existing guard decision covered by REQ-GUARD-012
   src/git/policy.ts:decideCommit:
-    round-trip: "DOES NOT APPLY — a yes/no gate with no inverse, quantity or order"
-    idempotence: "DOES NOT APPLY — a yes/no gate with no inverse, quantity or order"
-    conservation: "DOES NOT APPLY — a yes/no gate with no inverse, quantity or order"
-    invariant: "DOES NOT APPLY — a yes/no gate with no inverse, quantity or order"
-    metamorphic: "DOES NOT APPLY — a yes/no gate with no inverse, quantity or order"
-    model: "DOES NOT APPLY — a yes/no gate with no inverse, quantity or order"
-    monotonic: "DOES NOT APPLY — a yes/no gate with no inverse, quantity or order"
-    total: "COVERED BY P1"
-    authorization: "APPLIES P1"
-    stateful: "DOES NOT APPLY — a yes/no gate with no inverse, quantity or order"
+    round-trip: DOES NOT APPLY — a yes/no gate with no inverse, quantity or order
+    idempotence: DOES NOT APPLY — a yes/no gate with no inverse, quantity or order
+    conservation: DOES NOT APPLY — a yes/no gate with no inverse, quantity or order
+    invariant: DOES NOT APPLY — a yes/no gate with no inverse, quantity or order
+    metamorphic: DOES NOT APPLY — a yes/no gate with no inverse, quantity or order
+    model: DOES NOT APPLY — a yes/no gate with no inverse, quantity or order
+    monotonic: DOES NOT APPLY — a yes/no gate with no inverse, quantity or order
+    total: COVERED BY P1
+    authorization: APPLIES P1
+    stateful: DOES NOT APPLY — a yes/no gate with no inverse, quantity or order
 signals:
-  spec:word:REQ-GIT-005:every: "COVERED BY P1"
-  spec:word:REQ-GIT-005:never: "EXAMPLE — the commit argv is checked to hold no --no-verify"
-  spec:word:REQ-GIT-005.A1:only: "COVERED BY P1"
-  spec:word:REQ-GIT-005.A3:every: "COVERED BY P1"
+  spec:word:REQ-GIT-005:every: COVERED BY P1
+  spec:word:REQ-GIT-005:never: EXAMPLE — the commit argv is checked to hold no --no-verify
+  spec:word:REQ-GIT-005.A1:only: COVERED BY P1
+  spec:word:REQ-GIT-005.A3:every: COVERED BY P1
+  signature:src/mcp/git-tools.ts:handleGitCommit: "COVERED BY P1 — the handler commits only when the decision P1 checks allows it"
+  signature:src/git/policy.ts:decideCommit: COVERED BY P1
+  "state:src/git/policy.ts:decideCommit:state:": "COVERED BY P1 — P1 draws the work state the decision reads"
+  state:src/git/policy.ts:decideCommit:workstate: "COVERED BY P1 — P1 draws the work state the decision reads"
+  signature:src/guard/git-guard.ts:decidePreCommit: "COVERED BY P1 — it is the pre-commit gate P1 names"
+  "state:src/guard/git-guard.ts:decidePreCommit:state:": "COVERED BY P1 — P1 draws the work state the gate reads"
+  state:src/guard/git-guard.ts:decidePreCommit:workstate: "COVERED BY P1 — P1 draws the work state the gate reads"
+  state:src/guard/git-guard.ts:decidePreCommit:state ===: "COVERED BY P1 — P1 draws the work state the gate reads"

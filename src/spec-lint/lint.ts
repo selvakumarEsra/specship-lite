@@ -27,7 +27,7 @@ import type { VersionInUseResolver } from './version-claims';
 import { findRequirementCommits, linkSuggestionFindings } from './commit-suggestions';
 import type { RequirementCommitResolver } from './commit-suggestions';
 import { parsePropertyParentId } from '../properties/parse';
-import { lintProperties, type PropertyLintContext } from '../properties/lint';
+import { lintProperties, type PropertyLintContext, requirementWaiver } from '../properties/lint';
 import type { PropertyCodeView } from '../properties/code-view';
 
 /**
@@ -56,6 +56,7 @@ export type LintCode =
   | 'prop_missing'
   | 'prop_ledger_incomplete'
   | 'prop_business_missing'
+  | 'prop_business_ruled_out'
   | 'prop_target_unresolved'
   | 'prop_target_unrelated'
   | 'prop_inputs_missing'
@@ -77,6 +78,12 @@ export type LintCode =
   | 'depth_vague_wording'
   | 'depth_open_marker'
   | 'depth_example_no_value'
+  | 'depth_rule_no_property'
+  | 'depth_examples_only_invalid'
+  | 'depth_precedence_unstated'
+  | 'depth_code_unmapped'
+  | 'depth_criterion_bundled'
+  | 'depth_property_input_undeclared'
   | 'depth_boundary_uncovered'
   | 'depth_no_failure_case'
   | 'depth_criterion_no_value'
@@ -139,6 +146,65 @@ export interface LintReport {
   hasErrors: boolean;
   /** Each distinct question the findings carry, in finding order (REQ-DEPTH-004.A2). */
   questions: string[];
+  /** What to do with the errors; absent when there are none (REQ-DEPTH-012). */
+  next?: NextAction;
+}
+
+/** The last thing the report says: what the model does now (REQ-DEPTH-012). */
+export interface NextAction {
+  /** Errors that carry no question: fix them from their hints. */
+  fixNow: number;
+  /** Errors that carry a question: only the developer has the answer. */
+  askDeveloper: number;
+  instruction: string;
+}
+
+/** What to do with a report's errors, or undefined when it has none. */
+export function nextAction(findings: LintFinding[]): NextAction | undefined {
+  const errors = findings.filter((f) => f.severity === 'error');
+  if (errors.length === 0) return undefined;
+  const askDeveloper = errors.filter((f) => !!f.question).length;
+  const fixNow = errors.length - askDeveloper;
+  const ask =
+    askDeveloper > 0
+      ? ` ${askDeveloper} error(s) need the developer: ask the questions under \`questions\` in one message, write the answers into the spec, then run the lint again.`
+      : '';
+  const instruction =
+    fixNow > 0
+      ? `${fixNow} error(s) can be fixed now, without the developer: apply the \`hint\` of each one, then run the lint again. Do not stop and do not report while errors you can fix remain.${ask}`
+      : `0 errors can be fixed without the developer.${ask} Until they are answered the spec is not ready: say so, and list the questions.`;
+  return { fixNow, askDeveloper, instruction };
+}
+
+/** How to fix a property finding (REQ-DEPTH-012): the property lint states the fault, this states the fix. */
+export function propertyHint(code: string, specId?: string): string {
+  const req = (specId ?? '<REQ-ID>').replace(/\.P\d+$/, '');
+  switch (code) {
+    case 'prop_missing':
+      return 'Add a `## Properties` block with one id-marked bullet per property (statement, kind, target, inputs, oracle, covers). Only glue code or a text change may write `properties: none — <reason>` instead.';
+    case 'prop_ledger_incomplete':
+      return `Create and fill the ledger: run the properties ledger command (command "properties", args ["ledger", "${req}", "--write"]), The command fills every row the spec already answers. Give each row it left empty in specs/ledgers/${req}.yaml one disposition — \`PROPERTY P1\`, \`COVERED BY P1\`, \`EXAMPLE — <why one example is enough>\` or \`DOES NOT APPLY — <why>\`. Then run the lint again.`;
+    case 'prop_target_unresolved':
+      return 'If the code is not written yet, write the target as `new:<path>:<Symbol>` (the `new:` prefix). If it exists, name a symbol the file really defines.';
+    case 'prop_target_unrelated':
+      return 'Point `target` at a symbol the requirement lists under `implementations:`, or at one it calls, or add the symbol to `implementations:`.';
+    case 'prop_inputs_missing':
+      return 'Give every input its domain from `## Data`, for instance `amount 0.01..50000.00; currency in {EUR, USD}`. If the spec states no bound, ask the developer; do not guess.';
+    case 'prop_oracle_tautology':
+      return 'State what must hold without calling the target for the expected value: compare against a rule of the spec, a simpler formula, or the state before the call.';
+    case 'prop_kind_unknown':
+      return 'Use one kind: round-trip, idempotence, conservation, invariant, metamorphic, model, monotonic, total, authorization or stateful. A stateful property also needs `model` and `commands`.';
+    case 'prop_uncovered_invariant':
+      return 'Add the criterion to the `covers` of the property that proves it, or write a property for it.';
+    case 'prop_business_ruled_out':
+      return 'Nothing to change in the spec. The developer confirms at approval 1 that these words are not about money, entitlements or a lifecycle; if one of them is, tag the property that states the rule `business`.';
+    case 'prop_business_missing':
+      return 'Add `tags: business` to the property a product owner must read first: the one about money, access or state.';
+    case 'prop_duplicate':
+      return 'Merge the two properties: keep the stronger statement.';
+    default:
+      return 'Fix the property as the message says, then run the lint again.';
+  }
 }
 
 /**
@@ -475,11 +541,15 @@ export function lintSpecSource(
   // 7b. The property contract (PROP-DOC): every requirement carries a property
   //     or a waiver with a reason, and each property is checkable. The graph
   //     and ledger rules run only when the caller supplies their context.
-  for (const f of lintProperties(result, source, propertyContext)) add(f);
+  for (const f of lintProperties(result, source, propertyContext)) add({ ...f, hint: propertyHint(f.code, f.specId) });
 
   // 7c. The depth contract (DEPTH-DOC): intent, rules, data and examples per
   //     requirement, traced to the criteria. Errors only under `depth: full`.
-  for (const f of lintDepth(result, source).findings) add(f);
+  const coverageOf = (requirementId: string) => ({
+    properties: result.specs.filter((s) => s.kind === 'property' && s.parentId === requirementId),
+    waived: requirementWaiver(result, source, requirementId) !== null,
+  });
+  for (const f of lintDepth(result, source, { projectRoot: propertyContext.projectRoot, coverageOf }).findings) add(f);
 
   // 8. Document-level signals the review checklist asks for (A2, warnings).
   //    Only meaningful for a file that actually declares requirements.
@@ -782,6 +852,7 @@ export function lintSpecs(paths: string[], options: LintOptions = {}): LintRepor
       if (f.question && !questions.includes(f.question)) questions.push(f.question);
     }
   }
+  const next = nextAction(files.flatMap((f) => f.findings));
   return {
     files,
     filesChecked: files.length,
@@ -790,6 +861,7 @@ export function lintSpecs(paths: string[], options: LintOptions = {}): LintRepor
     suggestionCount,
     hasErrors: errorCount > 0,
     questions,
+    ...(next ? { next } : {}),
   };
 }
 
@@ -840,6 +912,7 @@ export function formatLintReport(report: LintReport): string {
   const suggested = report.suggestionCount > 0 ? `, ${report.suggestionCount} suggestion(s)` : '';
   const counts = `${report.errorCount} error(s), ${report.warningCount} warning(s)${suggested} in ${report.filesChecked} file(s)`;
   out.push(report.errorCount === 0 && report.warningCount === 0 ? `Clean — ${counts}` : counts);
+  if (report.next) out.push(`Next: ${report.next.instruction}`);
   return out.join('\n');
 }
 

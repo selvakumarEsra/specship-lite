@@ -303,7 +303,7 @@ verifies:
   inputs: state one of the six work states; a bypass recorded or not; staged a list of 1..6 paths drawn from `src/` files, `specs/` and `docs/` markdown and README.md; branch drawn from main, master, develop, release/1.0, feature/x, fix/y; protected rules the defaults
   oracle: decision.allow == (decidePreCommit(state, staged).allow and not isProtectedBranch(branch, rules))
   covers: A1, A2, A3
-  tags: security
+  tags: security, business
 
 <!-- id: REQ-GIT-006 -->
 ## Commit messages MUST be conventional and carry the ticket and requirement
@@ -422,7 +422,7 @@ implementations:
   inputs: state one of the six work states; approvals any subset of {1, 2}; work-state branch absent or drawn from feature/a, feature/b, main; current branch drawn from feature/a, feature/b, main, release/2.0; protected rules the defaults
   oracle: decision.allow == (2 in approvals and current == stateBranch and not isProtectedBranch(current, rules)), and when refused for a missing approval 2 the reason names stage 12
   covers: A1, A3
-  tags: security
+  tags: security, business
 
 <!-- id: REQ-GIT-009 -->
 ## Branch rules MUST come from `specship.config.json`

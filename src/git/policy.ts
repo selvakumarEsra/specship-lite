@@ -415,7 +415,7 @@ export function decideCommit(
   if (branch !== null && isProtectedBranch(branch, protectedBranches)) {
     return {
       allow: false,
-      reason: `Refused: ${branch} is a protected branch (${protectedBranches.join(', ')}); commit on a feature branch. Protected branches come from "git.protectedBranches" in specship.config.json.`,
+      reason: `Refused: ${branch} is a protected branch (${protectedBranches.join(', ')}); commit on a feature branch: call specship_god_git_branch {action: "create", name: "<type>/<topic>"} (it switches to the branch and keeps your changes), then commit again. Protected branches come from "git.protectedBranches" in specship.config.json.`,
     };
   }
   const d = decidePreCommit(state, [...staged], allowGlobs);
