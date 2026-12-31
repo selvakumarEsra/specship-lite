@@ -81,7 +81,7 @@ export const serviceToolDefinitions: ToolDefinition[] = [
   },
   {
     name: 'specship_god_http_request',
-    description: `Send one HTTP request to a local service (localhost, 127.0.0.1, ::1) or a host the developer allowed in specship.config.json, and return status, headers, time taken and body (JSON when it is JSON, cut at 256 KB). A graphql input sends a GraphQL query as a JSON POST. Redirects are not followed. ${PREFER}`,
+    description: `Send one HTTP request to a local service (localhost, 127.0.0.1, ::1) or a host the developer allowed in specship.config.json, and return status, headers, time taken and body (JSON when it is JSON, cut at 24 KB unless the developer set another size). A graphql input sends a GraphQL query as a JSON POST. Redirects are not followed. ${PREFER}`,
     inputSchema: {
       type: 'object',
       properties: {

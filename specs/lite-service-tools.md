@@ -482,7 +482,8 @@ name ending in `.suffix`); a host in `services.http.blockedHosts` is refused
 even when it is allowed, and the cloud metadata address `169.254.169.254` is
 always refused. Redirects are not followed: a 3xx answer is returned with its
 `Location`. The answer — status, headers, time taken and body, read as JSON
-when it is JSON — is cut at 256 KB with a note, and the request stops after 30
+when it is JSON — is cut at 24 KB with a note, so the answer reaches the model
+whole (REQ-TOOLFIT-004), and the request stops after 30
 seconds. A 4xx or 5xx answer is a result, not an error; a refused host, a
 network failure and the time limit are errors. `insecure: true` skips TLS
 certificate checks, for allowed hosts only.
@@ -497,7 +498,7 @@ implementations:
 <!-- id: REQ-SVC-012.A2 -->
 - `https://example.com/`, `http://169.254.169.254/` and `file:///etc/passwd` are refused before any connection; with `allowedHosts: ["*.uat.example.corp"]`, `https://api.uat.example.corp/x` is allowed and `https://uat.example.corp.evil.io/` is not.
 <!-- id: REQ-SVC-012.A3 -->
-- A service answering with 1 MB returns the first 256 KB and says the answer was cut; a 302 answer is returned with its `Location` and the redirect is not followed.
+- A service answering with 1 MB returns the first 24 KB and says the answer was cut; a 302 answer is returned with its `Location` and the redirect is not followed.
 <!-- id: REQ-SVC-012.A4 -->
 - A `graphql` input reaches the service as a JSON `POST` body with `query` and `variables`.
 
@@ -693,7 +694,7 @@ The `services` section may set `startTimeoutSeconds` (5 to 1800, default 120), `
 default 512), `bundleBudgetKb` (1 to 100000, default 500) and an `http` object
 with `allowedHosts`, `blockedHosts` (lists of exact names or `*.suffix`
 patterns), `timeoutSeconds` (1 to 300, default 30) and `maxResponseKb` (1 to
-10240, default 256). A missing value keeps its default; an invalid value keeps
+10240, default 24). A missing value keeps its default; an invalid value keeps
 the default for that entry and the tools report a configuration warning naming
 `specship.config.json`. Because the file is a guard file, the agent cannot
 change these limits or the allowlist.

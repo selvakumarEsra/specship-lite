@@ -52,7 +52,7 @@ export const defaultServiceRules = (): ServiceRules => ({
   startTimeoutMs: 120_000,
   memoryMb: 512,
   bundleBudgetKb: 500,
-  http: { allowedHosts: [], blockedHosts: [], timeoutMs: 30_000, maxResponseBytes: 256 * 1024 },
+  http: { allowedHosts: [], blockedHosts: [], timeoutMs: 30_000, maxResponseBytes: 24 * 1024 },
   define: {},
   warnings: [],
 });

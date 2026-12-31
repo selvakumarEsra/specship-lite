@@ -39,7 +39,6 @@ describe('REQ-LOWEND-003.A1 — lite instructions name only lite-visible tools',
       'specship_callers',
       'specship_callees',
       'specship_impact',
-      'specship_files',
       'specship_health',
     ]) {
       expect(LITE_SERVER_INSTRUCTIONS).not.toContain(trimmed);

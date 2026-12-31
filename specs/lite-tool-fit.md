@@ -1,0 +1,387 @@
+---
+id: TOOLFIT-DOC
+title: Tools that fit a small model — forgiving inputs, results that fit, no shell
+owner: specship-lite
+priority: high
+version: 1
+depth: full
+---
+
+<!-- id: TOOLFIT-DOC -->
+# Tools that fit a small model
+
+On 2026-12-31 twelve real `/specship:start` sessions ran on `gemini-3.8-flash`.
+The model made 289 tool calls. 60 came back marked as failed, 20 were
+`read_file` calls paging through one of SpecShip's own results 50 to 100 lines
+at a time, and 3 were shell commands. In every session that reached for the
+shell, the call before it was a SpecShip tool that had just failed.
+
+The causes, each measured in those sessions or read from Gemini CLI 0.74.1:
+
+- **Argument names.** `specship_explore` got `terms` 9 times and wants
+  `query`. `specship_read` got `paths` 7 times and wants `files`.
+  `specship_cli_run` got `options`, a command with a space in it, and no
+  command at all.
+- **Path form.** `specship_start` was refused 10 times because the model sent
+  `/var/…` and the server held `/private/var/…`: the same folder.
+- **Findings marked as failure.** `specship_lint` returned its report 25 times
+  as a failed call, because the report held findings.
+- **Results too large.** Gemini CLI saves an MCP result of one text part
+  longer than 40,000 characters to a file and shows the model its first 8,000
+  and last 32,000 characters. Its `read_file` description tells Gemini 3
+  models to read "surgical" line ranges, so the model pages through that
+  file. `specship_read` allowed 400 KB in one part.
+- **Shell commands with no redirect.** `ls` and `npx specship …` had no
+  deny rule naming a tool.
+- **A policy that goes stale.** The deny rules are written by
+  `specship install`. Upgrading the package does not rewrite them.
+- **Tools that are not listed.** In a project of fewer than 500 files, the
+  tool list kept the code-graph core and the god tools and dropped 12 others:
+  `specship_read`, `specship_edit`, `specship_steps`, `specship_lint`,
+  `specship_start`, `specship_ready`, `specship_postcheck`,
+  `specship_cli_run`, `specship_help`, `specship_work`, `specship_sync` and
+  `specship_files`. The commands tell the model to call them, and the deny
+  messages name them. A model that is not shown a tool uses the shell.
+
+Non-goals:
+
+- **No fewer tools.** No tool is hidden here; REQ-TOOLFIT-007 restores tools that were hidden by mistake.
+- **No change to Gemini CLI's own tools.** `read_file` keeps its behaviour;
+  SpecShip's results are shaped so the model has no reason to page.
+- **No new approvals or auto-approvals.**
+
+Test plan: one named test per acceptance criterion in
+`__tests__/tool-fit.test.ts`, calling the tools through their handlers in a
+temporary project.
+
+<!-- id: REQ-TOOLFIT-001 -->
+## A tool MUST accept the argument names a model sends for the same input
+
+## Intent
+- actor: the model calling a SpecShip tool
+- trigger: a call whose input is right and whose argument name is not the one in the schema
+- outcome: the call runs as if the schema's name had been used, so the model does not retry or go to the shell
+- out of scope: inputs of the wrong type; arguments the tool has no input for
+
+## Rules
+- R1: Before a tool runs, each argument name in the alias table is replaced by the schema's name, unless the schema's name is already present. The table holds: for `specship_explore` and `specship_search`, `terms`, `term`, `symbols`, `names`, `question` and `q` become `query`; for `specship_read`, `paths`, `path`, `file` and `file_path` become `files`; for `specship_lint`, `path`, `files`, `file` and `spec` become `paths`; for `specship_ready` and `specship_postcheck`, `spec_id`, `spec`, `id`, `requirement` and `req` become `specId`; for `specship_spec`, `specId` and `id` become `spec_id`; for `specship_cli_run`, `options`, `arguments`, `argv`, `subcommandArgs`, `subcommand_args`, `subArgs`, `params` and `parameters` become `args`; for every tool, `project_path` becomes `projectPath`.
+- R2: A list given where `query` takes text is joined with 1 space. A string given where `files`, `paths` or `args` takes a list becomes a list of 1 entry.
+- R3: `specship_cli_run` splits a `command` that holds spaces into the command and leading arguments, drops a leading `specship`, and takes the command from the first of `args` when `command` is absent.
+- R4: `specship_cli_run` with the command `help` returns what `specship_help` returns for the first argument.
+- R6: `specship_edit` takes 1 edit given at the top level as `{path, content}`, and in an edit takes `file`, `file_path`, `filePath` or `filename` for `path`, and `newContent`, `new_content`, `fileContent`, `file_content`, `Content` or `text` for `content`. An edit that gives new text and no text to replace, for a file that does not exist, creates the file with that text; for a file that exists it is refused.
+- R5: A call that is still refused after R1 to R4 and R6 returns `isError: true` and a message that names the tool and shows 1 example call.
+
+## Data
+- arguments: object; 0..20 keys; the tool call's input as the model sent it
+- toolName: string; 10..64 characters; a served SpecShip tool, `specship_x` at the shortest
+
+## Examples
+- E1 (R1, R2): given `specship_explore` called with `{terms: ["loyalty", "points"]}`; when it runs; then the query is "loyalty points" and `isError` is absent; with both `query: "a"` and `terms: ["b"]` the query is "a"
+- E2 (R1, R2): given `specship_read` called with `{paths: ["a.txt"]}` and again with `{path: "a.txt"}`; when it runs; then both return the 2 lines of `a.txt`
+- E3 (R1, R3): given `specship_cli_run` called with `{command: "properties ledger", options: ["REQ-T-001"]}`, with `{args: ["properties", "ledger", "REQ-T-001"]}` and with `{command: "specship properties", args: ["ledger", "REQ-T-001"]}`; when decided; then each runs `properties ledger REQ-T-001`
+- E4 (R4): given `specship_cli_run` called with `{command: "help", args: []}`; when it runs; then the result equals the result of `specship_help {}` and `isError` is absent
+- E6 (R6): given `specship_edit` called with `{path: "n.txt", fileContent: "x"}` and with `{edits: [{file: "m.txt", newContent: "y"}]}`; when it runs; then `n.txt` holds "x", `m.txt` holds "y", `{edits: [{file: "k.txt", newText: "z"}]}` creates `k.txt` holding "z" and the same call again is refused since `k.txt` exists, and an edit with no path is refused with a message holding `{path: "specs/x.md"`
+- E5 (R5): given `specship_cli_run` called with `{}`; when it runs; then `isError` is true and the message holds `specship_cli_run {command: "properties"`; the call is refused. A `toolName` of 10 characters and one of 64 characters with an input of 20 unknown keys are passed through unchanged, and an input of 0 keys is returned as 0 keys
+
+implementations:
+  - src/mcp/tool-fit.ts:normalizeToolArgs
+  - src/mcp/cli-tools.ts:handleCliTool
+
+verifies:
+  - __tests__/tool-fit.test.ts:reqToolfit001A1
+  - __tests__/tool-fit.test.ts:reqToolfit001A2
+  - __tests__/tool-fit.test.ts:reqToolfit001A3
+  - __tests__/tool-fit.test.ts:reqToolfit001A4
+  - __tests__/tool-fit.test.ts:reqToolfit001A5
+
+## Properties
+<!-- id: REQ-TOOLFIT-001.P1 -->
+- For every tool in the alias table and every input, normalising twice gives what normalising once gives, an argument already under the schema's name keeps its value, a list for `query` is joined with 1 space and a string for `files`, `paths` or `args` becomes a list of 1 entry; a `specship_cli_run` command with spaces is split, `help` and a missing command are handled as the rules say, and a `specship_edit` given at the top level becomes 1 edit.
+  kind: idempotence
+  target: src/mcp/tool-fit.ts:normalizeToolArgs
+  inputs: toolName from the 8 tools in the alias table; arguments as an object of 0..20 keys drawn from the alias names, the schema names and random names, with string or string-list values
+  oracle: deepEqual(normalize(normalize(x)), normalize(x)), and for each schema name k present in x, normalize(x)[k] holds x[k]'s text
+  covers: A1, A2, A3, A4, A5
+
+## Acceptance
+<!-- id: REQ-TOOLFIT-001.A1 -->
+- `specship_explore {terms: ["loyalty", "points"]}` normalises to the query "loyalty points"; `{query: "a", terms: ["b"]}` keeps the query "a"; `{project_path: "x"}` becomes `projectPath: "x"` for any tool (rules: R1, R2)
+<!-- id: REQ-TOOLFIT-001.A2 -->
+- `specship_read` returns the 2 lines of `a.txt` for `{paths: ["a.txt"]}`, for `{path: "a.txt"}` and for `{files: ["a.txt"]}`; an input of 0 keys and an input of 20 unknown keys are returned unchanged for a `toolName` of 10 characters and of 64 characters (rules: R1, R2)
+<!-- id: REQ-TOOLFIT-001.A3 -->
+- `specship_cli_run` runs `properties ledger REQ-T-001` for each of the 3 call shapes in E3 and for `{command: "properties", subcommandArgs: ["ledger", "REQ-T-001"]}`, and `{command: "help", args: []}` returns the same text as `specship_help {}` with `isError` absent (rules: R3, R4)
+<!-- id: REQ-TOOLFIT-001.A4 -->
+- `specship_cli_run {}` is refused: it returns `isError: true` and a message holding `specship_cli_run {command: "properties"` (rules: R5)
+<!-- id: REQ-TOOLFIT-001.A5 -->
+- `specship_edit {path: "n.txt", fileContent: "x"}` writes "x" to `n.txt` and `{edits: [{file: "m.txt", newContent: "y"}]}` writes "y" to `m.txt`; `{edits: [{file: "k.txt", newText: "z"}]}` creates `k.txt` holding "z" and is refused with `isError: true` when `k.txt` exists; an edit with no path is refused with `isError: true` and a message holding `{path: "specs/x.md"` (rules: R6)
+
+<!-- id: REQ-TOOLFIT-002 -->
+## A project path MUST be compared by the folder it names, not by how it is written
+
+## Intent
+- actor: the model passing `projectPath` to a SpecShip tool
+- trigger: a `projectPath` that names the served project through a symbolic link, a short name or a different spelling
+- outcome: the call runs in the project; only a folder that is really outside it is refused
+- out of scope: opening a second project; paths that do not exist
+
+## Rules
+- R1: `projectPath` and the served project are both resolved to their real paths before they are compared.
+- R2: A `projectPath` whose real path is the project or a folder under it is accepted, and the call runs in that real folder.
+- R3: A `projectPath` whose real path is outside the project is refused with `isError: true` and a message that holds "outside the project".
+
+## Data
+- projectPath: string; 1..4096 characters; absolute or relative to the served project
+
+## Examples
+- E1 (R1, R2): given a project at `<tmp>/real` and a symbolic link `<tmp>/link` to it; when `specship_work` is called with `projectPath: "<tmp>/link"`; then `isError` is absent; a relative `projectPath` of 1 character, ".", is accepted too
+- E2 (R3): given the same project and a second folder `<tmp>/other`; when `specship_work` is called with `projectPath: "<tmp>/other"`; then `isError` is true and the message holds "outside the project"; a path of 4096 characters that does not exist is refused as well
+
+implementations:
+  - src/mcp/cli-tools.ts:projectFolder
+
+verifies:
+  - __tests__/tool-fit.test.ts:reqToolfit002A1
+  - __tests__/tool-fit.test.ts:reqToolfit002A2
+
+properties: none — two fixed folder layouts decide it; the examples pin the link, the relative path and the outside folder
+
+## Acceptance
+<!-- id: REQ-TOOLFIT-002.A1 -->
+- With a symbolic link to the project, `specship_work {projectPath: "<the link>"}` returns with `isError` absent, and so does `projectPath: "."`, a path of 1 character (rules: R1, R2)
+<!-- id: REQ-TOOLFIT-002.A2 -->
+- `specship_work` with the `projectPath` of a folder beside the project returns `isError: true` and a message holding "outside the project"; a `projectPath` of 4096 characters that does not exist returns `isError: true` (rules: R3)
+
+<!-- id: REQ-TOOLFIT-003 -->
+## A report with findings MUST be a result, and results MUST be compact
+
+## Intent
+- actor: the model reading the result of `specship_lint`, `specship_ready`, `specship_postcheck`, `specship_check`, `specship_coverage`, `specship_verify` or `specship_help`
+- trigger: a command that ran and printed its report, whatever its exit code
+- outcome: the model reads the report in the result itself, in one piece, and is not told the tool failed
+- out of scope: what the reports say; the CLI's own output and exit codes
+
+## Rules
+- R1: When one of the 6 report tools runs its command and the command prints a JSON report, the result has `isError` absent whatever the exit code, and the result holds the exit code.
+- R2: A command that prints no JSON report and exits with a code other than 0 returns `isError: true`.
+- R3: A JSON result is written with no indentation.
+- R4: `specship_ready` returns the readiness plan as the text `specship ready` prints, with a first line `READY=yes` or `READY=no`.
+- R5: `specship_help` with no command returns 1 line per command, and its result is at most 12000 characters.
+- R6: `specship_edit` reports a file it created in 1 line with the file's line count, and does not return the file's content.
+
+## Data
+- exitCode: integer; 0..255; the command's exit code
+- report: string; 0..36000 characters; what the command printed
+
+## Examples
+- E1 (R1, R3): given a spec with 1 lint error; when `specship_lint` is called on it; then `isError` is absent, the result holds `"exitCode":1` and holds 0 line breaks followed by 2 spaces; a command that exits with 0 holds `"exitCode":0`
+- E2 (R1, R2): given `specship_lint` called on a path that does not exist; when it runs; then `isError` is absent and the report holds `lint_path_not_found`; a command that prints a report of 0 characters and exits with 255 is refused as failed, with `isError: true`
+- E3 (R4): given a requirement that is not ready; when `specship_ready` is called; then the first line is `READY=no` and `isError` is absent
+- E5 (R6): given `specship_edit` creating `new.txt` with 300 lines; when it runs; then the result is at most 400 characters and holds "created, 300 lines"
+- E4 (R5): given the served CLI; when `specship_help {}` is called; then the result is at most 12000 characters, holds the line for `properties`, and each line holds 1 command; a report of 36000 characters from another tool is returned whole
+
+implementations:
+  - src/mcp/cli-tools.ts:cliResult
+  - src/mcp/cli-tools.ts:cliHelp
+
+verifies:
+  - __tests__/tool-fit.test.ts:reqToolfit003A1
+  - __tests__/tool-fit.test.ts:reqToolfit003A2
+  - __tests__/tool-fit.test.ts:reqToolfit003A3
+  - __tests__/tool-fit.test.ts:reqToolfit003A4
+
+properties: none — three fixed report shapes and one list; the examples pin each exit code and the size
+
+## Acceptance
+<!-- id: REQ-TOOLFIT-003.A1 -->
+- `specship_lint` on a spec with 1 error returns `isError` absent and a result that holds `"exitCode":1` and no indented line; on a clean spec it holds `"exitCode":0`; on a path that does not exist the report holds `lint_path_not_found` with `isError` absent; a report of 0 characters with exit code 255 is refused as failed, with `isError: true` (rules: R1, R2, R3)
+<!-- id: REQ-TOOLFIT-003.A2 -->
+- `specship_ready` for a requirement that is not ready returns `isError` absent and a first line `READY=no` (rules: R4)
+<!-- id: REQ-TOOLFIT-003.A3 -->
+- `specship_help {}` returns at most 12000 characters, 1 command per line, including the line for `properties`; a report of 36000 characters is returned whole (rules: R5)
+<!-- id: REQ-TOOLFIT-003.A4 -->
+- `specship_edit` creating a file of 300 lines returns at most 400 characters holding "created, 300 lines" (rules: R6)
+
+<!-- id: REQ-TOOLFIT-004 -->
+## A result MUST fit what the host shows the model in one piece
+
+Gemini CLI 0.74.1 cuts an MCP result of one text part above 40,000 characters,
+and caps a result of several parts at 65,536 bytes in all. A result under both
+limits reaches the model whole.
+
+## Intent
+- actor: the model reading files with `specship_read`, or reading any SpecShip result
+- trigger: a result larger than the host passes on whole
+- outcome: every result reaches the model complete; a file too large for one result comes back in the fewest calls, each one full, with the exact call that continues it
+- out of scope: the host's own tools; raising the host's limits
+
+## Rules
+- R1: `specship_read` returns 1 text part per file read, and the parts total at most 57344 bytes.
+- R2: A file that does not fit in what is left of that total is returned up to the last whole line that fits, followed by the `specship_read` call that reads on from the next line. When 0 lines fit and the result already holds a file, the file is listed under "not read" with the call that reads it.
+- R3: A result of 1 part that is longer than 36000 characters is split at a line break into 2 parts.
+- R4: Every other tool's result of 1 part longer than 36000 characters keeps its first 6000 and its last 30000 characters, with 1 line between them that says how many characters were cut.
+- R5: A `specship_read` call that reads 0 files returns `isError: true`.
+
+## Data
+- files: list of paths; 1..30 entries; each inside the project
+- fileSize: integer; 0..20000000 bytes; one file's size
+
+## Examples
+- E1 (R1): given 3 files of 10000 bytes each; when read in 1 call; then the result has 3 parts, 1 per file, and totals at most 57344 bytes; a batch of 30 files of 100 bytes each returns 30 parts
+- E2 (R2): given 1 file of 120000 bytes in lines of 100 bytes; when read; then the result totals at most 57344 bytes, ends with a call holding `start_line`, and reading on with that call 2 more times returns every line exactly once; a file of 20000000 bytes is cut the same way
+- E3 (R2): given a file of 50000 bytes followed by a file of 30000 bytes; when read in 1 call; then the first is whole, and the second is cut with a call that reads on, or listed under "not read" with its call
+- E4 (R3): given 1 file of 45000 characters; when read; then the result has 2 parts, each at most 36000 characters, and joining them gives every line once
+- E5 (R4): given a command that prints 50000 characters; when its result is shaped; then the result is at most 36200 characters, starts with the first 6000 characters, ends with the last 30000 and holds a line with 14000; a result of exactly 36000 characters is unchanged
+- E6 (R5): given 1 path that does not exist; when read; then the call is refused with `isError: true`; a file of 0 bytes is read as 1 part with `isError` absent
+
+implementations:
+  - src/mcp/batch-tools.ts:readBatch
+  - src/mcp/tool-fit.ts:fitResult
+
+verifies:
+  - __tests__/tool-fit.test.ts:reqToolfit004A1
+  - __tests__/tool-fit.test.ts:reqToolfit004A2
+  - __tests__/tool-fit.test.ts:reqToolfit004A3
+  - __tests__/tool-fit.test.ts:reqToolfit004A4
+
+## Properties
+<!-- id: REQ-TOOLFIT-004.P1 -->
+- For every file, following each continuation call that `specship_read` returns yields every line exactly once and in order; each result has 1 part per file read, totals at most 57344 bytes, holds no single part above 36000 characters when it has 1 file, and a `specship_read` call that reads 0 files returns `isError: true`.
+  kind: round-trip
+  target: src/mcp/batch-tools.ts:readBatch
+  inputs: files as 1 path; fileSize as a file of 0..300 lines, each line 0..2000 characters, generated at random
+  oracle: the lines collected over the calls equal the file's lines, and every result's parts total <= 57344 bytes
+  covers: A1, A2, A3, A4
+<!-- id: REQ-TOOLFIT-004.P2 -->
+- For every result of 1 part, the shaped result is at most 36200 characters, keeps the first 6000 and the last 30000 characters of a longer input around a line counting what was cut, and equals the input when the input is at most 36000 characters.
+  kind: invariant
+  target: src/mcp/tool-fit.ts:fitResult
+  inputs: fileSize as the length of a 1-part result, 0..120000 characters, generated at random
+  oracle: out.length <= 36200, and out === input when input.length <= 36000, else out.startsWith(input.slice(0, 6000)) && out.endsWith(input.slice(-30000))
+  covers: A4
+
+## Acceptance
+<!-- id: REQ-TOOLFIT-004.A1 -->
+- Reading 3 files of 10000 bytes returns 3 parts totalling at most 57344 bytes; reading 30 files of 100 bytes returns 30 parts; a file of 0 bytes is 1 part with `isError` absent (rules: R1)
+<!-- id: REQ-TOOLFIT-004.A2 -->
+- Reading 1 file of 120000 bytes returns at most 57344 bytes and a continuation call with `start_line`; following the calls returns each of its 1200 lines exactly once; a file of 50000 bytes followed by one of 30000 bytes returns the first whole and a call for the rest of the second (rules: R2)
+<!-- id: REQ-TOOLFIT-004.A3 -->
+- Reading 1 file of 45000 characters returns 2 parts of at most 36000 characters each (rules: R3)
+<!-- id: REQ-TOOLFIT-004.A4 -->
+- A result of 50000 characters is shaped to at most 36200 characters that start with its first 6000, end with its last 30000 and hold a line with 14000; a result of exactly 36000 characters is unchanged; reading 1 path that does not exist is refused with `isError: true` (rules: R4, R5)
+
+<!-- id: REQ-TOOLFIT-005 -->
+## Shell commands that read, list or search files MUST be answered with the tool to call
+
+## Intent
+- actor: the model about to run a shell command to look at the project
+- trigger: a shell command that lists a folder, prints a file or searches text, or that runs `specship` through `npx`
+- outcome: the command is denied before the developer is asked, with the tool call that does the same, so the developer is asked only about spec and code decisions
+- out of scope: commands that build, test or run code, which SHELL-DOC covers; commands with no SpecShip tool
+
+## Rules
+- R1: The redirect table names `specship_files` for `ls`, `dir`, `tree`, `find`, `Get-ChildItem` and `gci`.
+- R2: The redirect table names `specship_read` for `cat`, `type`, `head`, `tail`, `more`, `less`, `Get-Content` and `gc`.
+- R3: The redirect table names `specship_god_git_raw` for `grep`, `rg`, `findstr`, `Select-String` and `sls`.
+- R4: A shell line that starts with `npx`, an optional `--no-install`, `--yes` or `-y`, and then `specship` is decided as the same line starting at `specship`.
+- R5: `specship_files` is listed for a small model, since a deny message names it.
+- R6: Both instruction variants tell the model that after a tool refuses a call it corrects the call and calls the tool again, and does not use the shell.
+
+## Data
+- command: string; 1..8000 characters; the shell line as the model wrote it
+
+## Examples
+- E1 (R1, R2, R3): given the Gemini policy rendered from the table; when `ls -la`, `cat src/a.ts`, `Get-Content src\a.ts` and `grep -rn foo src` are matched; then each is denied and the messages name `specship_files`, `specship_read`, `specship_read` and `specship_god_git_raw`; `lsof -i` keeps its own message and `catalog` is not matched
+- E2 (R4): given the guard deciding `npx specship properties ledger REQ-T-001 --write`; when decided; then it is denied with a message holding `specship_cli_run {command: "properties", args: ["ledger", "REQ-T-001", "--write"]}`; `npx --no-install specship lint specs` names `specship_lint`; a command of 1 character, `l`, and a command of 8000 characters starting with `echo` are not redirected
+- E3 (R5, R6): given the tool list for a small model; when listed; then it holds `specship_files`; both instruction variants hold "call the tool again"
+
+implementations:
+  - src/mcp/shell-redirects.ts:SHELL_REDIRECTS
+  - src/guard/guardrails.ts:decideShell
+  - src/mcp/tools.ts:applyLiteTierTrim
+
+verifies:
+  - __tests__/tool-fit.test.ts:reqToolfit005A1
+  - __tests__/tool-fit.test.ts:reqToolfit005A2
+  - __tests__/tool-fit.test.ts:reqToolfit005A3
+
+properties: none — a routing table; the examples pin each command family, the near-miss names and the npx forms
+
+## Acceptance
+<!-- id: REQ-TOOLFIT-005.A1 -->
+- The rendered policy denies `ls -la`, `dir`, `cat src/a.ts`, `Get-Content src\a.ts`, `tail -n 5 a.log`, `grep -rn foo src` and `Select-String foo a.ts`, each with a message naming the tool in R1 to R3; `lsof -i` is answered with `specship_god_port_info` and `catalog` matches 0 rules (rules: R1, R2, R3)
+<!-- id: REQ-TOOLFIT-005.A2 -->
+- The guard denies `npx specship properties ledger REQ-T-001 --write` with a message holding `specship_cli_run {command: "properties", args: ["ledger", "REQ-T-001", "--write"]}`, and `npx --no-install specship lint specs` with a message holding `specship_lint`; `l` and a command of 8000 characters starting with `echo` get no redirect (rules: R4)
+<!-- id: REQ-TOOLFIT-005.A3 -->
+- The tool list for a small model holds `specship_files`, and both instruction variants hold "call the tool again" (rules: R5, R6)
+
+<!-- id: REQ-TOOLFIT-006 -->
+## The installed policy MUST follow the installed version
+
+## Intent
+- actor: a developer who upgraded the SpecShip package and did not run `specship install` again
+- trigger: the MCP server starting while `~/.gemini/policies/specship.toml` holds rules from an earlier version
+- outcome: the policy file holds the current rules, so new tools are allowed and new redirects apply without a reinstall
+- out of scope: creating a policy that was never installed; a policy file the developer wrote; the administrator policy
+
+## Rules
+- R1: When the server starts and the policy file exists, starts with SpecShip's header line and differs from the current rules, the file is rewritten with the current rules.
+- R2: When the file does not exist, nothing is written: `--no-trust` and a host with no policy stay as they are.
+- R3: When the file does not start with SpecShip's header line, it is left unchanged.
+- R4: A failure to read or write the file never stops the server from starting.
+
+## Data
+- none — the input is the policy file's text and the current rules
+
+## Examples
+- E1 (R1): given a home folder whose policy file holds the header line and 1 old rule; when the refresh runs; then the file equals the current rules and the result is "updated"; running it again gives "unchanged"
+- E2 (R2, R3): given a home folder with no policy file; when the refresh runs; then no file exists and the result is "absent"; given a file with other content, it is unchanged and the result is "kept"
+- E3 (R4): given a policy path that is a folder; when the refresh runs; then it returns "failed" and throws nothing
+
+implementations:
+  - src/installer/targets/gemini.ts:refreshGeminiPolicy
+  - src/mcp/index.ts:MCPServer
+
+verifies:
+  - __tests__/tool-fit.test.ts:reqToolfit006A1
+  - __tests__/tool-fit.test.ts:reqToolfit006A2
+
+properties: none — four fixed file states; the examples pin each one
+
+## Acceptance
+<!-- id: REQ-TOOLFIT-006.A1 -->
+- A policy file holding the header line and 1 old rule is rewritten to the current rules with the result "updated", and a second run returns "unchanged" (rules: R1)
+<!-- id: REQ-TOOLFIT-006.A2 -->
+- With no policy file the result is "absent" and 0 files are written; a file with other content is byte-for-byte unchanged with the result "kept"; a policy path that is a folder gives "failed" and no exception (rules: R2, R3, R4)
+
+<!-- id: REQ-TOOLFIT-007 -->
+## The tools the commands name MUST be listed in every project
+
+## Intent
+- actor: the model working in a small project, such as a new service or a single microservice
+- trigger: the host lists SpecShip's tools after a project of fewer than 500 files is opened
+- outcome: every tool that a SpecShip command or a deny message tells the model to call is in the list
+- out of scope: the code-graph tools hidden in a small project (`specship_callers`, `specship_callees`, `specship_impact`, `specship_health`); the integration tools that need an opt-in
+
+## Rules
+- R1: The tool list of a project of fewer than 500 files holds every CLI tool, the 3 batch tools and `specship_files`.
+- R2: The same tools are listed for a small model.
+- R3: A project of fewer than 500 files still hides `specship_callers`, `specship_callees`, `specship_impact` and `specship_health`.
+
+## Data
+- none — the input is the list of served tools; the project's file count only selects which trim runs
+
+## Examples
+- E1 (R1, R3): given a project of 1 file; when the tools are listed; then the list holds `specship_read`, `specship_edit`, `specship_steps`, `specship_lint`, `specship_start`, `specship_ready`, `specship_postcheck`, `specship_cli_run`, `specship_help`, `specship_work`, `specship_sync` and `specship_files`, and does not hold `specship_callers`; a project of 499 files is trimmed by the same rule
+- E2 (R2): given the same project and the model `gemini-2.5-flash`; when the tools are listed; then the list holds the same 12 tools
+
+implementations:
+  - src/mcp/tools.ts:ALWAYS_LISTED_TOOLS
+
+verifies:
+  - __tests__/tool-fit.test.ts:reqToolfit007A1
+
+properties: none — a fixed set of names; the example pins all 12 and the tools that stay hidden
+
+## Acceptance
+<!-- id: REQ-TOOLFIT-007.A1 -->
+- In a project of 1 file the tool list holds each of the 12 tools named in E1 and omits `specship_callers`, `specship_callees`, `specship_impact` and `specship_health`, with no model set and with the model `gemini-2.5-flash`; the set that is always listed does not depend on the file count, so 499 files give the same result (rules: R1, R2, R3)

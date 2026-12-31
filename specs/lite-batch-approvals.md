@@ -36,7 +36,8 @@ Owner decisions (2026-12-29):
   before Gemini asks, with a message naming the batch tool. A denial costs
   no prompt.
 - **Default limits.**
-  - A read batch is up to 30 files and 400 KB in total, with whole files
+  - A read batch is up to 30 files and 56 KB in one result (REQ-TOOLFIT-004:
+    what Gemini CLI passes to the model whole), with whole files
     up to 2,000 lines each.
   - An edit batch is up to 30 files.
   - A step batch is up to 15 steps.
@@ -74,9 +75,10 @@ with line numbers, in the order given.
 - **Whole files.** A file without a range is returned whole, up to 2,000
   lines. A longer file returns its first 2,000 lines and says how to ask
   for the rest.
-- **Limits.** A batch holds at most 30 files. The response is at most
-  400 KB, and once that budget is spent the remaining files are listed as
-  not read, with the reason.
+- **Limits.** A batch holds at most 30 files. One result is at most 56 KB
+  (REQ-TOOLFIT-004). Once that is spent, the file being read is cut at a
+  whole line, and the result ends with the one `specship_read` call that
+  reads the rest of it and every file not yet read.
 - **Paths.** A path MUST resolve inside the project root. A path outside
   it, and a credential file (guard G12), are refused for that entry only;
   the rest of the batch is still read.
@@ -97,11 +99,11 @@ verifies:
 
 ## Acceptance
 <!-- id: REQ-BATCH-001.A1 -->
-- Three files of 50, 1,200 and 2,500 lines are read in one call. The first two come back whole with line numbers. The third comes back as lines 1–2,000 with a note naming `start_line: 2001`.
+- Three files of 50, 1,200 and 2,500 lines are read in one call. The first two come back whole with line numbers. The third comes back as lines 1–2,000, and the result ends with the call that reads on from `"start_line":2001`.
 <!-- id: REQ-BATCH-001.A2 -->
 - A batch of 31 files is refused as a whole, with a message giving the 30-file limit, and no file is read.
 <!-- id: REQ-BATCH-001.A3 -->
-- In a batch whose files total more than 400 KB, the response stays at or under 400 KB, and every file not returned is listed by path as "not read: over the batch budget".
+- In a batch of 8 files of 64 KB each, the result stays at or under 56 KB, the first file is cut at a whole line, and the result ends with one `specship_read` call that names the next line of the first file and each of the 7 files not yet read.
 <!-- id: REQ-BATCH-001.A4 -->
 - In one batch, `../outside.txt`, `~/.specship/jira.json`, a missing file and a binary file are each reported as refused or unreadable with the reason, and the batch's readable files are still returned.
 
@@ -127,7 +129,8 @@ fails partway, the files already written are restored. A source file
 outside the build plan is recorded as scope expansion, exactly as after a
 `replace` (G6).
 
-The result is a unified diff for each changed file. Edits to the same file
+The result is a unified diff for each changed file; a file the call created
+is reported in one line with its line count (REQ-TOOLFIT-003). Edits to the same file
 apply in the order given. A batch holds edits to at most 30 distinct files.
 
 properties: none — validate-then-write over named files; the all-or-none rule is pinned by examples of each failure

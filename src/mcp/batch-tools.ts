@@ -19,10 +19,12 @@ import { decideRead, decideWrite, insideProject, recordEdit, WRITE_CONNECTOR_TOO
 import { guardAllowGlobs } from '../guard/hook';
 import { activeBypass, patchWorkState, readWorkState } from '../guard/work-state';
 import { lineDiff } from '../reflect/apply';
+import { READ_CALL_BYTES, RESULT_MAX_CHARS, normalizeToolArgs, splitAtLines } from './tool-fit';
 
 export const READ_MAX_FILES = 30;
 export const READ_MAX_LINES = 2_000;
-export const READ_MAX_BYTES = 400 * 1024;
+/** One call's result, over all its parts: what the host passes to the model whole (REQ-TOOLFIT-004). */
+export const READ_MAX_BYTES = READ_CALL_BYTES;
 export const EDIT_MAX_FILES = 30;
 export const STEPS_MAX = 15;
 /** Each step's output is cut to its tail so the whole result stays readable. */
@@ -38,8 +40,8 @@ export const BATCH_TOOL_DEFINITIONS: ToolDefinition[] = [
     name: 'specship_read',
     description:
       'Read many files in ONE call (one approval): every file the step needs, whole, with line numbers. ' +
-      `Up to ${READ_MAX_FILES} files, ${READ_MAX_LINES} lines each, ${READ_MAX_BYTES / 1024} KB in all. ` +
-      'Use it instead of reading files one at a time. Give start_line/end_line only for a file longer than 2,000 lines.',
+      `Up to ${READ_MAX_FILES} files and ${READ_MAX_BYTES / 1024} KB a call; when that is full, the result ends with the one call that reads the rest. ` +
+      'Use it instead of reading files one at a time or a few lines at a time. Leave start_line/end_line out to get the whole file.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -103,17 +105,27 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 // ---------------------------------------------------------------------------
 
 export function readBatch(projectRoot: string, files: unknown, env: NodeJS.ProcessEnv = process.env): ToolResult {
-  if (!Array.isArray(files) || files.length === 0) return fail('specship_read needs files: [{path, start_line?, end_line?}].');
+  if (typeof files === 'string') files = [files];
+  if (!Array.isArray(files) || files.length === 0) {
+    return fail('specship_read needs files. Example: specship_read {files: [{path: "src/a.ts"}, {path: "src/b.ts"}]}.');
+  }
   if (files.length > READ_MAX_FILES) {
     return fail(`specship_read takes at most ${READ_MAX_FILES} files per call; this batch has ${files.length}. Split it into two calls.`);
   }
   const creds = credentialFilePaths(env);
   const parts: string[] = [];
   const problems: string[] = [];
+  /** Files left for the next call, as the entries to pass. */
+  const next: Array<{ path: string; start_line?: number; end_line?: number }> = [];
+  // Room kept for the closing notes: a line per file that could be refused or left for the next call.
+  const noteReserve = 300 + (files as unknown[]).reduce<number>((n, f) => {
+    const name = typeof f === 'string' ? f : isObj(f) && typeof f.path === 'string' ? f.path : '';
+    return n + Buffer.byteLength(name, 'utf-8') + 80;
+  }, 0);
   let used = 0;
   for (const raw of files) {
     const entry = typeof raw === 'string' ? { path: raw } : isObj(raw) ? raw : {};
-    const p = typeof entry.path === 'string' ? entry.path : '';
+    const p = typeof entry.path === 'string' ? entry.path : typeof entry.file_path === 'string' ? entry.file_path : '';
     if (!p) {
       problems.push(`(an entry): refused — no path`);
       continue;
@@ -144,28 +156,61 @@ export function readBatch(projectRoot: string, files: unknown, env: NodeJS.Proce
     const lines = buf.toString('utf-8').split('\n');
     if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
     const start = Math.max(1, Number.isInteger(entry.start_line) ? (entry.start_line as number) : 1);
-    const wantEnd = Number.isInteger(entry.end_line) ? (entry.end_line as number) : lines.length;
-    const end = Math.min(lines.length, wantEnd, start + READ_MAX_LINES - 1);
-    const width = String(end).length;
-    const body = lines.slice(start - 1, end).map((l, i) => `${String(start + i).padStart(width)}\t${l}`).join('\n');
+    const wantEnd = Math.min(lines.length, Number.isInteger(entry.end_line) ? (entry.end_line as number) : lines.length);
+    const more = (from: number): { path: string; start_line: number; end_line?: number } =>
+      ({ path: rel, start_line: from, ...(wantEnd < lines.length ? { end_line: wantEnd } : {}) });
+    // What is left of this call's size, less room for the heading and the read-on line (REQ-TOOLFIT-004).
+    const room = READ_CALL_BYTES - noteReserve - used - 400;
+    const width = String(Math.min(wantEnd, start + READ_MAX_LINES - 1)).length;
+    const numbered: string[] = [];
+    let size = 0;
+    let end = start - 1;
+    for (let n = start; n <= wantEnd && n < start + READ_MAX_LINES; n++) {
+      const line = `${String(n).padStart(width)}\t${lines[n - 1]}`;
+      const bytes = Buffer.byteLength(line, 'utf-8') + 1;
+      if (size + bytes > room) break;
+      numbered.push(line);
+      size += bytes;
+      end = n;
+    }
+    if (end < start && start <= wantEnd) {
+      if (parts.length > 0) {
+        // Nothing of it fits beside what was read: the next call starts with it.
+        next.push(start === 1 && wantEnd === lines.length ? { path: rel } : more(start));
+        continue;
+      }
+      // One line longer than a whole call: return what fits of it rather than nothing.
+      const line = `${String(start).padStart(width)}\t${lines[start - 1]}`;
+      numbered.push(Buffer.from(line, 'utf-8').subarray(0, Math.max(0, room)).toString('utf-8'));
+      size = Buffer.byteLength(numbered[0]!, 'utf-8') + 1;
+      end = start;
+    }
     const whole = start === 1 && end === lines.length;
-    const head = `=== ${rel} (${whole ? `${lines.length} lines` : `lines ${start}–${end} of ${lines.length}`}) ===`;
+    const head = `=== ${rel} (${whole ? `${lines.length} lines` : `lines ${start}–${Math.max(end, start - 1)} of ${lines.length}`}) ===`;
     let tail = '';
-    if (end < Math.min(lines.length, wantEnd)) {
-      tail = `\n[cut at ${READ_MAX_LINES} lines: read on with {path: "${rel}", start_line: ${end + 1}}]`;
+    if (end < wantEnd) {
+      next.push(more(end + 1));
+      tail = `\n[${rel} continues at line ${end + 1}: the call that reads on is at the end of this result]`;
     }
-    const block = `${head}\n${body}${tail}`;
-    const size = Buffer.byteLength(block, 'utf-8') + 2;
-    if (used + size > READ_MAX_BYTES) {
-      problems.push(`${p}: not read: over the batch budget (${READ_MAX_BYTES / 1024} KB) — read it in another call`);
-      continue;
-    }
-    used += size;
+    const block = `${head}\n${numbered.join('\n')}${tail}`;
+    used += Buffer.byteLength(block, 'utf-8') + 1;
     parts.push(block);
   }
   const readCount = parts.length;
-  if (problems.length) parts.push(`=== not read ===\n${problems.join('\n')}`);
-  return readCount > 0 ? text(parts.join('\n\n')) : fail(parts.join('\n\n'));
+  // One part per file (REQ-TOOLFIT-004); a lone part above the host's one-part limit goes out as two.
+  const content = readCount === 1 && parts[0]!.length > RESULT_MAX_CHARS ? splitAtLines(parts[0]!, RESULT_MAX_CHARS) : [...parts];
+  const notes: string[] = [];
+  if (problems.length) notes.push(`=== not read ===\n${problems.join('\n')}`);
+  if (next.length) {
+    notes.push(
+      `=== more to read ===\nThis result is full (${READ_CALL_BYTES / 1024} KB a call). Read the rest with ONE call:\n` +
+        `specship_read ${JSON.stringify({ files: next })}`,
+    );
+  }
+  if (notes.length) content.push(notes.join('\n\n'));
+  const result: ToolResult = { content: content.map((t) => ({ type: 'text' as const, text: t })) };
+  if (readCount === 0) result.isError = true;
+  return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -188,7 +233,9 @@ function countOf(hay: string, needle: string): number {
 }
 
 export function editBatch(projectRoot: string, edits: unknown): ToolResult {
-  if (!Array.isArray(edits) || edits.length === 0) return fail('specship_edit needs edits: [{path, old_string, new_string} | {path, content}].');
+  if (!Array.isArray(edits) || edits.length === 0) {
+    return fail('specship_edit needs edits, each with a path. Example: specship_edit {edits: [{path: "specs/x.md", content: "the whole new file"}, {path: "src/a.ts", old_string: "old", new_string: "new"}]}.');
+  }
   const state = readWorkState(projectRoot);
   const ctx = { state: state.state, bypass: !!activeBypass(state), projectRoot, allowGlobs: guardAllowGlobs(projectRoot) };
   const files = new Map<string, PlannedFile>();
@@ -197,7 +244,7 @@ export function editBatch(projectRoot: string, edits: unknown): ToolResult {
   edits.forEach((raw, i) => {
     const n = i + 1;
     if (!isObj(raw) || typeof raw.path !== 'string' || !raw.path) {
-      errors.push(`edit ${n}: needs a path`);
+      errors.push(`edit ${n}: needs a path, e.g. {path: "specs/x.md", content: "…"}`);
       return;
     }
     const p = raw.path;
@@ -229,8 +276,13 @@ export function editBatch(projectRoot: string, edits: unknown): ToolResult {
       f.after = raw.content;
       return;
     }
+    // New text and nothing to replace, for a file that does not exist: the text is the file (REQ-TOOLFIT-001).
+    if (raw.old_string === undefined && typeof raw.new_string === 'string' && !f.existed && f.after === '') {
+      f.after = raw.new_string;
+      return;
+    }
     if (typeof raw.old_string !== 'string' || typeof raw.new_string !== 'string') {
-      errors.push(`edit ${n} (${rel}): needs old_string and new_string, or content`);
+      errors.push(`edit ${n} (${rel}): needs old_string and new_string, or content. Example: {path: "${rel}", content: "the whole file"}`);
       return;
     }
     const count = countOf(f.after, raw.old_string);
@@ -285,7 +337,12 @@ export function editBatch(projectRoot: string, edits: unknown): ToolResult {
   }
   if (grew) patchWorkState(projectRoot, { scopeExpansion: expansion });
 
-  const diffs = changed.map((f) => `--- ${f.existed ? `a/${f.rel}` : '/dev/null'}\n+++ b/${f.rel}\n${lineDiff(f.before, f.after)}`);
+  // A new file is what the caller just sent: echoing it back costs its size again on every later call (REQ-TOOLFIT-003).
+  const diffs = changed.map((f) =>
+    f.existed
+      ? `--- a/${f.rel}\n+++ b/${f.rel}\n${lineDiff(f.before, f.after)}`
+      : `--- /dev/null\n+++ b/${f.rel}\n(created, ${f.after.split('\n').length - (f.after.endsWith('\n') ? 1 : 0)} lines: the content you sent)`,
+  );
   const unchanged = files.size - changed.length;
   return text(
     `specship_edit wrote ${changed.length} file(s)${unchanged ? ` (${unchanged} unchanged)` : ''}.\n\n${diffs.join('\n\n')}`,
@@ -366,7 +423,7 @@ export async function handleBatchTool(
     case 'specship_read':
       return readBatch(projectRoot, args.files);
     case 'specship_edit':
-      return editBatch(projectRoot, args.edits);
+      return editBatch(projectRoot, normalizeToolArgs('specship_edit', args).edits);
     case 'specship_steps':
       return runSteps(args, known, run);
     default:

@@ -151,7 +151,9 @@ export const MAX_UNPACKED_BYTES = 5_200_000;
 // files) and two skill references in dist/skills/ and gemini-extension/skills/
 // (4 files); not packing the root commands/, agents/ and skills/ removes 16.
 // `npm pack --dry-run` of a clean build lists exactly 789 files.
-export const MAX_FILE_COUNT = 789;
+// Raised 789 → 791 (2026-12-31, TOOLFIT-DOC): dist/mcp/tool-fit.js and its .d.ts,
+// the argument-name and result-size module. A clean build lists exactly 791 files.
+export const MAX_FILE_COUNT = 791;
 
 /** REQ-SLIM-002.A4's own ceiling, independent of the ratchet above. */
 export const SLIM_A4_UNPACKED_CEILING = 7_000_000;

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
+import { ALWAYS_LISTED_TOOLS } from '../src/mcp/tools';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -34,7 +35,7 @@ const fts5Available = (() => {
 })();
 
 const SPEC_LAYER = ['specship_spec', 'specship_link_assert', 'specship_link_verify', 'specship_drifted'];
-const TRIMMED_CODE_GRAPH = ['specship_callers', 'specship_callees', 'specship_impact', 'specship_files', 'specship_health'];
+const TRIMMED_CODE_GRAPH = ['specship_callers', 'specship_callees', 'specship_impact', 'specship_health'];
 /** The pre-fix tiny-repo list (no integrations enabled). */
 const TODAY_TINY_LIST = ['specship_explore', 'specship_node', 'specship_search', 'specship_status'];
 
@@ -117,7 +118,8 @@ describe.skipIf(!fts5Available)('tiny-repo trim keeps the spec layer when specs 
     const { specCount, names } = await makeProject(false);
     expect(specCount).toBe(0);
     // The god tools survive every trim (REQ-SHELL-013).
-    expect(names().filter((n) => !n.startsWith('specship_god_'))).toEqual(TODAY_TINY_LIST);
+    // …and so do SpecShip's own commands, the batch tools and the file listing (REQ-TOOLFIT-007).
+    expect(names().filter((n) => !n.startsWith('specship_god_') && !ALWAYS_LISTED_TOOLS.has(n))).toEqual(TODAY_TINY_LIST);
     expect(names()).toContain('specship_god_mvn_run');
     for (const t of SPEC_LAYER) expect(names()).not.toContain(t);
     process.env.SPECSHIP_INTEGRATIONS = 'jira';

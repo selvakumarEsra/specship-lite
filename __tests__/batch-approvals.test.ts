@@ -82,7 +82,7 @@ async function reqBatch001A1(): Promise<void> {
   expect(r.text).toContain('=== src/c.ts (lines 1–2000 of 2500) ===');
   expect(r.text).toMatch(/^2000\tc 2000$/m);
   expect(r.text).not.toMatch(/\tc 2001$/m);
-  expect(r.text).toContain('start_line: 2001');
+  expect(r.text).toContain('specship_read {"files":[{"path":"src/c.ts","start_line":2001}]}');
   // Order follows the request.
   expect(r.text.indexOf('src/a.ts')).toBeLessThan(r.text.indexOf('src/b.ts'));
   const rest = await call('specship_read', { files: [{ path: 'src/c.ts', start_line: 2001 }] });
@@ -102,10 +102,15 @@ async function reqBatch001A3(): Promise<void> {
   const files = Array.from({ length: 8 }, (_, i) => `src/big${i}.ts`);
   for (const f of files) write(f, big.repeat(700)); // ~64 KB each, ~510 KB in all
   const r = await call('specship_read', { files: files.map((p) => ({ path: p })) });
-  expect(Buffer.byteLength(r.text, 'utf-8')).toBeLessThanOrEqual(READ_MAX_BYTES + 4096);
-  const notRead = files.filter((f) => !r.text.includes(`=== ${f} (`));
-  expect(notRead.length).toBeGreaterThan(0);
-  for (const f of notRead) expect(r.text).toContain(`${f}: not read: over the batch budget`);
+  expect(READ_MAX_BYTES).toBe(56 * 1024);
+  expect(Buffer.byteLength(r.text, 'utf-8')).toBeLessThanOrEqual(READ_MAX_BYTES);
+  expect(r.text).toMatch(/=== src\/big0\.ts \(lines 1–\d+ of 700\) ===/);
+  const next = /^specship_read (\{.*\})$/m.exec(r.text);
+  expect(next).not.toBeNull();
+  const rest = (JSON.parse(next![1]!) as { files: Array<{ path: string; start_line?: number }> }).files;
+  expect(rest.map((f) => f.path)).toEqual(files);
+  expect(rest[0]!.start_line).toBeGreaterThan(1);
+  for (const f of rest.slice(1)) expect(f.start_line).toBeUndefined();
 }
 
 async function reqBatch001A4(): Promise<void> {
@@ -439,7 +444,7 @@ function reqBatch006A2(): void {
 describe('REQ-BATCH-001: specship_read', () => {
   it('whole files, numbered, cut at 2,000 lines with a pointer (REQ-BATCH-001.A1)', reqBatch001A1);
   it('more than 30 files is refused whole (REQ-BATCH-001.A2)', reqBatch001A2);
-  it('the 400 KB budget holds and names what was not read (REQ-BATCH-001.A3)', reqBatch001A3);
+  it('one result holds 56 KB and ends with the call for the rest (REQ-BATCH-001.A3)', reqBatch001A3);
   it('outside, credential, missing and binary entries fail alone (REQ-BATCH-001.A4)', reqBatch001A4);
 });
 

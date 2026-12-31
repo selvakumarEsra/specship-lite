@@ -236,8 +236,14 @@ function gitSubcommandIndex(t: string[]): number {
 /** G8 / G9 / G12 on the agent's shell (REQ-GUARD-003). */
 export function decideShell(command: string, credentialFiles: readonly string[] = []): GuardDecision {
   for (const raw of splitShell(command)) {
-    const t = coreTokens(raw);
+    let t = coreTokens(raw);
     if (t.length === 0) continue;
+    // `npx specship …` is `specship …`: the same guards and the same tool (REQ-TOOLFIT-005).
+    if (path.basename(t[0]!) === 'npx') {
+      let i = 1;
+      while (t[i] === '--no-install' || t[i] === '--yes' || t[i] === '-y') i++;
+      if (t[i] === 'specship') t = t.slice(i);
+    }
     const head = path.basename(t[0]!);
     if (t.includes('--no-verify') || (head === 'git' && t.includes('-n') && t[gitSubcommandIndex(t)] === 'commit')) {
       return g9('`--no-verify` skips the git hooks (layer 3)');

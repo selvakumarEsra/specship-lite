@@ -71,7 +71,7 @@ describe('REQ-LOWMODEL-004.A4 — static (proxy) tools/list trims on the lite ti
       for (const core of ['specship_explore', 'specship_search', 'specship_node']) {
         expect(names).toContain(core);
       }
-      for (const trimmed of ['specship_callers', 'specship_callees', 'specship_impact', 'specship_files', 'specship_health']) {
+      for (const trimmed of ['specship_callers', 'specship_callees', 'specship_impact', 'specship_health']) {
         expect(names).not.toContain(trimmed);
       }
       // REQ-SURF-006.A2: status is the identity probe now — the lite trim keeps it.

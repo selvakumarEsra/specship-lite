@@ -33,6 +33,13 @@ export interface ShellRedirect {
 const NAME = '[A-Za-z0-9._/-]+';
 
 export const SHELL_REDIRECTS: readonly ShellRedirect[] = Object.freeze([
+  // ------------------------------------------------------------ looking at files (REQ-TOOLFIT-005)
+  { id: 'files-list', prefixes: ['ls', 'dir', 'tree', 'find', 'Get-ChildItem', 'gci'], tool: 'specship_files', shows: '',
+    hint: 'Call specship_files {path?, pattern?} to list the project\'s files.' },
+  { id: 'files-read', prefixes: ['cat', 'type', 'head', 'tail', 'more', 'less', 'Get-Content', 'gc'], tool: 'specship_read', shows: 'cat, type, head, tail',
+    hint: 'Call specship_read {files: [{path: "src/a.ts"}]} with every file you need, whole, in one call; to write a file use specship_edit.' },
+  { id: 'files-search', prefixes: ['grep', 'rg', 'findstr', 'Select-String', 'sls'], tool: 'specship_god_git_raw', shows: '',
+    hint: 'Call specship_god_git_raw {args: ["grep", "-n", "the text"]} to search file contents, or specship_explore {query} to find code by name or meaning.' },
   // ------------------------------------------------------------ git
   { id: 'git-status', prefixes: ['git status'], tool: 'specship_god_git_status', shows: 'git status',
     hint: 'Call specship_god_git_status {repoPath?}; for several repositories, specship_god_git_repos.' },
@@ -197,6 +204,7 @@ export function shellInstructionsSection(): string {
     '- specship sync, lint, ready, work, start, check, workflow run, properties … → `specship_sync`, `specship_lint`, `specship_ready`, `specship_work`, `specship_start`, `specship_check`, `specship_cli_run`; `specship_help` maps every command to its tool',
     '',
     'If a policy denies a shell command, call the tool its message names. If no tool covers what you need, ask the developer to run it in their terminal — never retry the same command, and never push.',
+    'If a tool refuses, fix the call and call the tool again.',
   ].join('\n');
 }
 

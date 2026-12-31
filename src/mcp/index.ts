@@ -50,6 +50,7 @@ import {
 import { connectWithHello, runLocalHandshakeProxy } from './proxy';
 import { getDaemonSocketPath } from './daemon-paths';
 import { HOST_PPID_ENV } from '../extraction/wasm-runtime-flags';
+import { refreshGeminiPolicy } from '../installer/targets/gemini';
 
 /**
  * How often to poll `process.ppid` to detect parent process death (see #277).
@@ -248,6 +249,10 @@ export class MCPServer {
     if (daemonInternalSet()) {
       return this.startDaemonProcess();
     }
+
+    // REQ-TOOLFIT-006: an upgraded package keeps the policy of the version that
+    // ran `specship install` unless it is refreshed here. Never in a test run.
+    if (!process.env.VITEST && process.env.SPECSHIP_POLICY_REFRESH !== '0') refreshGeminiPolicy();
 
     // Direct mode if the user opted out. Setting the env var is sufficient to
     // get the pre-#411 single-process behavior.

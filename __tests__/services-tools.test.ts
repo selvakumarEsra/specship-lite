@@ -511,8 +511,8 @@ async function reqSvc012A3(): Promise<void> {
   await call('service_start', { id: 'api' });
   const big = (await call('http_request', { url: `http://127.0.0.1:${api}/big` })).json();
   expect(big.truncated).toBe(true);
-  expect(big.body).toHaveLength(256 * 1024);
-  expect(big.note).toMatch(/cut at 256 KB/);
+  expect(big.body).toHaveLength(24 * 1024);
+  expect(big.note).toMatch(/cut at 24 KB/);
   const redirect = (await call('http_request', { url: `http://127.0.0.1:${api}/redirect` })).json();
   expect(redirect.status).toBe(302);
   expect(redirect.headers.location).toBe('http://example.com/');
@@ -705,7 +705,7 @@ async function reqSvc017A3(): Promise<void> {
 async function reqSvc018A1(): Promise<void> {
   const r = loadServiceRules(repo);
   expect(r).toMatchObject({ startTimeoutMs: 120_000, memoryMb: 512, bundleBudgetKb: 500, warnings: [] });
-  expect(r.http).toEqual({ allowedHosts: [], blockedHosts: [], timeoutMs: 30_000, maxResponseBytes: 256 * 1024 });
+  expect(r.http).toEqual({ allowedHosts: [], blockedHosts: [], timeoutMs: 30_000, maxResponseBytes: 24 * 1024 });
 }
 
 async function reqSvc018A2(): Promise<void> {

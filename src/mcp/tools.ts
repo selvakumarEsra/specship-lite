@@ -604,6 +604,7 @@ import {
 import { gitReadToolDefinitions, gitWriteToolDefinitions, handleGitRead, handleGitWrite } from './git-tools';
 import { buildToolDefinitions, handleBuildTool } from './build-tools';
 import { CLI_TOOL_DEFINITIONS, handleCliTool } from './cli-tools';
+import { fitResult, normalizeToolArgs } from './tool-fit';
 import { BATCH_TOOL_DEFINITIONS, handleBatchTool } from './batch-tools';
 import { serviceToolDefinitions, handleServiceTool } from './service-tools';
 import { commandToolDefinition, handleCommandRun, watchCommandTools, withCommandTools, COMMAND_TOOL_NAME } from './command-tools';
@@ -882,7 +883,8 @@ export function filterIntegrationTools(
  * static list trim too (A4); `hint` may be any path at or under the project
  * (the nearest `.specship/` root wins).
  */
-const LITE_CORE_TOOLS = new Set(['specship_explore', 'specship_search', 'specship_node']);
+// `specship_files` stays: the deny message for `ls` and `find` names it (REQ-TOOLFIT-005).
+const LITE_CORE_TOOLS = new Set(['specship_explore', 'specship_search', 'specship_node', 'specship_files']);
 // `specship_status` is deliberately NOT in this group (REQ-SURF-006.A2): it
 // carries the server-identity answer, so the lite tier must keep it.
 const CODE_GRAPH_GROUP = new Set([
@@ -899,6 +901,16 @@ const CODE_GRAPH_GROUP = new Set([
 const SPEC_LAYER_TOOLS = new Set([
   'specship_spec', 'specship_link_assert', 'specship_link_verify', 'specship_drifted',
 ]);
+/**
+ * Tools listed in every project, whatever its size (REQ-TOOLFIT-007): SpecShip's
+ * own commands, the batch tools, and the file listing the `ls` deny message names.
+ */
+export const ALWAYS_LISTED_TOOLS: ReadonlySet<string> = new Set([
+  ...CLI_TOOL_DEFINITIONS.map((t) => t.name),
+  ...BATCH_TOOL_DEFINITIONS.map((t) => t.name),
+  'specship_files',
+]);
+
 export function applyLiteTierTrim(list: ToolDefinition[], hint: string | null): ToolDefinition[] {
   if (!hint) return list;
   const root = findNearestSpecShipRoot(hint);
@@ -1130,6 +1142,9 @@ export class ToolHandler {
         visible = visible.filter(
           t => TINY_REPO_CORE_TOOLS.has(t.name)
             || t.name.startsWith('specship_god_')
+            // The tools the commands and the deny messages name are not code-graph
+            // lookups: without them the model can only use the shell (REQ-TOOLFIT-007).
+            || ALWAYS_LISTED_TOOLS.has(t.name)
             || (keepSpecLayer && (SPEC_LAYER_TOOLS.has(t.name) || t.name.startsWith('specship_jira_')))
         );
       }
@@ -1466,7 +1481,9 @@ export class ToolHandler {
     // Server-measured tool event (REQ-DEVPORTAL-007): timed here, recorded on
     // the next tick so the response is never delayed or changed by capture.
     const started = performance.now();
-    const result = await this.executeTool(toolName, args);
+    // TOOLFIT-DOC: the call under the schema's names, and a result the host passes on whole.
+    args = normalizeToolArgs(toolName, args);
+    const result = fitResult(await this.executeTool(toolName, args));
     const cg = this.cg;
     if (cg && toolCaptureEnabled()) {
       const durationMs = performance.now() - started;
