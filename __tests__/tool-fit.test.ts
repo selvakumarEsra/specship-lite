@@ -18,7 +18,9 @@ import { ARG_ALIASES, READ_CALL_BYTES, RESULT_MAX_CHARS, fitResult, normalizeToo
 import { decideShell } from '../src/guard/guardrails';
 import { SHELL_REDIRECTS, redirectFor, denyMessageFor } from '../src/mcp/shell-redirects';
 import { refreshGeminiPolicy, renderGeminiPolicyToml } from '../src/installer/targets/gemini';
-import { LITE_SERVER_INSTRUCTIONS, SERVER_INSTRUCTIONS } from '../src/mcp/server-instructions';
+import { LITE_SERVER_INSTRUCTIONS, SERVER_INSTRUCTIONS, STANDARD_SERVER_INSTRUCTIONS, resolveServerInstructions, serverInstructionsFor } from '../src/mcp/server-instructions';
+import { modelTier } from '../src/mcp/model-context';
+import { searchText, searchWords } from '../src/mcp/project-files';
 
 const CLI = specshipCliPath();
 const BUILT = fs.existsSync(CLI);
@@ -556,6 +558,167 @@ function reqToolfit009A1(): void {
   for (const [text, tools] of users) expect(tools.size, text.slice(0, 60)).toBe(1);
 }
 
+// ----------------------------------------------------------------- REQ-TOOLFIT-010
+
+function reqToolfit010A1(): void {
+  const standard = serverInstructionsFor('standard', {});
+  expect(standard).toBe(STANDARD_SERVER_INSTRUCTIONS);
+  expect(standard.length).toBeLessThanOrEqual(7_000);
+  expect(standard).toContain('specship_impact');
+  expect(standard).toContain('specship_god_git_smart_commit');
+  expect(standard).not.toMatch(/jira/i);
+  expect(serverInstructionsFor('standard', { SPECSHIP_INTEGRATIONS: 'jira' })).toBe(SERVER_INSTRUCTIONS);
+  const other = Array.from({ length: 20 }, (_, i) => `conflu${String(i).padStart(3, '0')}`).join(',');
+  expect(serverInstructionsFor('standard', { SPECSHIP_INTEGRATIONS: other.padEnd(200, 'x') })).toBe(STANDARD_SERVER_INSTRUCTIONS);
+  expect(serverInstructionsFor('lite', {})).toBe(LITE_SERVER_INSTRUCTIONS);
+  expect(serverInstructionsFor('full', {})).toBe(SERVER_INSTRUCTIONS);
+  // "nano" is not a tier: an unknown model name resolves to full, never compact blind.
+  expect(modelTier('nano')).toBe('full');
+  expect(serverInstructionsFor(modelTier('nano'), {})).toBe(SERVER_INSTRUCTIONS);
+}
+
+function reqToolfit010A2(): void {
+  const keys = ['SPECSHIP_HOST', 'GEMINI_MODEL', 'SPECSHIP_COMPACT', 'SPECSHIP_MODEL', 'SPECSHIP_INTEGRATIONS'];
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  try {
+    for (const k of keys) delete process.env[k];
+    process.env.SPECSHIP_HOST = 'gemini';
+    expect(resolveServerInstructions(proj)).toBe(STANDARD_SERVER_INSTRUCTIONS);
+    process.env.GEMINI_MODEL = 'gemini-2.5-pro';
+    expect(resolveServerInstructions(proj)).toBe(SERVER_INSTRUCTIONS);
+    delete process.env.GEMINI_MODEL;
+    process.env.SPECSHIP_COMPACT = '0';
+    expect(resolveServerInstructions(proj)).toBe(SERVER_INSTRUCTIONS);
+  } finally {
+    for (const k of keys) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; }
+  }
+}
+
+// ----------------------------------------------------------------- REQ-TOOLFIT-011
+
+/** A small indexed project with docs and data beside its one code file. */
+async function oneCallProject(name: string, extra: (dir: string) => void = () => {}): Promise<{ dir: string; ask: (tool: string, args?: Record<string, unknown>) => Promise<Called>; close: () => void }> {
+  const { default: SpecShip } = await import('../src');
+  const dir = path.join(base, name);
+  fs.mkdirSync(path.join(dir, 'src'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'notes'));
+  fs.writeFileSync(path.join(dir, 'src/a.ts'), 'export function alpha() { return 1; }\n');
+  fs.writeFileSync(path.join(dir, 'README.md'), '# demo\n\nA zebra lives here.\n');
+  fs.writeFileSync(path.join(dir, 'notes/plan.txt'), 'Zebra first\nthen the rest\n');
+  fs.writeFileSync(path.join(dir, 'data.json'), '{"k": 1}\n');
+  fs.writeFileSync(path.join(dir, 'package.json'), '{"name":"demo"}\n');
+  extra(dir);
+  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+  const cg = await SpecShip.init(dir);
+  await cg.indexAll();
+  const handler = new ToolHandler(cg);
+  const ask = async (tool: string, args: Record<string, unknown> = {}): Promise<Called> => {
+    const res = await handler.execute(tool, args);
+    const parts = res.content.map((c) => c.text);
+    return { text: parts.join('\n'), parts, isError: res.isError === true };
+  };
+  return { dir, ask, close: () => cg.close() };
+}
+
+async function reqToolfit011A1(): Promise<void> {
+  const p = await oneCallProject('one-a');
+  try {
+    const both = await p.ask('specship_explore', { query: 'notes/plan.txt data.json' });
+    expect(both.isError, both.text).toBe(false);
+    expect(both.text).toContain('1\tZebra first');
+    expect(both.text).toContain('2\tthen the rest');
+    expect(both.text).toContain('1\t{"k": 1}');
+    const byName = await p.ask('specship_explore', { query: 'plan.txt' });
+    expect(byName.text).toContain('=== notes/plan.txt (2 lines) ===');
+  } finally {
+    p.close();
+  }
+}
+
+async function reqToolfit011A2(): Promise<void> {
+  const p = await oneCallProject('one-b', (dir) => {
+    fs.writeFileSync(path.join(dir, 'huge.txt'), `zebra\n${'x'.repeat(1_048_571)}`);
+    fs.writeFileSync(path.join(dir, 'bin.dat'), Buffer.concat([Buffer.from('zebra'), Buffer.from([0, 1, 2])]));
+  });
+  try {
+    expect(fs.statSync(path.join(p.dir, 'huge.txt')).size).toBe(1_048_577);
+    const r = await p.ask('specship_explore', { query: 'where is zebra used' });
+    expect(r.isError, r.text).toBe(false);
+    expect(r.text).toContain('README.md:3: A zebra lives here.');
+    expect(r.text).toContain('notes/plan.txt:1: Zebra first');
+    expect(r.text).toContain('2 line(s) in 2 file(s)');
+    expect(r.text).not.toContain('huge.txt');
+    expect(r.text).not.toContain('bin.dat');
+    fs.writeFileSync(path.join(p.dir, 'many.txt'), Array.from({ length: 100 }, (_, i) => `okapi ${i}`).join('\n'));
+    const many = await p.ask('specship_explore', { query: 'okapi' });
+    expect(many.text.split('\n').filter((l) => l.startsWith('many.txt:')).length).toBe(60);
+    expect(many.text).toContain('100 line(s) in 1 file(s)');
+    expect(searchWords('one1 two2 three3 four4 five5 six6 seven7 eight8 nine9').length).toBe(8);
+  } finally {
+    p.close();
+  }
+}
+
+async function reqToolfit011A3(): Promise<void> {
+  const p = await oneCallProject('one-c');
+  try {
+    expect(searchWords('q')).toEqual([]);
+    for (const query of ['q', 'q'.repeat(2000)]) {
+      const none = await p.ask('specship_explore', { query });
+      expect(none.isError).toBe(false);
+      expect(none.text).toContain('No relevant code found');
+    }
+    const listed = await p.ask('specship_files', {});
+    for (const f of ['a.ts', 'README.md', 'package.json']) expect(listed.text, f).toContain(f);
+    fs.mkdirSync(path.join(p.dir, 'bulk'));
+    for (let i = 0; i < 250; i++) fs.writeFileSync(path.join(p.dir, 'bulk', `f${String(i).padStart(3, '0')}.txt`), 'x\n');
+    const bulk = await p.ask('specship_files', { path: 'bulk' });
+    expect(bulk.text.split('\n').filter((l) => /^bulk\/f\d{3}\.txt$/.test(l)).length).toBe(200);
+    expect(bulk.text).toContain('and 50 more');
+  } finally {
+    p.close();
+  }
+}
+
+async function reqToolfit011A4(): Promise<void> {
+  const p = await oneCallProject('one-d');
+  try {
+    execFileSync('git', ['add', 'README.md'], { cwd: p.dir });
+    const r = await p.ask('specship_god_git_commit', { message: 'docs: say where the zebra lives' });
+    expect(r.isError).toBe(true);
+    expect(r.text).toContain('specship_god_git_branch {action: "create"');
+  } finally {
+    p.close();
+  }
+  for (const text of [SERVER_INSTRUCTIONS, STANDARD_SERVER_INSTRUCTIONS]) {
+    for (const rule of ['ONE `specship_read`', 'ONE `specship_explore`', 'ONE `specship_files`', 'ONE `specship_god_git_smart_commit']) expect(text).toContain(rule);
+  }
+}
+
+function reqToolfit011P1(): void {
+  const dir = path.join(base, 'one-prop');
+  fs.mkdirSync(dir, { recursive: true });
+  const word = fc.stringMatching(/^[a-z]{3,12}$/);
+  const fileLines = fc.array(fc.boolean(), { maxLength: 120 });
+  fc.assert(
+    fc.property(word, fc.array(fileLines, { maxLength: 6 }), (w, files) => {
+      const names: string[] = [];
+      let expected = 0;
+      files.forEach((flags, i) => {
+        const name = `p${i}.txt`;
+        names.push(name);
+        expected += flags.filter(Boolean).length;
+        fs.writeFileSync(path.join(dir, name), flags.map((hit, n) => (hit ? `${n} has ${w.toUpperCase()} in it` : `${n} 000`)).join('\n'));
+      });
+      const r = searchText(dir, [w], names, {});
+      expect(r.total).toBe(expected);
+      expect(r.matches.length).toBe(Math.min(60, expected));
+      for (const m of r.matches) expect(m.text.toLowerCase()).toContain(w);
+    }),
+    { numRuns: 60 },
+  );
+}
+
 describe.skipIf(!BUILT)('a tool accepts the argument names a model sends (REQ-TOOLFIT-001)', () => {
   it('REQ-TOOLFIT-001.A1 REQ-TOOLFIT-001.E1: an alias becomes the schema name, which wins when both are given', reqToolfit001A1);
   it('REQ-TOOLFIT-001.A2 REQ-TOOLFIT-001.E2: specship_read takes paths, path and files', reqToolfit001A2, T);
@@ -608,4 +771,17 @@ describe.skipIf(!BUILT)('starting a session keeps the index (REQ-TOOLFIT-008)', 
 
 describe.skipIf(!BUILT)('tool definitions say a thing once and every tool stays listed (REQ-TOOLFIT-009)', () => {
   it('REQ-TOOLFIT-009.A1 REQ-TOOLFIT-009.E1 REQ-TOOLFIT-009.E2: the totals hold and no tool is gone', reqToolfit009A1);
+});
+
+describe.skipIf(!BUILT)('a standard-tier session receives the compact instructions (REQ-TOOLFIT-010)', () => {
+  it('REQ-TOOLFIT-010.A1 REQ-TOOLFIT-010.E1 REQ-TOOLFIT-010.E2: each tier gets its text, and JIRA keeps the full one', reqToolfit010A1);
+  it('REQ-TOOLFIT-010.A2 REQ-TOOLFIT-010.E3: a Gemini session that names no model gets the standard text', reqToolfit010A2);
+});
+
+describe.skipIf(!BUILT)('one request is answerable with one call (REQ-TOOLFIT-011)', () => {
+  it('REQ-TOOLFIT-011.A1 REQ-TOOLFIT-011.E1: explore returns the files a request names', reqToolfit011A1, T);
+  it('REQ-TOOLFIT-011.A2 REQ-TOOLFIT-011.E2 REQ-TOOLFIT-011.E3: explore falls back to a text search', reqToolfit011A2, T);
+  it('REQ-TOOLFIT-011.A3 REQ-TOOLFIT-011.E4 REQ-TOOLFIT-011.E5: nothing found says so; the file list holds every file', reqToolfit011A3, T);
+  it('REQ-TOOLFIT-011.A4 REQ-TOOLFIT-011.E6: a protected-branch refusal names the next call; the instructions hold the rules', reqToolfit011A4, T);
+  it('REQ-TOOLFIT-011.P1: the text search returns only matching lines, at most sixty, and counts them all', reqToolfit011P1);
 });

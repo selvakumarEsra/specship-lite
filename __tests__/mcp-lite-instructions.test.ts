@@ -78,7 +78,8 @@ describe('REQ-LOWEND-003.A2 — lite is at most one third of full', () => {
 describe('REQ-LOWEND-003.A3 — standard and full are unchanged', () => {
   // @verifies REQ-LOWEND-003
   function nonLiteTiersGetTodaysInstructions(): void {
-    expect(serverInstructionsFor('standard')).toBe(SERVER_INSTRUCTIONS);
+    // Standard keeps the full text only with JIRA enabled; otherwise the compact standard text (REQ-TOOLFIT-010).
+    expect(serverInstructionsFor('standard', { SPECSHIP_INTEGRATIONS: 'jira' })).toBe(SERVER_INSTRUCTIONS);
     expect(serverInstructionsFor('full')).toBe(SERVER_INSTRUCTIONS);
     expect(serverInstructionsFor('lite')).toBe(LITE_SERVER_INSTRUCTIONS);
     // The full variant still carries the sections the lite one drops.

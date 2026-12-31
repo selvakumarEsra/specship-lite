@@ -184,6 +184,21 @@ export function modelTier(model: string | null | undefined): ModelTier {
  * nothing detected anywhere the tier is `full` — never compact blind
  * (REQ-LOWEND-001.A3).
  */
+/**
+ * Whether anything names the session's model: the forced setting, the model
+ * marker, or the Gemini CLI settings and environment. A Gemini session started
+ * with `-m`, or on the CLI's default model, names none (REQ-TOOLFIT-010).
+ */
+export function sessionModelKnown(
+  projectRoot: string | null,
+  env: NodeJS.ProcessEnv = process.env,
+  homedir?: string
+): boolean {
+  if (resolveSetting('SPECSHIP_MODEL', projectRoot, env, homedir)) return true;
+  if (projectRoot && readJsonSafe<ModelMarker>(modelMarkerPath(projectRoot))?.model) return true;
+  return readGeminiSessionModel(projectRoot ?? process.cwd(), env, homedir) !== null;
+}
+
 export function detectModelTier(
   projectRoot: string | null,
   env: NodeJS.ProcessEnv = process.env,

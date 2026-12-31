@@ -474,3 +474,119 @@ properties: none — fixed totals over a fixed list; the example pins each total
 <!-- id: REQ-TOOLFIT-009.A1 -->
 - With no project open, at least 72 tools are listed, their definitions total at most 57000 characters, the `_god_` tools total at most 35000, every tool a shell redirect names is listed, and a parameter description above 120 characters is used by exactly 1 tool (rules: R1, R2, R3, R4)
 
+<!-- id: REQ-TOOLFIT-010 -->
+## A standard-tier session MUST receive the compact instructions
+
+The server instructions are sent with every request. `gemini-3.8-flash` is a
+standard-tier model and received the full text, 16379 characters, of which
+4329 describe the JIRA tools whether or not JIRA is enabled. A Gemini CLI
+session started with `-m`, or on the CLI's default model, names no model
+anywhere SpecShip can read, and was treated as the largest tier.
+
+## Intent
+- actor: the developer paying for each request in a Gemini CLI session
+- trigger: the MCP server answers `initialize` for a standard-tier session, or for a Gemini CLI session whose model is not named
+- outcome: the session receives the compact rules, the graph tools its tier keeps and the one-call rules, in at most 7000 characters
+- out of scope: which tools are listed; the text a full-tier or a lite-tier session receives
+
+## Rules
+- R1: A standard-tier session with JIRA not enabled receives the standard text: the compact text plus 1 line for `specship_callers`, `specship_callees` and `specship_impact` and the one-call rules of REQ-TOOLFIT-011.
+- R2: The standard text is at most 7000 characters and names no JIRA tool.
+- R3: A standard-tier session with JIRA enabled receives the full text, which holds the JIRA guidance.
+- R4: A Gemini CLI session in an indexed project whose model is named by no setting, marker or environment variable receives the standard text; with `SPECSHIP_COMPACT=0` it receives the full text.
+- R5: A lite-tier session receives the lite text and a full-tier session the full text, as before.
+
+## Data
+- tier: one of `lite`, `standard`, `full`; the session's model tier
+- integrations: string; 0..200 characters; the comma-separated value of `SPECSHIP_INTEGRATIONS`
+
+## Examples
+- E1 (R1, R2, R5): given the tier `standard` and integrations of 0 characters; when the text is chosen; then it is the standard text, at most 7000 characters, holding `specship_impact` and `specship_god_git_smart_commit` and not "jira"; the tier `lite` gives the lite text and `full` the full text
+- E2 (R3): given the tier `standard` and integrations "jira"; when the text is chosen; then it is the full text; a tier name outside the 3 values is refused by the type and the unknown value "nano" is treated as `full`; integrations of 200 characters that do not hold "jira" give the standard text
+- E3 (R4): given an indexed project, `SPECSHIP_HOST=gemini` and no model named; when the text is resolved; then it is the standard text; with `GEMINI_MODEL=gemini-2.5-pro` it is the full text, and with `SPECSHIP_COMPACT=0` it is the full text
+
+implementations:
+  - src/mcp/server-instructions.ts:serverInstructionsFor
+  - src/mcp/server-instructions.ts:resolveServerInstructions
+  - src/mcp/model-context.ts:sessionModelKnown
+
+verifies:
+  - __tests__/tool-fit.test.ts:reqToolfit010A1
+  - __tests__/tool-fit.test.ts:reqToolfit010A2
+
+properties: none — a choice among three fixed texts; the examples pin each tier, the JIRA switch and the unnamed model
+
+## Acceptance
+<!-- id: REQ-TOOLFIT-010.A1 -->
+- For the tier `standard` with integrations of 0 characters the text is the standard text: at most 7000 characters, holding `specship_impact` and `specship_god_git_smart_commit`, with 0 matches for "jira"; with integrations "jira" it is the full text; with 200 characters of other integrations it is the standard text; `lite` gives the lite text, and `full` and the unknown tier "nano", which is refused as a tier, give the full text (rules: R1, R2, R3, R5)
+<!-- id: REQ-TOOLFIT-010.A2 -->
+- In an indexed project with `SPECSHIP_HOST=gemini` and no model named, the resolved text is the standard text; with `GEMINI_MODEL=gemini-2.5-pro` it is the full text; with `SPECSHIP_COMPACT=0` it is the full text (rules: R4)
+
+<!-- id: REQ-TOOLFIT-011 -->
+## One request MUST be answerable with one call
+
+On 2026-12-31 the real Gemini CLI with `gemini-3.8-flash` needed 6 calls to
+find where a word is used, 2 to show two named files, 2 to list the files and
+15 to commit one file, and each call resends about 32000 tokens.
+`specship_explore` answered "No relevant code found" for a word that is in two
+files and for two file names; `specship_files` listed only indexed code, so
+`README.md` and `package.json` were missing; a commit refused on a protected
+branch did not say what to call next.
+
+## Intent
+- actor: the model answering an everyday request in plain words
+- trigger: a request to find a word, show named files, list the files, or commit
+- outcome: the first SpecShip call returns the whole answer, so the request costs 1 call and not 2 to 15
+- out of scope: ranking of symbol results; requests that need several steps by nature
+
+## Rules
+- R1: When `specship_explore` matches no symbol and the request names files of the project, by path or by a file name only 1 file has, the result holds those files whole, as `specship_read` returns them.
+- R2: When `specship_explore` matches no symbol and names no file, the result holds the lines of the project's files that hold a word of the request, ignoring case, as `path:line: text`, at most 60 lines, with the count of all matching lines.
+- R3: The text search reads files that git does not ignore, and skips binary files, files above 1048576 bytes and credential files.
+- R4: When neither R1 nor R2 finds anything, the result is "No relevant code found".
+- R5: `specship_files` lists the indexed files and then the project's other files that git does not ignore, at most 200 of them, under the same path and pattern filter.
+- R6: A commit refused since the branch is protected returns `isError: true` and names the call that creates a branch.
+- R7: The full and the standard instructions each hold the 4 one-call rules: named files, a word, the file list, and a commit.
+
+## Data
+- query: string; 1..2000 characters; the request as the model passed it
+- words: list of strings; 0..8 entries; the words of the query of 3 or more characters that are not common words
+
+## Examples
+- E1 (R1): given a project with `notes/plan.txt` of 2 lines and `data.json`; when `specship_explore` is called with "notes/plan.txt data.json"; then the result holds both files' lines and `isError` is absent
+- E2 (R2, R3): given the word "zebra" on line 3 of `README.md` and line 1 of `notes/plan.txt`, a file of 1048577 bytes holding it and a binary file holding it; when `specship_explore` is called with "where is zebra used"; then the result holds `README.md:3:` and `notes/plan.txt:1:`, reports 2 lines in 2 files, and holds neither of the 2 skipped files; a query of 9 words searches the first 8
+- E3 (R2): given 100 lines holding "zebra" in 1 file; when searched; then 60 lines are returned and the result says 100
+- E4 (R4): given a query of 1 character, "q", which holds 0 words to search, and a query of 2000 characters of "q"; when `specship_explore` is called; then each returns "No relevant code found" and is refused nothing
+- E5 (R5): given a project with 1 indexed file, `README.md` and `package.json`; when `specship_files` is called; then the result holds all 3; with 250 text files it lists 200 and says 50 more
+- E6 (R6, R7): given staged changes on `main`; when `specship_god_git_commit` is called; then it is refused with `isError: true` and the message holds `specship_god_git_branch {action: "create"`; both instruction texts hold "ONE `specship_read`"
+
+implementations:
+  - src/mcp/project-files.ts:listProjectFiles
+  - src/mcp/project-files.ts:searchText
+  - src/mcp/project-files.ts:namedFiles
+
+verifies:
+  - __tests__/tool-fit.test.ts:reqToolfit011A1
+  - __tests__/tool-fit.test.ts:reqToolfit011A2
+  - __tests__/tool-fit.test.ts:reqToolfit011A3
+  - __tests__/tool-fit.test.ts:reqToolfit011A4
+
+## Properties
+<!-- id: REQ-TOOLFIT-011.P1 -->
+- For every set of files and every word, the text search returns only lines that hold the word ignoring case, at most 60 of them, as `path:line: text` from files git does not ignore under 1048576 bytes, and its total equals the number of lines that hold the word; `specship_explore` uses it when no symbol and no named file matches and answers "No relevant code found" when it finds nothing; `specship_files` lists at most 200 other files; a protected branch is refused with `isError: true`; the instructions hold the 4 one-call rules.
+  kind: invariant
+  target: src/mcp/project-files.ts:searchText
+  inputs: query as 1 word of 3..12 letters; words as that word; 0..6 files of 0..120 lines, each line holding the word with probability 1/3
+  oracle: every returned line's text lower-cased holds the word, the count returned is min(60, total), and total equals the number of generated lines holding the word
+  covers: A1, A2, A3, A4
+
+## Acceptance
+<!-- id: REQ-TOOLFIT-011.A1 -->
+- `specship_explore` with "notes/plan.txt data.json" returns both files' lines with `isError` absent, and with "plan.txt" alone, a name only 1 file has, returns that file (rules: R1)
+<!-- id: REQ-TOOLFIT-011.A2 -->
+- `specship_explore` with "where is zebra used" returns `README.md:3:` and `notes/plan.txt:1:`, reports 2 lines in 2 files, and holds no line from a file of 1048577 bytes or from a binary file; with 100 matching lines it returns 60 and reports 100; a query of 9 words searches 8 (rules: R2, R3)
+<!-- id: REQ-TOOLFIT-011.A3 -->
+- `specship_explore` with "q", which holds 0 words to search, and with 2000 characters of "q" returns "No relevant code found"; `specship_files` in a project with 1 indexed file, `README.md` and `package.json` lists all 3, and with 250 more text files lists 200 of them and says how many more there are (rules: R4, R5)
+<!-- id: REQ-TOOLFIT-011.A4 -->
+- A commit on `main` is refused with `isError: true` and a message holding `specship_god_git_branch {action: "create"`; the full and the standard instructions each hold "ONE `specship_read`", "ONE `specship_explore`", "ONE `specship_files`" and "ONE `specship_god_git_smart_commit" (rules: R6, R7)
+

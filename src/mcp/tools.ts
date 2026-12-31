@@ -605,7 +605,8 @@ import { gitReadToolDefinitions, gitWriteToolDefinitions, handleGitRead, handleG
 import { buildToolDefinitions, handleBuildTool } from './build-tools';
 import { CLI_TOOL_DEFINITIONS, handleCliTool } from './cli-tools';
 import { fitResult, normalizeToolArgs } from './tool-fit';
-import { BATCH_TOOL_DEFINITIONS, handleBatchTool } from './batch-tools';
+import { BATCH_TOOL_DEFINITIONS, handleBatchTool, readBatch } from './batch-tools';
+import { formatTextMatches, listProjectFiles, namedFiles } from './project-files';
 import { serviceToolDefinitions, handleServiceTool } from './service-tools';
 import { commandToolDefinition, handleCommandRun, watchCommandTools, withCommandTools, COMMAND_TOOL_NAME } from './command-tools';
 import {
@@ -777,7 +778,7 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: 'specship_files',
-    description: 'Indexed file tree with language + symbol counts. Faster than Glob for project layout.',
+    description: 'Every file of the project in one call: the indexed code as a tree with language and symbol counts, then the other files (docs, config). Use it instead of ls, find or git ls-files.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -2563,6 +2564,10 @@ export class ToolHandler {
       if (domainOnly) {
         return this.textResult(`## Exploration: ${query}\n\n${domainOnly}`);
       }
+      // No symbol matched. The request may still name a file, or a word that
+      // appears as text: answer that here, in this call (REQ-TOOLFIT-011).
+      const fallback = this.exploreWithoutSymbols(projectRoot, query);
+      if (fallback) return fallback;
       return this.textResult(`No relevant code found for "${query}"`);
     }
 
@@ -3896,6 +3901,43 @@ export class ToolHandler {
   /**
    * Handle specship_files - get project file structure from the index
    */
+  /**
+   * The answer to an explore request that matched no symbol: the files the
+   * request names, whole, or the lines where its words appear (REQ-TOOLFIT-011).
+   */
+  private exploreWithoutSymbols(projectRoot: string, query: string): ToolResult | null {
+    let files: string[];
+    try {
+      files = listProjectFiles(projectRoot);
+    } catch {
+      return null;
+    }
+    const named = namedFiles(query, files);
+    if (named.length > 0) {
+      const read = readBatch(projectRoot, named.slice(0, 30));
+      if (!read.isError) {
+        read.content.unshift({ type: 'text', text: `## Exploration: ${query}\n\nNo indexed symbol matches; these are the files the request names, whole.` });
+        return read;
+      }
+    }
+    const text = formatTextMatches(query, projectRoot, files);
+    return text ? this.textResult(`## Exploration: ${query}\n\nNo indexed symbol matches.\n\n${text}`) : null;
+  }
+
+  /** The project's files the index does not hold (docs, config, data), filtered like the indexed ones. */
+  private otherFilesSection(projectRoot: string, indexed: ReadonlySet<string>, prefix: string, regex: RegExp | null): string {
+    let all: string[];
+    try {
+      all = listProjectFiles(projectRoot);
+    } catch {
+      return '';
+    }
+    const rest = all.filter((f) => !indexed.has(f) && (!prefix || f === prefix || f.startsWith(prefix + '/')) && (!regex || regex.test(f)));
+    if (rest.length === 0) return '';
+    const shown = rest.slice(0, 200);
+    return `\n\n## Other files, not indexed (${rest.length})\n\n${shown.join('\n')}${rest.length > shown.length ? `\n… and ${rest.length - shown.length} more: narrow with path or pattern` : ''}`;
+  }
+
   private async handleFiles(args: Record<string, unknown>): Promise<ToolResult> {
     const cg = this.getSpecShip(args.projectPath as string | undefined);
     const pathFilter = args.path as string | undefined;
@@ -3907,8 +3949,10 @@ export class ToolHandler {
     // Get all files from the index
     const allFiles = cg.getFiles();
 
+    const indexedPaths = new Set(allFiles.map((f) => f.path));
     if (allFiles.length === 0) {
-      return this.textResult('No files indexed. Run `specship index` first.');
+      const others = this.otherFilesSection(cg.getProjectRoot(), indexedPaths, '', null);
+      return this.textResult(`No files indexed. Run \`specship index\` first.${others}`);
     }
 
     // Filter by path prefix. Stored paths are project-relative POSIX (e.g.
@@ -3933,8 +3977,10 @@ export class ToolHandler {
       files = files.filter(f => regex.test(f.path));
     }
 
+    // Docs, config and data files are part of "the files in this project" too (REQ-TOOLFIT-011).
+    const others = this.otherFilesSection(cg.getProjectRoot(), indexedPaths, normalizedFilter, pattern ? this.globToRegex(pattern) : null);
     if (files.length === 0) {
-      return this.textResult(`No files found matching the criteria.`);
+      return this.textResult(others ? `No indexed files match.${others}` : `No files found matching the criteria.`);
     }
 
     // Format output
@@ -3952,7 +3998,7 @@ export class ToolHandler {
         break;
     }
 
-    return this.textResult(this.truncateOutput(output));
+    return this.textResult(this.truncateOutput(output) + others);
   }
 
   /**

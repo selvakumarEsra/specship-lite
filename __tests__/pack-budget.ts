@@ -153,7 +153,9 @@ export const MAX_UNPACKED_BYTES = 5_200_000;
 // `npm pack --dry-run` of a clean build lists exactly 789 files.
 // Raised 789 → 791 (2026-12-31, TOOLFIT-DOC): dist/mcp/tool-fit.js and its .d.ts,
 // the argument-name and result-size module. A clean build lists exactly 791 files.
-export const MAX_FILE_COUNT = 791;
+// Raised 791 → 793 (2026-12-31, REQ-TOOLFIT-011): dist/mcp/project-files.js and its
+// .d.ts, the file listing and text search behind explore's one-call answers.
+export const MAX_FILE_COUNT = 793;
 
 /** REQ-SLIM-002.A4's own ceiling, independent of the ratchet above. */
 export const SLIM_A4_UNPACKED_CEILING = 7_000_000;
