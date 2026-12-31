@@ -29,9 +29,15 @@ export interface ReadinessCheck {
   ready: boolean;
   /** Human-readable findings when not ready. */
   findings: string[];
+  /** Lines listing what the spec states and the ticket does not (REQ-DEPTH-014). */
+  confirm?: string[];
+  /** How many values that list holds. Approval 1 needs them acknowledged. */
+  confirmCount?: number;
 }
 
 export interface ApproveOptions {
+  /** The developer has checked the values the ticket does not state (`--confirm-values`). */
+  confirmValues?: boolean;
   projectRoot: string;
   spec?: string;
   comment?: string;
@@ -63,12 +69,35 @@ export function recordApproval(opts: ApproveOptions): ApproveResult {
     if (!r.ready) {
       return { ok: false, lines: [`${requirement} is not ready, so approval 1 was not recorded:`, ...r.findings.map((f) => `  - ${f}`)] };
     }
+    // Whoever wrote the spec chose these values; only a person can say they are right (REQ-DEPTH-014).
+    const toConfirm = r.confirmCount ?? 0;
+    if (toConfirm > 0 && !opts.confirmValues) {
+      return {
+        ok: false,
+        lines: [
+          `${requirement} states ${toConfirm} value(s) that the ticket does not, so approval 1 was not recorded:`,
+          ...(r.confirm ?? []),
+          `Check each one against what the business wants. To approve with them: specship approve --spec ${requirement} --confirm-values`,
+        ],
+      };
+    }
     const next = transitionWorkState(opts.projectRoot, 'approve-spec', {
       requirement,
-      approvals: [...state.approvals.filter((a) => a.stage !== 1), { stage: 1, by, at, ...(opts.comment ? { comment: opts.comment } : {}) }],
+      approvals: [
+        ...state.approvals.filter((a) => a.stage !== 1),
+        { stage: 1, by, at, ...(opts.comment ? { comment: opts.comment } : {}), ...(toConfirm > 0 ? { confirmedValues: toConfirm } : {}) },
+      ],
       stage: 'approved',
     });
-    return { ok: true, stage: 1, state: next, lines: [`Approval 1 recorded for ${requirement} by ${by}. Next: /specship:build ${requirement}`] };
+    return {
+      ok: true,
+      stage: 1,
+      state: next,
+      lines: [
+        `Approval 1 recorded for ${requirement} by ${by}${toConfirm > 0 ? `, with ${toConfirm} value(s) confirmed that the ticket does not state` : ''}. Next: /specship:build ${requirement}`,
+        ...(r.confirm ?? []),
+      ],
+    };
   }
 
   if (state.state === 'awaiting-final') {

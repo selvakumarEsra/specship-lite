@@ -10,6 +10,12 @@ allowed-tools: Read, Edit, Write, Bash, mcp__specship__specship_sync, mcp__specs
 > call and make all the edits of a step in one `mcp__specship__specship_edit` call —
 > never one file per call. Each call may be a confirmation the developer gives.
 
+> **No shell for this.** Do not run `ls`, `cat`, `mkdir`, `npx` or `specship`
+> in the shell. To see what files exist call `mcp__specship__specship_files`;
+> to read them call `mcp__specship__specship_read`; to run a `specship`
+> command (for example `properties ledger`) call
+> `mcp__specship__specship_cli_run`. Writing a file creates its folders.
+
 The **intent door** — one entry for the whole spec lifecycle. Route on the first
 token of `$ARGUMENTS`; everything the old `ss-spec*` / `ss-implement` / `ss-triage`
 / `ss-behaviour` / `ss-domain` commands did is reachable here, with no capability
@@ -220,9 +226,10 @@ the write (step 3) the spec points back at the brief so the funnel promotes it.
    **Post-write review** (see below) — it is automatic, not optional. Then
    hand off with `/specship:spec implement <ID>`.
 
-(If the **spec-author** skill is available in this environment, activate it and
-follow its loop: it has the fill-in template and a finished example. This
-inline flow is the always-present fallback.)
+(If the **spec-author** skill is already loaded in this session, follow its
+loop: it has the fill-in template and a finished example. If it is not, do NOT
+look for its files on disk and do not guess a path: this inline flow is
+complete on its own.)
 
 ## Depth format (every spec you write)
 
@@ -263,6 +270,9 @@ carries these sections, whose headings need no id:
 - **Every rule is checked by a criterion**, and every criterion ends with its rules.
 - **Both ends of every range** appear in an example or a criterion.
 - **At least 2 examples**, one of them a refusal with its exact error.
+- **One thing each.** One limit per rule; each error code has a rule of its own; one refusal per criterion; one error code per property.
+- **Two or more error codes need a rule that says which one wins** when a request breaks several rules at once.
+- **Every rule is reached by a property** (through a criterion the property covers), or is named on a line `examples only: R5 — <why examples are enough>`.
 - **Property input bounds are copied from `## Data`.**
 
 ## Lint loop (every authoring path)
@@ -271,7 +281,9 @@ carries these sections, whose headings need no id:
 2. For each finding, apply its `hint`. When the finding has a `question`, ask
    the developer that question and use the answer; put the questions of one
    round in one message, at most 7.
-3. Run the lint again. Repeat until there are 0 errors, for at most 5 rounds.
+3. Run the lint again. The report's `next` entry says what to do: while its
+   `fixNow` is above 0, fix those findings and lint again — do not stop.
+   Repeat until there are 0 errors, for at most 5 rounds.
 4. If errors remain after 5 rounds, stop and show the developer what is left.
 
 The report's depth score runs from 0 to 100; a finished spec scores 100.

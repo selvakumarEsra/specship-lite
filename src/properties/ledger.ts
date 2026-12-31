@@ -21,6 +21,7 @@
  *     - free-form notes from the critic pass (not checked)
  */
 
+import { reasonIsEmpty } from '../spec-depth/parse';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as YAML from 'yaml';
@@ -80,12 +81,14 @@ export interface LedgerRequirement {
   signals: Signal[];
   /** Full property ids the requirement declares. */
   propertyIds: string[];
+  /** Refuse a "not applicable" or EXAMPLE row with no specific reason (`depth: full`, REQ-DEPTH-008). */
+  strictReasons?: boolean;
 }
 
 const VERB = /^(PROPERTY|APPLIES|COVERED BY|EXAMPLE|NOT APPLICABLE|DOES NOT APPLY)\b\s*[—–:-]?\s*([\s\S]*)$/i;
 
 /** Why a disposition is not acceptable, or null when it is. */
-export function dispositionProblem(value: unknown, requirementId: string, propertyIds: Set<string>): string | null {
+export function dispositionProblem(value: unknown, requirementId: string, propertyIds: Set<string>, strictReasons = false): string | null {
   if (value === null || value === undefined) return 'empty';
   const text = String(value).trim();
   if (text === '') return 'empty';
@@ -94,9 +97,13 @@ export function dispositionProblem(value: unknown, requirementId: string, proper
   const verb = (m[1] ?? '').toUpperCase();
   const rest = (m[2] ?? '').trim();
   if (verb === 'NOT APPLICABLE' || verb === 'DOES NOT APPLY') {
-    return rest.length > 0 ? null : `${verb} with no reason`;
+    if (rest.length === 0) return `${verb} with no reason`;
+    return strictReasons && reasonIsEmpty(rest) ? `${verb} needs a specific reason, not "${rest.slice(0, 30)}"` : null;
   }
-  if (verb === 'EXAMPLE') return null;
+  if (verb === 'EXAMPLE') {
+    // Under `depth: full` an EXAMPLE row says why one example is enough (REQ-DEPTH-008).
+    return strictReasons && reasonIsEmpty(rest) ? `EXAMPLE needs a specific reason${rest ? `, not "${rest.slice(0, 30)}"` : ''}` : null;
+  }
   // PROPERTY / APPLIES / COVERED BY must name a property the requirement declares.
   const refs = [...rest.matchAll(/\b(?:[A-Z][A-Z0-9-]*\.)?P(\d+)\b/g)].map((r) => `${requirementId}.P${r[1]}`);
   if (refs.length === 0) return `${verb} names no declared property`;
@@ -134,7 +141,7 @@ export function checkLedger(req: LedgerRequirement, loaded: LoadedLedger): Ledge
       out.missing.push(row);
       return;
     }
-    const problem = dispositionProblem(value, req.requirementId, props);
+    const problem = dispositionProblem(value, req.requirementId, props, req.strictReasons === true);
     if (problem) out.invalid.push({ row, problem });
   };
   const criteria = (doc.criteria ?? undefined) as Record<string, unknown> | undefined;
@@ -187,6 +194,45 @@ export function ledgerSkeleton(req: LedgerRequirement, existing: LedgerDoc | nul
   out.targets = targets;
   out.signals = signals;
   return out;
+}
+
+/**
+ * Fill the empty rows the spec already answers (REQ-DEPTH-013). `derived` maps
+ * a row (`criteria/A1`, `targets/<target>/<kind>`, `signals/<key>`) to its
+ * disposition. A row that holds text is never changed.
+ */
+export function prefillLedger(doc: LedgerDoc, derived: Record<string, string>): { doc: LedgerDoc; filled: number } {
+  let filled = 0;
+  const empty = (v: unknown) => v === undefined || v === null || String(v).trim() === '';
+  const criteria = (doc.criteria ?? {}) as Record<string, unknown>;
+  const targets = (doc.targets ?? {}) as Record<string, Record<string, unknown>>;
+  const signals = (doc.signals ?? {}) as Record<string, unknown>;
+  for (const [row, disposition] of Object.entries(derived)) {
+    if (row.startsWith('criteria/')) {
+      const key = row.slice('criteria/'.length);
+      if (key in criteria && empty(criteria[key])) {
+        criteria[key] = disposition;
+        filled++;
+      }
+    } else if (row.startsWith('targets/')) {
+      const rest = row.slice('targets/'.length);
+      const at = rest.lastIndexOf('/');
+      const target = rest.slice(0, at);
+      const kind = rest.slice(at + 1);
+      const t = targets[target];
+      if (t && kind in t && empty(t[kind])) {
+        t[kind] = disposition;
+        filled++;
+      }
+    } else if (row.startsWith('signals/')) {
+      const key = row.slice('signals/'.length);
+      if (key in signals && empty(signals[key])) {
+        signals[key] = disposition;
+        filled++;
+      }
+    }
+  }
+  return { doc, filled };
 }
 
 export function writeLedger(projectRoot: string, requirementId: string, doc: LedgerDoc): string {

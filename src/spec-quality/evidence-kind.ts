@@ -16,10 +16,10 @@
 import * as fs from 'fs';
 import { classifyCriterionShape } from '../behaviour/behaviour-surface';
 
-export type EvidenceKind = 'unit' | 'property' | 'e2e' | 'contract';
+export type EvidenceKind = 'unit' | 'property' | 'integration' | 'e2e' | 'contract';
 
-/** The four kinds, in the order reports list them. */
-export const EVIDENCE_KINDS: readonly EvidenceKind[] = ['unit', 'property', 'e2e', 'contract'];
+/** The five kinds, in the order reports list them (`integration` added by REQ-PIPETRUST-009). */
+export const EVIDENCE_KINDS: readonly EvidenceKind[] = ['unit', 'property', 'integration', 'e2e', 'contract'];
 
 /** `(evidence: <kind>)` — case-insensitive; the kind is any non-`)` run. */
 const EVIDENCE_TAG = /\(\s*evidence\s*:\s*([^)]*?)\s*\)/i;
@@ -55,6 +55,22 @@ export interface EvidenceKindContext {
   linksUi?: boolean;
   /** The requirement is directly linked (implements) to a `route` node. */
   linksRoute?: boolean;
+  /**
+   * Derive `integration` from the criterion's wording (REQ-PIPETRUST-009). Set
+   * only for a spec that declares `depth: full`, so no existing spec's required
+   * kinds change.
+   */
+  deriveIntegration?: boolean;
+}
+
+/** A criterion that speaks of a real collaborator: storage, a queue, another service, a file. */
+const INTEGRATION_WORDING =
+  /\b(database|persist(ed|s|ence)?|(is|are|be) stored|stored in|saved (to|in)|written to (the )?(database|disk|file|table|queue|log)|a row in|message queue|(a|the) queue|(a|the) topic|(is|are) published|published to|(is|are) emitted|outbox|another service|downstream service|upstream service|https? (call|request)|over https?|calls the [\w -]{1,40}(service|api)|file system|on disk|survives a restart|(is|are) rolled back|(is|are) committed)\b/i;
+
+/** True when evidence of kind `present` proves a criterion that requires `required`. A stronger test proves `unit`. */
+export function evidenceSatisfies(required: EvidenceKind, present: ReadonlySet<EvidenceKind>): boolean {
+  if (present.has(required)) return true;
+  return required === 'unit' && present.has('integration');
 }
 
 /**
@@ -69,6 +85,7 @@ export function requiredEvidenceKind(criterionText: string, ctx: EvidenceKindCon
   if (classifyCriterionShape(criterionText ?? '') === 'invariant') return 'property';
   if (ctx.linksUi) return 'e2e';
   if (ctx.linksRoute) return 'contract';
+  if (ctx.deriveIntegration && INTEGRATION_WORDING.test(stripCode(criterionText ?? ''))) return 'integration';
   return 'unit';
 }
 
@@ -95,6 +112,14 @@ const CONTRACT_SOURCE = [
   /\b(from|import)\s+pact\b/,
   /\bnew\s+Pact(V\d)?\s*\(/,
   /\bau\.com\.dius\.pact\b/,
+];
+
+/** Integration test tools: a real collaborator started or driven by the test. */
+const INTEGRATION_SOURCE = [
+  /['"]testcontainers['"]|\borg\.testcontainers\b|@Testcontainers\b|\bfrom\s+testcontainers\b|\bimport\s+testcontainers\b/,
+  /['"]supertest['"]/,
+  /@SpringBootTest\b|@DataJpaTest\b|@WebMvcTest\b/,
+  /\bpytest\.mark\.integration\b/,
 ];
 
 /**
@@ -145,6 +170,11 @@ export function classifyTestEvidence(filePath: string, source?: string): Evidenc
     const base = segs[segs.length - 1] ?? '';
     if (dirs.includes('e2e') || /(^|[.\-_])e2e([.\-_]|$)/.test(base)) return 'e2e';
     if (dirs.includes('contract') || dirs.includes('contracts')) return 'contract';
+    // Integration (REQ-PIPETRUST-009): a tool, a directory, or the file's name.
+    if (INTEGRATION_SOURCE.some((re) => re.test(text!))) return 'integration';
+    if (dirs.includes('integration') || dirs.includes('it')) return 'integration';
+    const name = (filePath ?? '').replace(/\\/g, '/').split('/').pop() ?? '';
+    if (/(^|[.\-_])integration([.\-_]|$)/.test(base) || /[a-z0-9]IT\.java$/.test(name)) return 'integration';
   } catch {
     // fall through — classification is advisory, never fatal
   }

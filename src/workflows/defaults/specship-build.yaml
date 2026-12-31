@@ -63,9 +63,21 @@ nodes:
          the error the rule names.
       4. One property test per property, with the framework the plan names
          and generators built from the property's `inputs` bounds.
+      5. A criterion whose kind is `integration` gets a test that runs the
+         code with the real collaborator the criterion names (the database,
+         the queue, the HTTP boundary) through the project's own test setup,
+         not a mock. Put it where the project keeps integration tests, or
+         name the file `<name>.integration.test.<ext>`.
 
-      Add each test as a `path:Symbol` bullet under the requirement's
-      `verifies:` block.
+      Write every test as a NAMED function passed to `it()`, with the id in
+      the title, never as an inline arrow function:
+
+          function refusesBelowTheMinimum() { /* arrange, act, assert */ }
+          it('REQ-X.A3 REQ-X.E3: 400 points are refused', refusesBelowTheMinimum);
+
+      Then add each test under the requirement's `verifies:` block as a
+      `path:Symbol` bullet that names the FUNCTION, not the id:
+      `- __tests__/x.test.ts:refusesBelowTheMinimum`.
 
       Do NOT write or change implementation code: the next stage runs these
       tests and requires them to FAIL against the unimplemented target.
@@ -151,7 +163,7 @@ nodes:
     output_type: static_gate
     timeout: 300000
     max_attempts: 2
-    fix_tools: [Read, Edit, specship_spec]
+    fix_tools: [Read, Edit, specship_spec, specship_lint, specship_cli_run]
     run: |
       if [ -n "$SPECSHIP_CLI_SCRIPT" ]; then ss_cli() { "$SPECSHIP_CLI_NODE" "$SPECSHIP_CLI_SCRIPT" "$@"; }; SS=ss_cli
       elif command -v specship >/dev/null 2>&1; then SS=specship
@@ -161,12 +173,22 @@ nodes:
       # harvest finds the new code's signals only from an index of the code as built.
       if [ -f .specship/specship.db ]; then $SS sync >/dev/null 2>&1 || true
       else $SS init . >/dev/null 2>&1 || true; fi
+      # The new code adds signals, so the ledger needs their rows (REQ-DEPTH-015):
+      # write them, filled wherever a property already answers them.
+      $SS properties ledger $INPUT.SPEC_ID --write --path . >/dev/null 2>&1 || true
       $SS ready $INPUT.SPEC_ID --path . && \
+      $SS postcheck $INPUT.SPEC_ID --path . && \
       $SS lint --path . --no-suggest && \
       $SS suppressions .
     fix: |
       STAGE 7 — the static gate failed for $INPUT.SPEC_ID. Fix the cause in the
-      code or the spec; never silence a check.
+      code or the spec; never silence a check. Each finding below ends with
+      "Fix:" and what to do. For a ledger finding, open
+      specs/ledgers/$INPUT.SPEC_ID.yaml and give every empty row one
+      disposition with a specific reason; do not change a row that is filled.
+      For a `verifies` finding, make the test a named function passed to
+      `it()` and list that function's name in the bullet:
+      `- __tests__/x.test.ts:refusesBelowTheMinimum`.
 
       $GATE_OUTPUT
 

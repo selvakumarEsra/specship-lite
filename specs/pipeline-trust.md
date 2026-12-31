@@ -299,3 +299,55 @@ verifies:
 - The test-title scanner produces a reference for each criterion in a shorthand title.
 <!-- id: REQ-PIPETRUST-008.A4 -->
 - Postcheck reports no missing evidence for a criterion named only through shorthand in a verifies-listed test file.
+
+<!-- id: REQ-PIPETRUST-009 -->
+## A criterion about a real collaborator MUST be able to require integration evidence
+
+A criterion such as "the redemption is stored and survives a restart" is not
+proved by a unit test against a mock. `integration` is a fifth evidence kind,
+between `property` and `e2e`: a test that runs the code together with the real
+collaborator the criterion names (a database, a queue, a file, another
+service's API).
+
+- **Declared.** `(evidence: integration)` in a criterion always requires it.
+- **Derived, for depth specs only.** In a spec that declares `depth: full`
+  (DEPTH-DOC), a criterion that is not invariant-phrased, whose requirement
+  links no UI code and no route, and whose text speaks of a real collaborator
+  (stored, persisted, a database, a queue, published, another service, an HTTP
+  call, on disk, rolled back) requires `integration`. In any other spec the
+  derived kinds are unchanged, so no existing coverage report changes.
+- **Present.** A test file is `integration` when it uses an integration test
+  tool (Testcontainers, supertest, `@SpringBootTest`, `@DataJpaTest`, a
+  `pytest.mark.integration` marker), or sits under an `integration` or `it`
+  directory, or is named `*.integration.*`, `*_integration_*` or `*IT.java`.
+  Property, e2e and contract signals are checked first.
+- **Satisfying.** Integration evidence also satisfies a criterion that
+  requires `unit`: a stronger test proves the weaker requirement.
+
+Non-goal: starting or providing the collaborator. The test uses whatever the
+project's own test setup provides.
+
+properties: none — two fixed classifications over text and paths; one example per signal pins them
+
+implementations:
+  - src/spec-quality/evidence-kind.ts:requiredEvidenceKind
+  - src/spec-quality/evidence-kind.ts:classifyTestEvidence
+  - src/spec-quality/evidence-kind.ts:evidenceSatisfies
+  - src/graph/spec-coverage.ts:evidenceKindCoverage
+
+verifies:
+  - __tests__/evidence-integration.test.ts:reqPipetrust009A1
+  - __tests__/evidence-integration.test.ts:reqPipetrust009A2
+  - __tests__/evidence-integration.test.ts:reqPipetrust009A3
+  - __tests__/evidence-integration.test.ts:reqPipetrust009A4
+
+## Acceptance
+<!-- id: REQ-PIPETRUST-009.A1 -->
+- A criterion tagged `(evidence: integration)` requires `integration` in any spec, and `integration` is an accepted kind for the lint's `spec_unknown_evidence_kind` check.
+<!-- id: REQ-PIPETRUST-009.A2 -->
+- With derivation on, "The redemption is stored in the database and survives a restart" requires `integration`; "10% off 1000 is 900" requires `unit`; an invariant-phrased criterion still requires `property`, and a requirement linked to UI code still requires `e2e`. With derivation off, the first criterion requires `unit`.
+<!-- id: REQ-PIPETRUST-009.A3 -->
+- A test file importing `testcontainers` or `supertest`, one annotated `@SpringBootTest`, one under `tests/integration/`, one named `redeem.integration.test.ts` and one named `RedeemIT.java` each classify as `integration`; a file that also imports `fast-check` classifies as `property`; a plain `redeem.test.ts` classifies as `unit`.
+<!-- id: REQ-PIPETRUST-009.A4 -->
+- In coverage, a criterion that requires `unit` and has only an integration test is satisfied; one that requires `integration` and has only a unit test is not; the readiness plan of a `depth: full` requirement shows `integration` for a criterion about a stored record, and the same requirement without `depth: full` shows `unit`.
+

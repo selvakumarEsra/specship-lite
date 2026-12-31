@@ -123,3 +123,27 @@ verifies:
 <!-- id: REQ-SLIM-004.A3 -->
 - From a directory holding only the packed `dist/` (no root `commands/`, `agents/` or `skills/`), `packageAssetPath` resolves each of the three directories inside `dist/`, and a Gemini CLI install writes all 8 command files without a missing-file error.
 
+<!-- id: REQ-SLIM-005 -->
+## The compiled code MUST ship without comments
+
+The source is heavily commented, and the compiler copied every comment into the
+compiled JavaScript and the type declarations: about 1.9 MB of the package that
+nothing reads at run time. The compiler now leaves comments out of what it
+emits. The source files keep theirs.
+
+Non-goal: minifying or bundling the code. Stack traces still name the same
+files, lines of logic and functions.
+
+implementations:
+  - tsconfig.json
+
+verifies:
+  - __tests__/pack-guard.test.ts:reqSlim005A1
+  - __tests__/pack-guard.test.ts:reqSlim005A2
+
+## Acceptance
+<!-- id: REQ-SLIM-005.A1 -->
+- The compiler option `removeComments` is on, and the packed `dist/mcp/tools.js` and `dist/spec-lint/lint.js` hold 0 documentation comment blocks.
+<!-- id: REQ-SLIM-005.A2 -->
+- Total unpacked package size is at or below 5.2 MB and the packed size is at or below 1.75 MB; a build that puts the comments back fails the guard.
+

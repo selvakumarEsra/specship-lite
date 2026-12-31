@@ -32,7 +32,9 @@ import * as path from 'path';
 // (gemini-extension/, 17 files / 109,610 B unpacked — a second copy of the
 // commands, skills and agent in Gemini's format) plus the discovery and
 // rendering modules are the growth. Measured with `npm pack --dry-run`.
-export const MAX_PACKED_BYTES = 2_600_000;
+// Lowered 2.60 MB → 1.75 MB (2026-12-31, REQ-SLIM-005): without comments in
+// dist/ a clean build packs 1,639,510 B (was 2,356,022 B).
+export const MAX_PACKED_BYTES = 1_750_000;
 // Raised 6.20 MB → 6.25 MB and 560 → 580 files (2026-10-27): the headless-agent
 // adapters (dist/workflows/agents/, REQ-AGENTADAPT-005–007) and the shared
 // criterion-id parser add 10 files / ~23 KB; no stale dist assets.
@@ -81,7 +83,16 @@ export const MAX_PACKED_BYTES = 2_600_000;
 // packing the root commands/, agents/ and skills/ directories, which dist/
 // already holds: a clean build (dist/ and gemini-extension/ moved aside first)
 // now packs 6,934,841 B / 789 files. Measured with `npm pack --dry-run`.
-export const MAX_UNPACKED_BYTES = 6_950_000;
+// Raised 6.95 MB → 6.97 MB (2026-12-30, REQ-DEPTH-008..011): rule-to-property
+// coverage, strict ledger reasons, the precedence check, the example-outcome
+// postcheck and the longer skill references add 22,946 B. A clean build packs
+// 6,957,787 B / 789 files (no new file). Still under REQ-SLIM-002.A4's 7 MB.
+// Lowered 6.99 MB → 5.20 MB (2026-12-31, REQ-SLIM-005): the compiler no longer
+// copies the source's comments into dist/. A clean build went from 6,989,083 B
+// to 5,082,672 B unpacked (.js 4,735,390 → 3,541,215 B; .d.ts 1,113,679 →
+// 401,443 B), 789 files both times. The anti-bundling checks (REQ-DEPTH-016)
+// then add a few KB.
+export const MAX_UNPACKED_BYTES = 5_200_000;
 // Raised 530 → 560 (2026-10-26) after investigating a 531-file build: no stale
 // dist assets; the growth is new feature modules (dist/spec-quality/,
 // dist/pulse/, and the 0.30/0.31 knowledge + throughput modules that follow).

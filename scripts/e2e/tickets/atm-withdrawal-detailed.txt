@@ -1,0 +1,10 @@
+CARD-88 ATM cash withdrawal limits
+
+We need the rules for ATM cash withdrawals on debit cards in one place. A withdrawal is always in multiples of 10 SGD. The smallest withdrawal is 20 SGD and the largest single withdrawal is 2,000 SGD. On top of that each card has a daily limit of 3,000 SGD in total and at most 5 withdrawals per day; the "day" is the calendar day in Singapore time. The customer can never withdraw more than the available balance of the linked account. Withdrawals at our own ATMs are free; at another bank's ATM we charge a fee of 2.50 SGD, and the fee comes out of the account as well (so amount + fee must be covered by the balance).
+
+The card must be ACTIVE; a card that is BLOCKED or EXPIRED is refused. After 3 wrong PIN entries in a row the card becomes BLOCKED.
+
+Refusals change nothing (no money out, no fee, counters unchanged) and return exactly one reason: AMOUNT_NOT_MULTIPLE_OF_10, AMOUNT_BELOW_MINIMUM, AMOUNT_ABOVE_MAXIMUM, DAILY_AMOUNT_EXCEEDED, DAILY_COUNT_EXCEEDED, INSUFFICIENT_FUNDS, CARD_NOT_ACTIVE.
+
+Not in this ticket: deposits, transfers, changing the limits per customer.
+Owner: cards-team. Priority: high. New code in src/cards/withdraw.ts (function authorizeWithdrawal); nothing exists yet.

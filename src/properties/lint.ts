@@ -19,6 +19,7 @@
  * project root is given.
  */
 
+import { depthDeclaration } from '../spec-depth/parse';
 import * as fs from 'fs';
 import * as path from 'path';
 import type { Spec } from '../types';
@@ -325,6 +326,7 @@ export function lintProperties(
           targets: slice.targets,
           signals: harvest.signals.filter((s) => ctx.codeView || !CODE_SOURCES.has(s.source)),
           propertyIds: properties.map((p) => p.id),
+          strictReasons: depthDeclaration(source).kind === 'full',
         },
         loaded
       );

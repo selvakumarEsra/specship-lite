@@ -86,6 +86,10 @@ headings need **no id marker**, and their bullets are plain bullets.
 An acceptance criterion names the rules it checks in a tag at its end:
 ``- A transfer of 0.00 is refused with `AMOUNT_OUT_OF_RANGE` (rules: R1, R2)``.
 
+One more line may sit in the requirement's body, beside `implementations:`:
+`examples only: R5, R7 — <reason>` names the rules that worked examples cover
+instead of a property, and says why.
+
 `depth: legacy — <reason>` in the frontmatter exempts a spec written before
 these sections existed. A spec with no `depth` key gets one lint warning.
 Put the four sections before `## Acceptance`.

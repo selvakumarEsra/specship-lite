@@ -274,6 +274,16 @@ function reqDepth003A6(): void {
   const slot = open({ criteria: [FULL.criteria[0]!, 'A transfer of <lowest> is refused with `AMOUNT_OUT_OF_RANGE` and 0.00 moves (rules: R1, R2)'] });
   expect(slot.map((f) => f.specId)).toEqual(['REQ-T-001.A2']);
   expect(open({})).toHaveLength(0);
+  // "no upper limit stated", beside a lower limit, is the honest answer (what Gemini Helium wrote on 2026-12-30)
+  for (const honest of [
+    'balance: integer; >= 0; points (upper bound unspecified by ticket)',
+    'orderSubtotalEur: number; >= 10.00; EUR (lower bound from R3; upper bound unspecified by ticket)',
+    'requestId: string; non-empty opaque request identifier (format and max length unspecified by ticket)',
+    'balance: integer; min 0; points; no maximum is specified',
+  ]) {
+    expect(open({ data: [FULL.data[0]!, honest] }), honest).toHaveLength(0);
+  }
+  expect(open({ data: [FULL.data[0]!, 'balance: integer; unspecified'] })).toHaveLength(1);
   // open wording is an open point too: this is what Gemini wrote for a one-line ticket
   const worded = open({ rules: ['R1: Open question — the conversion rate and the limits are not specified in the ticket.', FULL.rules[1]!] });
   expect(worded).toHaveLength(1);
@@ -385,6 +395,7 @@ function reqDepth005A1(): void {
   expect(signals.find((s) => s.key === 'spec:data:REQ-T-001:amount')!.text).toContain('0.01..50000.00');
   // nothing in the depth sections becomes a generic number / word signal
   expect(keys.filter((k) => k.startsWith('spec:number:REQ-T-001:') || k.startsWith('spec:word:REQ-T-001:'))).toEqual([]);
+  expect(keys).not.toContain('spec:number:REQ-T-001:0.01');
 }
 
 function reqDepth005A2(): void {

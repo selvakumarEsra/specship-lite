@@ -63,7 +63,7 @@ implementations:
 <!-- id: REQ-<AREA>-001.P1 -->
 - For every <input> such that <condition>, <what always holds>.
   kind: <round-trip | idempotence | conservation | invariant | metamorphic | model | monotonic | total | authorization | stateful>
-  target: <path/to/file>:<Symbol>
+  target: <new:path/to/file:Symbol when the code is not written yet, else path/to/file:Symbol>
   inputs: <name> <lowest>..<highest>; <name> in {<value>, <value>}
   oracle: <the check, written without calling the target for the expected value>
   covers: A1
@@ -88,6 +88,16 @@ implementations:
 6. **No vague words** such as "properly", "gracefully", "handles", "supports",
    "as needed", "etc". Write the value a test can check.
 7. **Property input bounds come from `## Data`.** Copy them; never invent one.
-8. A requirement that is only glue code or a text change may waive properties
+8. **Two or more error codes need an order.** Add a rule such as
+   `- R4: When more than one rule is broken, the first failing check in the
+   order R1, R2, R3 gives the error code.`
+9. **Every rule needs a property** whose `covers` lists a criterion citing the
+   rule and whose statement or oracle holds the rule's own number or code. A
+   property about something else does not count for the rule. For a rule that worked examples really cover, add one line to the
+   requirement: `examples only: R4 — <why examples are enough>`.
+10. **One thing each.** One limit per rule. Each error code gets a rule of its
+    own that says when it is returned. One refusal per criterion. One error
+    code per property, never "the code is one of A, B, C".
+11. A requirement that is only glue code or a text change may waive properties
    with `properties: none — <reason>` in its body. It still needs the other
    sections.

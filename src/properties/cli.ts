@@ -13,10 +13,11 @@ import * as YAML from 'yaml';
 import { MarkdownSpecExtractor } from '../extraction/specs/markdown-spec-extractor';
 import { findSpecFile } from '../spec-quality/postcheck';
 import { harvestSignals, formatHarvest, linkedDomainFacts, requirementSlice, resolveTarget, CODE_SOURCES, type RequirementSlice } from './harvest';
-import { checkLedger, ledgerSkeleton, loadLedger, writeLedger, type LedgerRequirement } from './ledger';
+import { checkLedger, ledgerSkeleton, loadLedger, prefillLedger, writeLedger, type LedgerRequirement } from './ledger';
 import { buildCriticPrompt, buildDiscoveryPrompt, type PromptInputs } from './prompts';
 import type { PropertyCodeView } from './code-view';
-import { requirementOwnProse } from './parse';
+import { parseTarget, propertyFieldsOf, requirementOwnProse } from './parse';
+import { citedRules, depthDeclaration, parseDepthSections, propertyProvesRule, reasonIsEmpty, refusalCodes } from '../spec-depth/parse';
 
 export interface PropertiesCliOptions {
   projectRoot: string;
@@ -46,7 +47,87 @@ function ledgerRequirement(slice: RequirementSlice, signals: ReturnType<typeof h
     targets: slice.targets,
     signals: signals.filter((s) => codeAvailable || !CODE_SOURCES.has(s.source)),
     propertyIds: slice.properties.map((p) => p.id),
+    // The same rule the lint applies, so `properties ledger` and the lint agree.
+    strictReasons: depthDeclaration(slice.lines.join('\n')).kind === 'full',
   };
+}
+
+/**
+ * The ledger rows the spec itself answers (REQ-DEPTH-013): a criterion a
+ * property covers, a target and kind a property has, a rule a property reaches
+ * or the `examples only:` line names, a data field a property's inputs name,
+ * and a number or word inside a covered criterion.
+ */
+export function derivedDispositions(slice: RequirementSlice, signals: ReturnType<typeof harvestSignals>['signals']): Record<string, string> {
+  const out: Record<string, string> = {};
+  const reqId = slice.requirement.id;
+  const short = (id: string) => id.slice(reqId.length + 1);
+  const props = slice.properties.map((p) => ({ id: short(p.id), fields: propertyFieldsOf(p) }));
+  const list = (verb: string, ids: string[]) => `${verb} ${[...new Set(ids)].join(', ')}`;
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z]/g, '');
+
+  const bodyOf = new Map(slice.properties.map((p) => [short(p.id), `${p.title ?? ''}\n${p.body ?? ''}`]));
+  const covering = new Map<string, string[]>(); // criterion id -> property ids
+  for (const c of slice.criteria) {
+    const ids = props.filter((p) => p.fields.covers.includes(c.id)).map((p) => p.id);
+    covering.set(c.id, ids);
+    if (ids.length > 0) out[`criteria/${short(c.id)}`] = list('PROPERTY', ids);
+  }
+  for (const target of slice.targets) {
+    const byKind = new Map<string, string[]>();
+    for (const p of props) {
+      const t = parseTarget(p.fields.target);
+      if (!t || `${t.filePath}:${t.symbol}` !== target || !p.fields.kind) continue;
+      byKind.set(p.fields.kind, [...(byKind.get(p.fields.kind) ?? []), p.id]);
+    }
+    for (const [kind, ids] of byKind) out[`targets/${target}/${kind}`] = list('APPLIES', ids);
+  }
+
+  const own = requirementOwnProse(slice.lines, slice.requirement, [...slice.criteria, ...slice.properties]).text.split(/\r?\n/);
+  const depth = parseDepthSections(own);
+  const only = depth.examplesOnly && !reasonIsEmpty(depth.examplesOnly.reason) ? depth.examplesOnly : null;
+  const allCodes = refusalCodes(depth.rules);
+  for (const rule of depth.rules) {
+    const ids = slice.criteria
+      .filter((c) => citedRules(c.body ?? c.title).includes(rule.id))
+      .flatMap((c) => covering.get(c.id) ?? [])
+      .filter((pid) => propertyProvesRule(rule.text, bodyOf.get(pid) ?? '', allCodes));
+    const row = `signals/spec:rule:${reqId}:${rule.id}`;
+    if (ids.length > 0) out[row] = list('COVERED BY', ids);
+    else if (only && only.rules.includes(rule.id)) out[row] = `EXAMPLE — ${only.reason}`;
+  }
+  for (const field of depth.fields) {
+    const name = norm(field.name);
+    if (!name) continue;
+    const ids = props
+      .filter((p) => (p.fields.inputs ?? '').split(';').some((clause) => {
+        const n = norm(clause.split(/-?\d|\bin\b|[<>=]/)[0] ?? '');
+        return n !== '' && (n.includes(name) || name.includes(n));
+      }))
+      .map((p) => p.id);
+    if (ids.length > 0) out[`signals/spec:data:${reqId}:${field.name}`] = list('COVERED BY', ids);
+  }
+  for (const s of signals) {
+    if (s.source !== 'spec') continue;
+    const ids = covering.get(s.location) ?? [];
+    if (ids.length > 0) out[`signals/${s.key}`] = list('COVERED BY', ids);
+  }
+  // Code signals (REQ-DEPTH-015): a property that targets the symbol and is of
+  // a kind the signal suggests answers it. Writing the code adds these rows;
+  // without this the static gate fails on rows nobody could have filled earlier.
+  for (const s of signals) {
+    if (!CODE_SOURCES.has(s.source)) continue;
+    const any = s.source === 'signature' || s.source === 'callers' || s.source === 'tests';
+    const ids = props
+      .filter((p) => {
+        const t = parseTarget(p.fields.target);
+        if (!t || `${t.filePath}:${t.symbol}` !== s.location) return false;
+        return any || (!!p.fields.kind && (s.suggests as string[]).includes(p.fields.kind));
+      })
+      .map((p) => p.id);
+    if (ids.length > 0) out[`signals/${s.key}`] = list('COVERED BY', ids);
+  }
+  return out;
 }
 
 /** The requirement's title and own prose, without its link blocks and waiver line. */
@@ -87,11 +168,13 @@ export function runPropertiesCli(args: string[], options: PropertiesCliOptions):
       if (loaded.parseError) {
         return { output: `Ledger ${loaded.path} is not valid YAML (${loaded.parseError}); fix it before writing.`, exitCode: 1 };
       }
-      const written = writeLedger(projectRoot, requirementId, ledgerSkeleton(req, loaded.doc));
+      // Fill what the spec already answers; the model decides the rest (REQ-DEPTH-013).
+      const { doc, filled } = prefillLedger(ledgerSkeleton(req, loaded.doc), derivedDispositions(slice, harvest.signals));
+      const written = writeLedger(projectRoot, requirementId, doc);
       const after = checkLedger(req, loadLedger(projectRoot, requirementId));
       const open = after.missing.length + after.invalid.length;
       return {
-        output: `Wrote ${path.relative(projectRoot, written)} — ${open} row(s) still need a disposition.`,
+        output: `Wrote ${path.relative(projectRoot, written)} — ${filled > 0 ? `${filled} row(s) filled from the spec; ` : ''}${open} row(s) still need a disposition.`,
         exitCode: 0,
       };
     }

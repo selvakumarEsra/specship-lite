@@ -28,6 +28,8 @@ export interface WorkApproval {
   /** Set when sizing recorded approval 1 without a person (small change). */
   auto?: string;
   comment?: string;
+  /** Approval 1: how many values the ticket did not state the developer confirmed (REQ-DEPTH-014). */
+  confirmedValues?: number;
 }
 
 export interface WorkBypass {

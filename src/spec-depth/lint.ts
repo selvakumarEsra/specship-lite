@@ -29,10 +29,21 @@
  * | depth_open_marker | a rule, data bullet, example or criterion still carries an open marker or an unfilled `<…>` slot | error |
  * | depth_example_no_value | an example names no concrete value | error |
  * | depth_criterion_no_value | a criterion names no concrete value | error |
+ * | depth_rule_no_property | a rule no property reaches and no `examples only:` line names | error |
+ * | depth_examples_only_invalid | an `examples only:` line with no real reason | error |
+ * | depth_precedence_unstated | two or more refusal codes and no rule says which wins | error |
+ * | depth_code_unmapped | a refusal code with no rule of its own | error |
+ * | depth_criterion_bundled | a criterion that checks two or more refusals | error |
+ * | depth_property_input_undeclared | a property input with a range names no data field | warning |
  */
 
+import * as fs from 'fs';
+import * as path from 'path';
 import type { Spec } from '../types';
 import type { SpecExtractionResult } from '../extraction/specs/types';
+import { propertyFieldsOf } from '../properties/parse';
+
+export { PRECEDENCE, refusalCodes } from './parse';
 import {
   INTENT_KEYS,
   citedRules,
@@ -40,7 +51,12 @@ import {
   numbersIn,
   rangesOf,
   enumValues,
+  PRECEDENCE,
+  propertyProvesRule,
+  reasonIsEmpty,
+  refusalCodes,
   requirementDepth,
+  ruleValues,
   toNumber,
   withoutRulesTag,
   type DataField,
@@ -85,7 +101,13 @@ const FAILURE =
 
 /** A point the author parked instead of answering. */
 const OPEN_MARKER =
-  /\[\s*needs\s+(review|user\s+confirmation|confirmation)[^\]]*\]|\bTODO\b|\bTBC\b|\bQUESTION\s*:|<\s*OPEN\b[^>]*>|<\s*(…|\.\.\.)\s*>|<[a-z][^<>\n]{2,80}>|\bopen questions?\b|\bnot (yet )?(specified|defined|decided|agreed)\b|\bunspecified\b|\bpending (the |an? )?(open )?(questions?|confirmation|answers?|decision|clarification)\b|\bto be (confirmed|decided|defined|determined|specified|agreed)\b|\bto confirm\b/i;
+  /\[\s*needs\s+(review|user\s+confirmation|confirmation)[^\]]*\]|\bTODO\b|\bTBC\b|\bQUESTION\s*:|<\s*OPEN\b[^>]*>|<\s*(…|\.\.\.)\s*>|<[a-z][^<>\n]{2,80}>|\bopen questions?\b|\bnot (yet )?(specified|defined|decided|agreed)\b|\bunspecified\b|\bpending (\w+ ){0,3}(questions?|confirmation|answers?|decision|clarification)\b|\bto be (confirmed|decided|defined|determined|specified|agreed)\b|\bto confirm with\b/i;
+
+/** A stated lower limit: `min 0`, `>= 10.00`, `at least 1`, `non-empty`. */
+const LOWER_BOUND = /\bmin(imum)?\b[^;]*\d|>=?\s*-?\d|\bat least\b[^;]*\d|\bnon-?empty\b|\bnon-?negative\b|\bpositive\b/i;
+/** "upper bound unspecified by the ticket", "no maximum is specified", "format and max length not specified". */
+const NO_UPPER_LIMIT =
+  /\b(no\s+)?(upper\s+(bound|limit)|maximum|max(imum)?\s+length|max|format(\s+and\s+max(imum)?\s+length)?)\b[^;)]{0,40}\b(unspecified|not\s+(yet\s+)?specified|is\s+specified)\b[^;)]*/gi;
 
 /** A concrete value a test can assert: a digit, or a quoted or backticked literal. */
 function hasConcreteValue(text: string): boolean {
@@ -134,12 +156,35 @@ export const DEPTH_CHECKS = [
   'rules_covered', 'criteria_anchored', 'concrete_wording', 'boundaries_covered', 'failure_case',
 ] as const;
 
+/** Input clauses about the test itself, not about a business input. */
+const TEST_PARAMETER = /\b(repeats?|sequences?|runs?|steps?|calls?|sends?|times|commands?|permutations?|iterations?|attempts?)\b/i;
+const norm = (s: string): string => s.toLowerCase().replace(/[^a-z]/g, '');
+
+/** True when the project's `specship.config.json` sets `spec.depth` to `required` (REQ-DEPTH-011). */
+export function depthRequired(projectRoot: string | undefined): boolean {
+  if (!projectRoot) return false;
+  try {
+    const cfg = JSON.parse(fs.readFileSync(path.join(projectRoot, 'specship.config.json'), 'utf-8')) as { spec?: { depth?: unknown } };
+    return cfg?.spec?.depth === 'required';
+  } catch {
+    return false;
+  }
+}
+
+/** What the depth check needs to know about a requirement's properties (REQ-DEPTH-008). */
+export interface PropertyCoverage {
+  /** The requirement's property nodes. */
+  properties: Spec[];
+  /** True when the requirement waives properties with a reason. */
+  waived: boolean;
+}
+
 interface RequirementReport {
   findings: DepthFinding[];
   checks: RequirementDepthChecks;
 }
 
-function checkRequirement(req: Spec, criteria: Spec[], d: DepthSections): RequirementReport {
+function checkRequirement(req: Spec, criteria: Spec[], d: DepthSections, coverage: PropertyCoverage = { properties: [], waived: false }): RequirementReport {
   const findings: DepthFinding[] = [];
   const add = (f: Omit<DepthFinding, 'specId'> & { specId?: string }) => findings.push({ specId: req.id, ...f });
   const id = req.id;
@@ -335,7 +380,7 @@ function checkRequirement(req: Spec, criteria: Spec[], d: DepthSections): Requir
   //     still a question, so nothing can test it. (A marker in a criterion is
   //     already `spec_needs_review_marker`.)
   let open = 0;
-  const marker = (what: string, text: string, at: number, specId?: string) => {
+  const marker = (what: string, text: string, at: number, specId?: string, extraHint = '') => {
     if (!OPEN_MARKER.test(stripCode(text))) return;
     open++;
     add({
@@ -344,12 +389,17 @@ function checkRequirement(req: Spec, criteria: Spec[], d: DepthSections): Requir
       line: at,
       ...(specId ? { specId } : {}),
       message: `${what} still carries an open marker.`,
-      hint: 'Remove the marker or the unfilled `<…>` slot: ask the developer the open point and write the answer in. An unanswered point cannot be tested. (Angle brackets that are literal text go in backticks.)',
+      hint: 'Remove the marker or the unfilled `<…>` slot: ask the developer the open point and write the answer in. An unanswered point cannot be tested. (Angle brackets that are literal text go in backticks.)' + extraHint,
       question: `For ${id}: ${what.replace(`${id}: `, '')} is still open — "${stripCode(text).replace(/\s+/g, ' ').trim().slice(0, 140)}". What is the answer?`,
     });
   };
   for (const r of d.rules) marker(`${id}: rule ${r.id}`, r.text, r.line);
-  for (const f of d.fields) marker(`${id}: data field \`${f.name}\``, f.raw, f.line);
+  // A field with a stated lower limit may say that no upper limit (or no
+  // format) is specified: that is the honest answer, not an open point.
+  for (const f of d.fields) {
+    const text = LOWER_BOUND.test(f.domain) || (BOUNDED_BY_TYPE[f.type]?.(f) ?? false) ? f.raw.replace(NO_UPPER_LIMIT, ' ') : f.raw;
+    marker(`${id}: data field \`${f.name}\``, text, f.line, undefined, ' If the business sets no upper limit, write `min 0` and no maximum.');
+  }
   for (const e of d.examples) marker(`${id}: example ${e.id}`, e.text, e.line);
   for (const c of criteria) marker(c.id, withoutRulesTag(criterionText(c)), c.startLine ?? 0, c.id);
 
@@ -387,6 +437,165 @@ function checkRequirement(req: Spec, criteria: Spec[], d: DepthSections): Requir
     });
   }
 
+  // 12. Precedence (REQ-DEPTH-010): two refusal codes and no word on which wins.
+  const codes = refusalCodes(d.rules);
+
+  // 12b. One thing each (REQ-DEPTH-016). Every refusal code needs a rule of its
+  //      own, and a criterion checks one refusal, so each gets its own test.
+  const ownCode = new Map<string, string>(); // rule id -> its single refusal code
+  for (const r of d.rules) {
+    const c = refusalCodes([r]);
+    if (c.length === 1 && !PRECEDENCE.test(r.text)) ownCode.set(r.id, c[0]!);
+  }
+  const mapped = new Set(ownCode.values());
+  let unmapped = 0;
+  for (const code of codes) {
+    if (mapped.has(code)) continue;
+    unmapped++;
+    const first = d.rules.find((r) => r.text.includes(code));
+    add({
+      code: 'depth_code_unmapped',
+      severity: 'error',
+      line: first?.line ?? line,
+      message: `${id}: \`${code}\` is named only in a rule that lists several codes; no rule says when \`${code}\` is returned.`,
+      hint: `Give \`${code}\` a rule of its own that states one condition and this one code, for instance "- R9: A request for fewer than 500 points is refused with \`${code}\`." Split a rule that holds several limits into one rule per limit. A rule that lists all the codes may stay.`,
+    });
+  }
+  let bundled = 0;
+  const precedenceRules = new Set(d.rules.filter((r) => PRECEDENCE.test(r.text)).map((r) => r.id));
+  for (const c of criteria) {
+    const text = criterionText(c);
+    const named = codes.filter((code) => text.includes(code));
+    if (named.length < 2 || citedRules(text).some((r) => precedenceRules.has(r))) continue;
+    bundled++;
+    add({
+      code: 'depth_criterion_bundled',
+      severity: 'error',
+      line: c.startLine,
+      specId: c.id,
+      message: `${c.id} checks ${named.length} refusals at once (${named.slice(0, 4).join(', ')}${named.length > 4 ? ', …' : ''}).`,
+      hint: `Split it into one criterion per refusal code, each with its own id, its own input value and its own \`(rules: R<n>)\` tag, for instance "- 400 points is refused with \`${named[0]}\` (rules: R2)". One criterion becomes one test.`,
+    });
+  }
+  if (codes.length >= 2 && !d.rules.some((r) => PRECEDENCE.test(r.text))) {
+    add({
+      code: 'depth_precedence_unstated',
+      severity: 'error',
+      line,
+      message: `${id} names ${codes.length} refusal codes (${codes.slice(0, 4).join(', ')}${codes.length > 4 ? ', …' : ''}) and no rule says which one is returned when a request breaks more than one rule.`,
+      hint: 'This is a business decision: ask the developer, and do not choose the order yourself. Write their answer as a rule, for instance "- R9: When more than one rule is broken, the first failing check in the order R1, R2, R3 gives the code.", then add a criterion and an example for a request that breaks two rules.',
+      question: `For ${id}: when one request breaks more than one rule, which error code is returned — and in which order are the rules checked?`,
+    });
+  }
+
+  // 13. Rules and properties (REQ-DEPTH-008): each rule is reached by a
+  //     property through a criterion, or the spec says why examples are enough.
+  const only = d.examplesOnly;
+  if (only) {
+    // A limit holds for a whole range of inputs: examples cannot stand in for a property (REQ-DEPTH-016).
+    for (const r of only.rules) {
+      const rule = d.rules.find((x) => x.id === r);
+      const numbers = rule ? ruleValues(rule.text).numbers : [];
+      if (numbers.length === 0) continue;
+      add({
+        code: 'depth_examples_only_invalid',
+        severity: 'error',
+        line: only.line,
+        message: `${id}: the \`examples only:\` line names ${r}, which states a limit (${numbers.slice(0, 3).join(', ')}).`,
+        hint: `A limit holds for every input in a range, so ${r} needs a property: "For every <input> beyond ${numbers[0]}, …". Take ${r} off the \`examples only:\` line and write that property, with \`covers\` listing a criterion that cites ${r}.`,
+      });
+    }
+    if (reasonIsEmpty(only.reason)) {
+      add({
+        code: 'depth_examples_only_invalid',
+        severity: 'error',
+        line: only.line,
+        message: `${id}: the \`examples only:\` line gives no real reason ("${only.reason || 'none'}").`,
+        hint: 'Write why worked examples are enough for these rules, for instance `examples only: R5 — one fixed status check, pinned by A4 and E8`. If a rule holds for a whole range of inputs, write a property for it instead.',
+      });
+    }
+    for (const r of only.rules) {
+      if (declared.has(r)) continue;
+      add({
+        code: 'depth_unknown_rule',
+        severity: 'error',
+        line: only.line,
+        message: `${id}: the \`examples only:\` line names ${r}, which the requirement does not declare.`,
+        hint: `Name a rule that exists (${[...declared].join(', ') || 'none declared yet'}).`,
+      });
+    }
+  }
+  if (coverage.properties.length > 0 && !coverage.waived) {
+    // A property reaches a rule when it covers a criterion citing the rule AND
+    // speaks about the rule: one broad property over every criterion does not
+    // count for rules whose values it never mentions.
+    const reached = new Set<string>();
+    const coveredOnly = new Map<string, string[]>(); // rule -> properties that cover it without speaking about it
+    const byId = new Map(criteria.map((c) => [c.id, c]));
+    const ruleText = new Map(d.rules.map((r) => [r.id, r.text]));
+    for (const p of coverage.properties) {
+      const text = `${p.title ?? ''}\n${p.body ?? ''}`;
+      for (const covered of propertyFieldsOf(p).covers) {
+        const c = byId.get(covered);
+        if (!c) continue;
+        for (const r of citedRules(criterionText(c))) {
+          const rule = ruleText.get(r);
+          if (rule === undefined) continue;
+          // A rule with one refusal code is proved only by a property about
+          // that code alone: "the code is one of {A, B, C}" proves none of them.
+          if (propertyProvesRule(rule, text, codes)) reached.add(r);
+          else coveredOnly.set(r, [...new Set([...(coveredOnly.get(r) ?? []), p.id.slice(id.length + 1)])]);
+        }
+      }
+    }
+    const exempt = new Set(
+      only && !reasonIsEmpty(only.reason)
+        ? only.rules.filter((r) => ruleValues(d.rules.find((x) => x.id === r)?.text ?? '').numbers.length === 0)
+        : [],
+    );
+    const covering = (rule: string) => (coveredOnly.get(rule) ?? []).join(', ');
+    const valuesOf = (text: string) => {
+      const v = ruleValues(text);
+      return [...v.literals.map((l) => `\`${l}\``), ...v.numbers.map(String)].slice(0, 4).join(' or ');
+    };
+    for (const r of d.rules) {
+      if (reached.has(r.id) || exempt.has(r.id)) continue;
+      add({
+        code: 'depth_rule_no_property',
+        severity: 'error',
+        line: r.line,
+        message: covering(r.id)
+          ? `${id}: rule ${r.id} is reached by no property — ${covering(r.id)} covers its criterion but never mentions ${valuesOf(r.text)}.`
+          : `${id}: rule ${r.id} is reached by no property.`,
+        hint: covering(r.id)
+          ? `${covering(r.id)} is about something else. Write a property about ${r.id} itself: its statement or oracle must hold ${valuesOf(r.text)}, and its \`covers\` must list a criterion that cites ${r.id}. If worked examples really are enough for ${r.id}, add the line \`examples only: ${r.id} — <why examples are enough>\` to the requirement.`
+          : `Write a property that holds for every input ${r.id} speaks about, and list in its \`covers\` a criterion that cites ${r.id}. If worked examples really are enough for ${r.id}, add the line \`examples only: ${r.id} — <why examples are enough>\` to the requirement.`,
+      });
+    }
+  }
+
+  // Warning (REQ-DEPTH-008): a property generates a quantity the Data section
+  // never declares, so nobody reviewed its bound.
+  if (d.fields.length > 0) {
+    const fieldNames = d.fields.map((f) => norm(f.name)).filter(Boolean);
+    for (const p of coverage.properties) {
+      const inputs = propertyFieldsOf(p).inputs ?? '';
+      for (const clause of inputs.split(';').map((c) => c.trim()).filter(Boolean)) {
+        if (!/\d\s*\.\.\s*-?\d/.test(clause) || TEST_PARAMETER.test(clause)) continue;
+        const name = norm(clause.split(/-?\d/)[0] ?? '');
+        if (!name || fieldNames.some((f) => name.includes(f) || f.includes(name))) continue;
+        add({
+          code: 'depth_property_input_undeclared',
+          severity: 'warning',
+          line: p.startLine,
+          specId: p.id,
+          message: `${p.id} input "${clause}" names no field of ${id}'s \`## Data\`.`,
+          hint: 'Declare the input under `## Data` so its bound is reviewed. When the business sets no upper limit, write `min 0` there; the range in the property is then only a test-generator bound.',
+        });
+      }
+    }
+  }
+
   // A criterion that names no concrete value cannot be turned into an assertion.
   let emptyCriteria = 0;
   for (const c of criteria) {
@@ -406,13 +615,13 @@ function checkRequirement(req: Spec, criteria: Spec[], d: DepthSections): Requir
 
   const checks: Record<string, boolean> = {
     intent: missingKeys.length === 0,
-    rules: d.rules.length > 0,
+    rules: d.rules.length > 0 && unmapped === 0,
     data: dataStated,
     data_bounded: dataStated && unbounded === 0,
     examples: d.examples.length >= 2,
     examples_well_formed: d.examples.length > 0 && badExamples === 0 && emptyExamples === 0,
     rules_covered: d.rules.length > 0 && uncovered === 0,
-    criteria_anchored: criteria.length > 0 && unanchored === 0 && unknown === 0 && emptyCriteria === 0,
+    criteria_anchored: criteria.length > 0 && unanchored === 0 && unknown === 0 && emptyCriteria === 0 && bundled === 0,
     concrete_wording: d.rules.length > 0 && vague === 0 && open === 0,
     boundaries_covered: dataStated && boundaryGaps === 0,
     failure_case: dataStated && (d.fields.length === 0 || failureStated),
@@ -444,7 +653,12 @@ export function depthScore(requirements: RequirementDepthChecks[]): number | nul
 }
 
 /** Lint one parsed spec file against the depth contract. */
-export function lintDepth(result: SpecExtractionResult, source: string): DepthReport {
+export function lintDepth(
+  result: SpecExtractionResult,
+  source: string,
+  options: { projectRoot?: string; coverageOf?: (requirementId: string) => PropertyCoverage } = {},
+): DepthReport {
+  const { coverageOf } = options;
   const declaration = depthDeclaration(source);
   const requirements = result.specs.filter((s) => s.kind === 'requirement');
   const all: DepthFinding[] = [];
@@ -453,7 +667,7 @@ export function lintDepth(result: SpecExtractionResult, source: string): DepthRe
     const d = requirementDepth(result, source, req.id);
     if (!d) continue;
     const criteria = result.specs.filter((s) => s.kind === 'acceptance' && s.parentId === req.id);
-    const report = checkRequirement(req, criteria, d);
+    const report = checkRequirement(req, criteria, d, coverageOf?.(req.id));
     all.push(...report.findings);
     perRequirement.push(report.checks);
   }
@@ -470,7 +684,8 @@ export function lintDepth(result: SpecExtractionResult, source: string): DepthRe
   } else if (declaration.kind === 'none' && requirements.length > 0) {
     findings.push({
       code: 'spec_depth_undeclared',
-      severity: 'warning',
+      // A project may require the declaration (REQ-DEPTH-011).
+      severity: depthRequired(options.projectRoot) ? 'error' : 'warning',
       message: 'No `depth` key in the frontmatter — the depth contract (intent, rules, data, examples) is not checked.',
       hint: 'Add `depth: full` to the frontmatter of a new spec. For a spec written before the contract, add `depth: legacy — <reason>`.',
     });

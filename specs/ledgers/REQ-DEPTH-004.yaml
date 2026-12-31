@@ -67,3 +67,4 @@ signals:
   "callers:src/spec-depth/lint.ts:lintDepth:src/spec-lint/lint.ts:depthSummary": COVERED BY P2
   "callers:src/spec-depth/lint.ts:lintDepth:src/spec-lint/lint.ts:lintSpecSource": COVERED BY P2
   "tests:src/spec-lint/lint.ts:formatLintReport:__tests__/spec-depth.test.ts:reqDepth004A4": EXAMPLE — printed text, pinned by A4
+  "tests:src/spec-lint/lint.ts:formatLintReport:__tests__/spec-depth-evidence.test.ts:reportOf": NOT APPLICABLE — a helper of another requirement's tests (REQ-DEPTH-012)

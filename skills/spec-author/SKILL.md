@@ -71,7 +71,7 @@ message already answers. Ask the rest; do not guess.
 4. **rules** — What are the business rules? Every limit, calculation, condition and permission, with the exact numbers.
 5. **data** — What inputs does it take? For each: its type and its lowest and highest allowed value (or its allowed values, or its length).
 6. **examples** — Give one worked example that succeeds and one that is refused, with real values.
-7. **failures** — For each rule, what exactly happens when it is broken? (the error code, the message, the state)
+7. **failures** — For each rule, what exactly happens when it is broken? (the error code, the message, the state) When a request breaks two rules at once, which error is returned?
 8. **out of scope** — What is the nearest thing this must NOT do?
 
 Write the answers down as you get them. If the developer cannot answer a
@@ -88,12 +88,14 @@ do not overwrite it.
 While you fill it:
 
 - **One concern per requirement.** If the title needs "and", split it.
+- **One thing per rule and per criterion.** Each limit is its own rule. Each error code has a rule of its own that says when it is returned. Each criterion checks one refusal with one input value, so it becomes one test.
 - **Rules carry the values.** Write "The amount is from 0.01 to 50000.00 EUR", not "The amount is validated".
 - **Say what, not how.** Name the limit, the error and the state. Do not name a library, a class or a table.
 - **Every criterion ends with its rules**, for example `(rules: R1, R3)`, and every rule is checked by a criterion.
 - **Never invent a limit.** If the business sets no upper limit, write `min 0` in `## Data`; do not make up a maximum.
 - **Use both ends of every range.** For `0.01..50000.00`, an example or a criterion uses 0.01, 50000.00, and one step outside each.
 - **At least 2 examples**, and at least one refusal with its exact error.
+- **Say which error wins.** With 2 or more error codes, add a rule for a request that breaks several rules at once: the order of the checks, or that any one code may be returned.
 - **No vague words**: properly, correctly, gracefully, handles, supports, as needed, etc. Write the value a test can check.
 
 ### Step 4a — Lint loop
@@ -104,10 +106,17 @@ The lint is your checklist. Run it; it tells you what is missing and how to fix 
 2. For each finding, read its `hint` and apply it. When the finding has a
    `question`, ask the developer that question and use the answer. Put all the
    questions of one round in one message, at most 7 questions.
-3. Run the lint again.
+3. Run the lint again. The report ends with a `next` entry: `fixNow` counts
+   the errors you can fix alone, `askDeveloper` the ones only the developer
+   can answer. While `fixNow` is above 0, fix and lint again. Do not stop.
 4. Repeat until there are 0 errors, for at most 5 rounds. If errors remain
    after 5 rounds, stop, show the developer the remaining findings, and ask
    how to proceed.
+
+The spec gate (`mcp__specship__specship_ready`) also lists **values to
+confirm**: every number in the Rules and Data that the ticket does not state.
+Show that list to the developer and ask them to confirm or replace each value;
+never present such a value as given.
 
 The report also gives a depth score from 0 to 100. A finished spec scores 100.
 Findings whose code starts with `prop_` are fixed in Step 4b.
@@ -118,8 +127,20 @@ Every requirement carries properties; the lint fails one that has none and no
 waiver with a reason. Read `references/properties.md` first. Then, per requirement:
 
 0. **Start from the rules and the data.** Every rule in `## Rules` gets a
-   property, or the word EXAMPLE with a reason. Every input bound in a
-   property's `inputs` is copied from `## Data`; never invent a bound.
+   property that lists, in `covers`, a criterion citing the rule, and that
+   speaks about the rule: its statement or oracle holds the rule's own number
+   or code. One broad property ("a refusal changes nothing") does not count
+   for the rules whose codes it never names; write one property per rule that
+   has its own limit or code. A property that says the code "is one of
+   A, B, C" proves none of them: name exactly one code per property. A rule
+   that holds a number is a limit and always needs a property; only a rule
+   with no number may go on the `examples only:` line. A rule that
+   worked examples really cover goes on one line in the requirement:
+   `examples only: R5 — <why examples are enough>` (a real reason, 3 words or
+   more). Every input in a property's `inputs` is a field of `## Data` and
+   takes its bound from there; never invent a bound. In the ledger, every
+   EXAMPLE, NOT APPLICABLE and DOES NOT APPLY row needs its own specific
+   reason.
 1. **Walk the catalog.** Take each rule, each acceptance criterion and each target
    (`implementations:` symbol) through all ten kinds — round-trip, idempotence,
    conservation, invariant, metamorphic, model, monotonic, total, authorization,
@@ -130,8 +151,10 @@ waiver with a reason. Read `references/properties.md` first. Then, per requireme
 3. **Derive.** Run the discovery prompt (`mcp__specship__specship_cli_run` with `{command: "properties", args: ["prompt", "<REQ-ID>"]}`
    prints it with its inputs) at high thinking effort, and put its PROPERTIES
    into the requirement's `## Properties` block.
-4. **Ledger.** `mcp__specship__specship_cli_run` with `{command: "properties", args: ["ledger", "<REQ-ID>", "--write"]}`, then give every
-   row in `specs/ledgers/<REQ-ID>.yaml` a disposition from the prompt's LEDGER.
+4. **Ledger.** `mcp__specship__specship_cli_run` with `{command: "properties", args: ["ledger", "<REQ-ID>", "--write"]}`. It fills every
+   row the spec already answers (a criterion a property covers, a rule a
+   property reaches). Give each row it left empty in
+   `specs/ledgers/<REQ-ID>.yaml` a disposition from the prompt's LEDGER.
 5. **Critic.** Run `mcp__specship__specship_cli_run` with `{command: "properties", args: ["prompt", "<REQ-ID>", "--critic"]}` in a FRESH
    context (a subagent, not this conversation) and apply its disputes and
    defects.

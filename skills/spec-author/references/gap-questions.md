@@ -28,6 +28,7 @@ These fill the `## Intent`, `## Rules`, `## Data` and `## Examples` sections. Th
 | What goes in? | Data | "For each input: its type, and its lowest and highest allowed value (or its allowed values, or its length)." |
 | Show me two cases. | Examples | "Give one worked example that succeeds and one that is refused, with real values." |
 | What happens when a rule is broken? | Rules, Examples | "For each rule: the exact error code, message or state when it is broken." |
+| Which error wins? | Rules | "When one request breaks two rules at once, which error comes back? In which order are the rules checked?" |
 | What must it not do? | Intent: out of scope | "What is the nearest thing this must NOT do?" |
 
 ### Identity & ownership
