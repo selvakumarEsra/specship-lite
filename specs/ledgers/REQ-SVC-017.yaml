@@ -1,49 +1,56 @@
 requirement: REQ-SVC-017
 criteria:
-  A1: "COVERED BY P1"
-  A2: "COVERED BY P1"
-  A3: "EXAMPLE — an example test drives this criterion"
+  A1: COVERED BY P1
+  A2: COVERED BY P1
+  A3: EXAMPLE — an example test drives this criterion
 targets:
   src/services/png.ts:decodePng:
-    round-trip: "APPLIES P1"
-    idempotence: "DOES NOT APPLY — P1 states this target's contract as a round-trip property"
-    conservation: "DOES NOT APPLY — P1 states this target's contract as a round-trip property"
-    invariant: "DOES NOT APPLY — P1 states this target's contract as a round-trip property"
-    metamorphic: "DOES NOT APPLY — P1 states this target's contract as a round-trip property"
-    model: "DOES NOT APPLY — P1 states this target's contract as a round-trip property"
-    monotonic: "DOES NOT APPLY — P1 states this target's contract as a round-trip property"
-    total: "COVERED BY P1"
-    authorization: "DOES NOT APPLY — P1 states this target's contract as a round-trip property"
-    stateful: "DOES NOT APPLY — P1 states this target's contract as a round-trip property"
+    round-trip: APPLIES P1
+    idempotence: DOES NOT APPLY — P1 states this target's contract as a round-trip property
+    conservation: DOES NOT APPLY — P1 states this target's contract as a round-trip property
+    invariant: DOES NOT APPLY — P1 states this target's contract as a round-trip property
+    metamorphic: DOES NOT APPLY — P1 states this target's contract as a round-trip property
+    model: DOES NOT APPLY — P1 states this target's contract as a round-trip property
+    monotonic: DOES NOT APPLY — P1 states this target's contract as a round-trip property
+    total: COVERED BY P1
+    authorization: DOES NOT APPLY — P1 states this target's contract as a round-trip property
+    stateful: DOES NOT APPLY — P1 states this target's contract as a round-trip property
   src/services/png.ts:encodePng:
-    round-trip: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
-    idempotence: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
-    conservation: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
-    invariant: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
-    metamorphic: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
-    model: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
-    monotonic: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
-    total: "EXAMPLE — the acceptance examples drive it end to end"
-    authorization: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
-    stateful: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
+    round-trip: DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it
+    idempotence: DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it
+    conservation: DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it
+    invariant: DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it
+    metamorphic: DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it
+    model: DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it
+    monotonic: DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it
+    total: EXAMPLE — the acceptance examples drive it end to end
+    authorization: DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it
+    stateful: DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it
   src/services/png.ts:comparePixels:
-    round-trip: "DOES NOT APPLY — P2 states this target's contract as a metamorphic property"
-    idempotence: "DOES NOT APPLY — P2 states this target's contract as a metamorphic property"
-    conservation: "DOES NOT APPLY — P2 states this target's contract as a metamorphic property"
-    invariant: "DOES NOT APPLY — P2 states this target's contract as a metamorphic property"
-    metamorphic: "APPLIES P2"
-    model: "DOES NOT APPLY — P2 states this target's contract as a metamorphic property"
-    monotonic: "DOES NOT APPLY — P2 states this target's contract as a metamorphic property"
-    total: "COVERED BY P2"
-    authorization: "DOES NOT APPLY — P2 states this target's contract as a metamorphic property"
-    stateful: "DOES NOT APPLY — P2 states this target's contract as a metamorphic property"
+    round-trip: DOES NOT APPLY — P2 states this target's contract as a metamorphic property
+    idempotence: DOES NOT APPLY — P2 states this target's contract as a metamorphic property
+    conservation: DOES NOT APPLY — P2 states this target's contract as a metamorphic property
+    invariant: DOES NOT APPLY — P2 states this target's contract as a metamorphic property
+    metamorphic: APPLIES P2
+    model: DOES NOT APPLY — P2 states this target's contract as a metamorphic property
+    monotonic: DOES NOT APPLY — P2 states this target's contract as a metamorphic property
+    total: COVERED BY P2
+    authorization: DOES NOT APPLY — P2 states this target's contract as a metamorphic property
+    stateful: DOES NOT APPLY — P2 states this target's contract as a metamorphic property
 signals:
-  spec:number:REQ-SVC-017:50: "COVERED BY P1"
-  spec:number:REQ-SVC-017:at most 255: "COVERED BY P1"
-  spec:number:REQ-SVC-017:0.1: "COVERED BY P1"
-  spec:word:REQ-SVC-017:at most: "COVERED BY P1"
-  spec:word:REQ-SVC-017:never: "COVERED BY P1"
-  spec:number:REQ-SVC-017.A2:50: "COVERED BY P1"
-  spec:number:REQ-SVC-017.A2:10,000: "COVERED BY P1"
-  spec:number:REQ-SVC-017.A2:0.5: "COVERED BY P1"
-  spec:number:REQ-SVC-017.A3:16: "EXAMPLE — checked in A3"
+  spec:number:REQ-SVC-017:50: COVERED BY P1
+  spec:number:REQ-SVC-017:at most 255: COVERED BY P1
+  spec:number:REQ-SVC-017:0.1: COVERED BY P1
+  spec:word:REQ-SVC-017:at most: COVERED BY P1
+  spec:word:REQ-SVC-017:never: COVERED BY P1
+  spec:number:REQ-SVC-017.A2:50: COVERED BY P1
+  spec:number:REQ-SVC-017.A2:10,000: COVERED BY P1
+  spec:number:REQ-SVC-017.A2:0.5: COVERED BY P1
+  spec:number:REQ-SVC-017.A3:16: EXAMPLE — checked in A3
+  signature:src/services/png.ts:decodePng: COVERED BY P1
+  paired:src/services/png.ts:decodePng:encodePng: COVERED BY P1
+  validation:src/services/png.ts:decodePng:throw new pngerror: "EXAMPLE — a file that is not a PNG is refused with one error; one corrupt file pins it"
+  signature:src/services/png.ts:encodePng: "COVERED BY P1 — P1 encodes and decodes the same pixels"
+  paired:src/services/png.ts:encodePng:decodePng: "COVERED BY P1 — P1 encodes and decodes the same pixels"
+  signature:src/services/png.ts:comparePixels: COVERED BY P2
+  validation:src/services/png.ts:comparePixels:throw new pngerror: "EXAMPLE — two images of different sizes are refused with one error; one pair pins it"

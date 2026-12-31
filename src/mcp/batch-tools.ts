@@ -17,9 +17,10 @@ import type { ToolDefinition, ToolResult } from './tools';
 import { credentialFilePaths } from '../connectors/config';
 import { decideRead, decideWrite, insideProject, recordEdit, WRITE_CONNECTOR_TOOLS } from '../guard/guardrails';
 import { guardAllowGlobs } from '../guard/hook';
-import { activeBypass, patchWorkState, readWorkState } from '../guard/work-state';
+import { activeBypass, patchWorkState, readWorkState, resolveWorkRoot } from '../guard/work-state';
 import { lineDiff } from '../reflect/apply';
 import { READ_CALL_BYTES, RESULT_MAX_CHARS, normalizeToolArgs, splitAtLines } from './tool-fit';
+import { findRequirement } from '../guard/spec-lookup';
 
 export const READ_MAX_FILES = 30;
 export const READ_MAX_LINES = 2_000;
@@ -60,7 +61,8 @@ export const BATCH_TOOL_DEFINITIONS: ToolDefinition[] = [
       'Apply ALL the edits of a step in ONE call (one approval), across files. Each edit is ' +
       '{path, old_string, new_string, replace_all?} (old_string must occur once unless replace_all) or ' +
       '{path, content} (write the whole file, creating it). The batch is checked in full first: if any edit ' +
-      `fails, nothing is written. Edits to one file apply in order. Up to ${EDIT_MAX_FILES} files. Returns a diff per file.`,
+      `fails, nothing is written. Edits to one file apply in order. Up to ${EDIT_MAX_FILES} files. Returns a diff per file; ` +
+      'after a spec or ledger edit it also returns the lint and spec gate result, so do not call those again.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -223,6 +225,23 @@ interface PlannedFile {
   existed: boolean;
   before: string;
   after: string;
+  /** The caller sent the whole file as `content`. */
+  whole?: boolean;
+}
+
+/** How many lines of `after` are not in `before`, and of `before` not in `after`, counting repeats. */
+export function lineChanges(before: string, after: string): { added: number; removed: number } {
+  const left = new Map<string, number>();
+  for (const l of before.split('\n')) left.set(l, (left.get(l) ?? 0) + 1);
+  let added = 0;
+  for (const l of after.split('\n')) {
+    const n = left.get(l) ?? 0;
+    if (n > 0) left.set(l, n - 1);
+    else added++;
+  }
+  let removed = 0;
+  for (const n of left.values()) removed += n;
+  return { added, removed };
 }
 
 function countOf(hay: string, needle: string): number {
@@ -232,11 +251,13 @@ function countOf(hay: string, needle: string): number {
   return n;
 }
 
-export function editBatch(projectRoot: string, edits: unknown): ToolResult {
+export function editBatch(projectRoot: string, edits: unknown, onWritten?: (paths: string[]) => void): ToolResult {
   if (!Array.isArray(edits) || edits.length === 0) {
     return fail('specship_edit needs edits, each with a path. Example: specship_edit {edits: [{path: "specs/x.md", content: "the whole new file"}, {path: "src/a.ts", old_string: "old", new_string: "new"}]}.');
   }
-  const state = readWorkState(projectRoot);
+  // In a build worktree the state belongs to the main checkout (REQ-GATE-010.A4).
+  const workRoot = resolveWorkRoot(projectRoot);
+  const state = readWorkState(workRoot);
   const ctx = { state: state.state, bypass: !!activeBypass(state), projectRoot, allowGlobs: guardAllowGlobs(projectRoot) };
   const files = new Map<string, PlannedFile>();
   const errors: string[] = [];
@@ -274,6 +295,7 @@ export function editBatch(projectRoot: string, edits: unknown): ToolResult {
     }
     if (typeof raw.content === 'string') {
       f.after = raw.content;
+      f.whole = true;
       return;
     }
     // New text and nothing to replace, for a file that does not exist: the text is the file (REQ-TOOLFIT-001).
@@ -335,18 +357,188 @@ export function editBatch(projectRoot: string, edits: unknown): ToolResult {
       grew = true;
     }
   }
-  if (grew) patchWorkState(projectRoot, { scopeExpansion: expansion });
+  if (grew) patchWorkState(workRoot, { scopeExpansion: expansion });
 
   // A new file is what the caller just sent: echoing it back costs its size again on every later call (REQ-TOOLFIT-003).
-  const diffs = changed.map((f) =>
-    f.existed
-      ? `--- a/${f.rel}\n+++ b/${f.rel}\n${lineDiff(f.before, f.after)}`
-      : `--- /dev/null\n+++ b/${f.rel}\n(created, ${f.after.split('\n').length - (f.after.endsWith('\n') ? 1 : 0)} lines: the content you sent)`,
-  );
+  const lineCount = (t: string): number => t.split('\n').length - (t.endsWith('\n') ? 1 : 0);
+  const diffs = changed.map((f) => {
+    if (!f.existed) return `--- /dev/null\n+++ b/${f.rel}\n(created, ${lineCount(f.after)} lines: the content you sent)`;
+    // A whole file the caller just sent: its diff would cost that size again (REQ-TOOLFIT-012 R7).
+    if (f.whole) {
+      const { added, removed } = lineChanges(f.before, f.after);
+      return `--- a/${f.rel}\n+++ b/${f.rel}\n(rewritten, ${lineCount(f.after)} lines: the content you sent; ${added} line(s) added, ${removed} removed)`;
+    }
+    return `--- a/${f.rel}\n+++ b/${f.rel}\n${lineDiff(f.before, f.after)}`;
+  });
+  onWritten?.(changed.map((f) => f.rel));
   const unchanged = files.size - changed.length;
   return text(
     `specship_edit wrote ${changed.length} file(s)${unchanged ? ` (${unchanged} unchanged)` : ''}.\n\n${diffs.join('\n\n')}`,
   );
+}
+
+// ---------------------------------------------------------------------------
+// The check a spec edit carries back (TOOLFIT-DOC, REQ-TOOLFIT-012)
+//
+// Every model request resends the whole conversation, so the calls at the end
+// of a spec session are its most expensive ones. After `specship_edit` writes a
+// spec file (or a requirement's ledger) this runs what the model would call
+// next — the lint, the ledger write the lint asks for, and the spec gate — and
+// returns the short form of each, so one call does the work of four.
+// ---------------------------------------------------------------------------
+
+/** Runs one SpecShip tool, as a step of `specship_steps` does. */
+export type CheckRunner = (tool: string, args: Record<string, unknown>) => Promise<ToolResult>;
+
+/** The spec gate is run for at most this many requirements of one edit. */
+export const SPEC_CHECK_MAX_REQUIREMENTS = 5;
+/** The check's text is cut to this many characters. */
+export const SPEC_CHECK_MAX_CHARS = 6_000;
+
+const SPEC_FILE = /^specs\/(?!ledgers\/).+\.md$/;
+const LEDGER_FILE = /^specs\/ledgers\/([A-Za-z][A-Za-z0-9_.-]*)\.ya?ml$/;
+const REQUIREMENT_MARKER = /<!--\s*id:\s*(REQ-[A-Z0-9_-]+)\s*-->/g;
+const LEDGER_FINDING = 'prop_ledger_incomplete';
+
+interface LintFinding {
+  code?: string;
+  severity?: string;
+  line?: number;
+  specId?: string;
+  message?: string;
+  hint?: string;
+  question?: string;
+}
+interface LintReport {
+  files?: Array<{ filePath?: string; findings?: LintFinding[]; errorCount?: number; warningCount?: number; depth?: { score?: number } }>;
+  errorCount?: number;
+  next?: { instruction?: string };
+}
+
+const textOf = (r: ToolResult): string => r.content.map((c) => (c.type === 'text' ? c.text : '')).join('\n');
+
+/**
+ * The spec files an edit touched, as project-relative paths with `/`: each
+ * changed `specs/**.md`, and the spec that owns each changed ledger.
+ */
+export function specFilesOfEdit(projectRoot: string, changed: readonly string[]): string[] {
+  const out: string[] = [];
+  const add = (rel: string): void => {
+    if (!out.includes(rel)) out.push(rel);
+  };
+  for (const raw of changed) {
+    const rel = raw.split(path.sep).join('/');
+    if (SPEC_FILE.test(rel)) {
+      add(rel);
+      continue;
+    }
+    const ledger = LEDGER_FILE.exec(rel);
+    if (!ledger) continue;
+    const owner = findRequirement(projectRoot, ledger[1]!);
+    if (owner) add(path.relative(projectRoot, path.resolve(projectRoot, owner.file)).split(path.sep).join('/'));
+  }
+  return out;
+}
+
+/** The requirement ids a spec file declares, in file order, without criteria and properties. */
+export function requirementIdsOf(source: string): string[] {
+  const ids: string[] = [];
+  for (const m of source.matchAll(REQUIREMENT_MARKER)) if (!ids.includes(m[1]!)) ids.push(m[1]!);
+  return ids;
+}
+
+function parseLint(r: ToolResult): LintReport | null {
+  try {
+    const parsed = JSON.parse(textOf(r)) as { result?: LintReport };
+    return parsed && typeof parsed.result === 'object' && parsed.result ? parsed.result : null;
+  } catch {
+    return null;
+  }
+}
+
+/** One finding as two or three short lines: what, how to fix it, what to ask. */
+export function renderFinding(f: LintFinding): string {
+  const lines = [`  ${f.severity ?? 'error'} ${f.code ?? 'finding'}${f.line ? `:${f.line}` : ''} — ${f.message ?? ''}`];
+  if (f.hint) lines.push(`      fix: ${f.hint}`);
+  if (f.question) lines.push(`      ask the developer: ${f.question}`);
+  return lines.join('\n');
+}
+
+/**
+ * The part of a spec gate result a spec session needs: the verdict, its
+ * findings, and the values to confirm. The evidence plan is for the build's
+ * tests-first stage, which calls `specship_ready` itself.
+ */
+export function gateSummary(readyText: string): string {
+  const lines = readyText.split('\n');
+  const plan = lines.findIndex((l) => l.startsWith('Evidence plan'));
+  const confirm = lines.findIndex((l) => l.startsWith('Values to confirm'));
+  const head = (plan === -1 ? (confirm === -1 ? lines : lines.slice(0, confirm)) : lines.slice(0, plan)).filter((l) => l.trim() !== '');
+  const tail = confirm === -1 ? [] : lines.slice(confirm).filter((l) => l.trim() !== '');
+  return [...head, ...tail].join('\n');
+}
+
+/**
+ * Lint the spec files an edit touched, write the ledger the lint asks for,
+ * and run the spec gate once the lint is clean. Null when the edit touched no
+ * spec. Never throws: a check that cannot run says which tool to call.
+ */
+export async function specCheck(projectRoot: string, changed: readonly string[], run: CheckRunner): Promise<string | null> {
+  const specs = specFilesOfEdit(projectRoot, changed);
+  if (specs.length === 0) return null;
+  const out: string[] = ['Spec check — already run on what you just wrote; do not call specship_lint or specship_ready again for this edit:'];
+  try {
+    let report = parseLint(await run('specship_lint', { paths: specs }));
+    if (!report) return `${out[0]}\nThe lint did not return a report. Call specship_lint {paths: ${JSON.stringify(specs)}}.`;
+
+    // The lint's first finding on a new spec is always "write the ledger": do it here.
+    const needLedger = [...new Set((report.files ?? []).flatMap((f) => f.findings ?? []).filter((f) => f.code === LEDGER_FINDING && f.specId).map((f) => f.specId!))];
+    const ledgerLines: string[] = [];
+    for (const id of needLedger.slice(0, SPEC_CHECK_MAX_REQUIREMENTS)) {
+      const r = await run('specship_cli_run', { command: 'properties', args: ['ledger', id, '--write'] });
+      const line = textOf(r).split('\n').map((l) => l.trim()).filter((l) => l && !/^exit code \d+$/.test(l)).pop();
+      if (line) ledgerLines.push(`ledger ${id}: ${line}`);
+    }
+    if (ledgerLines.length > 0) {
+      report = parseLint(await run('specship_lint', { paths: specs })) ?? report;
+      for (const f of (report.files ?? []).flatMap((x) => x.findings ?? [])) {
+        if (f.code !== LEDGER_FINDING || !f.specId) continue;
+        f.hint =
+          `The ledger file is written; do not run the ledger command. In your next specship_edit give each row still empty in specs/ledgers/${f.specId}.yaml ` +
+          'one disposition — `PROPERTY P1`, `COVERED BY P1`, `EXAMPLE — <why one example is enough>` or `DOES NOT APPLY — <why>`.';
+      }
+    }
+
+    for (const f of report.files ?? []) {
+      const score = f.depth?.score;
+      out.push(`lint ${f.filePath ?? ''}: ${f.errorCount ?? 0} error(s), ${f.warningCount ?? 0} warning(s)${score === undefined ? '' : `, depth score ${score}`}`);
+      for (const finding of f.findings ?? []) out.push(renderFinding(finding));
+    }
+    out.push(...ledgerLines);
+    if (report.next?.instruction) out.push(`Next: ${report.next.instruction}`);
+
+    if ((report.errorCount ?? 0) === 0) {
+      const ids = specs.flatMap((rel) => {
+        try {
+          return requirementIdsOf(fs.readFileSync(path.join(projectRoot, rel), 'utf-8'));
+        } catch {
+          return [];
+        }
+      });
+      for (const id of ids.slice(0, SPEC_CHECK_MAX_REQUIREMENTS)) {
+        out.push(`spec gate ${id}:`, gateSummary(textOf(await run('specship_ready', { specId: id }))));
+      }
+      if (ids.length > SPEC_CHECK_MAX_REQUIREMENTS) {
+        out.push(`${ids.length - SPEC_CHECK_MAX_REQUIREMENTS} more requirement(s) were not gated here: call specship_ready for each.`);
+      }
+    }
+  } catch (err) {
+    out.push(`The check stopped: ${err instanceof Error ? err.message : String(err)}. Call specship_lint {paths: ${JSON.stringify(specs)}}.`);
+  }
+  const body = out.join('\n');
+  return body.length <= SPEC_CHECK_MAX_CHARS
+    ? body
+    : `${body.slice(0, SPEC_CHECK_MAX_CHARS)}\n[…cut: call specship_lint {paths: ${JSON.stringify(specs)}} for the rest]`;
 }
 
 // ---------------------------------------------------------------------------
@@ -422,8 +614,16 @@ export async function handleBatchTool(
   switch (toolName) {
     case 'specship_read':
       return readBatch(projectRoot, args.files);
-    case 'specship_edit':
-      return editBatch(projectRoot, normalizeToolArgs('specship_edit', args).edits);
+    case 'specship_edit': {
+      let written: string[] = [];
+      const result = editBatch(projectRoot, normalizeToolArgs('specship_edit', args).edits, (paths) => {
+        written = paths;
+      });
+      if (result.isError || written.length === 0) return result;
+      // A spec edit carries its own lint and gate result (REQ-TOOLFIT-012).
+      const check = await specCheck(projectRoot, written, run);
+      return check ? { ...result, content: [...result.content, { type: 'text', text: check }] } : result;
+    }
     case 'specship_steps':
       return runSteps(args, known, run);
     default:

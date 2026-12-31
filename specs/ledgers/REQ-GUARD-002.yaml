@@ -42,3 +42,11 @@ signals:
   spec:word:REQ-GUARD-002:only: COVERED BY P2
   spec:word:REQ-GUARD-002:always: COVERED BY P2
   spec:word:REQ-GUARD-002.A2:every: COVERED BY P1
+  signature:src/guard/guardrails.ts:decideWrite: COVERED BY P1, P2
+  "state:src/guard/guardrails.ts:decideWrite:state:": "COVERED BY P2 — P2 draws every work state the decision reads"
+  state:src/guard/guardrails.ts:decideWrite:state ===: "COVERED BY P2 — P2 draws every work state the decision reads"
+  signature:src/guard/guardrails.ts:isGuardFile: "COVERED BY P1 — it names the guard files P1 denies in every state"
+  signature:src/guard/hook.ts:runGuardHook: "EXAMPLE — the hook reads the work state and hands the call to the decision the properties check; one call for each kind of tool pins the wiring"
+  state:src/guard/hook.ts:runGuardHook:state =: "EXAMPLE — the hook reads the work state and hands the call to the decision the properties check; one call for each kind of tool pins the wiring"
+  state:src/guard/hook.ts:runGuardHook:state ===: "EXAMPLE — the hook reads the work state and hands the call to the decision the properties check; one call for each kind of tool pins the wiring"
+  "state:src/guard/hook.ts:runGuardHook:state:": "EXAMPLE — the hook reads the work state and hands the call to the decision the properties check; one call for each kind of tool pins the wiring"

@@ -604,7 +604,7 @@ import {
 import { gitReadToolDefinitions, gitWriteToolDefinitions, handleGitRead, handleGitWrite } from './git-tools';
 import { buildToolDefinitions, handleBuildTool } from './build-tools';
 import { CLI_TOOL_DEFINITIONS, handleCliTool } from './cli-tools';
-import { fitResult, normalizeToolArgs } from './tool-fit';
+import { applySpeccingTrim, fitResult, normalizeToolArgs, watchSpeccing } from './tool-fit';
 import { BATCH_TOOL_DEFINITIONS, handleBatchTool, readBatch } from './batch-tools';
 import { formatTextMatches, listProjectFiles, namedFiles } from './project-files';
 import { serviceToolDefinitions, handleServiceTool } from './service-tools';
@@ -938,7 +938,7 @@ export function getStaticTools(projectRootHint?: string | null): ToolDefinition[
   const trimmed = applyLiteTierTrim(visible, projectRootHint ?? null);
   // REQ-CMD-006: the declared commands of the project, read at listing time.
   const root = projectRootHint ? findNearestSpecShipRoot(projectRootHint) ?? projectRootHint : null;
-  return withCommandTools(trimmed, root);
+  return applySpeccingTrim(withCommandTools(trimmed, root), root);
 }
 
 /**
@@ -1062,7 +1062,8 @@ export class ToolHandler {
     let root: string | null = null;
     try { root = this.cg?.getProjectRoot() ?? null; } catch { root = null; }
     if (root) this.ensureCommandWatch(root);
-    return withCommandTools(this.listTools(), root);
+    // While a spec is being written the build, service and git-write tools are not listed (REQ-TOOLFIT-013).
+    return applySpeccingTrim(withCommandTools(this.listTools(), root), root);
   }
 
   private toolsChangedListeners = new Set<() => void>();
@@ -1082,7 +1083,12 @@ export class ToolHandler {
         try { cb(); } catch { /* a listener never breaks the server */ }
       }
     });
-    this.commandWatch = { root, stop };
+    const stopSpeccing = watchSpeccing(root, () => {
+      for (const cb of this.toolsChangedListeners) {
+        try { cb(); } catch { /* a listener never breaks the server */ }
+      }
+    });
+    this.commandWatch = { root, stop: () => { stop(); stopSpeccing(); } };
   }
 
   private listTools(): ToolDefinition[] {

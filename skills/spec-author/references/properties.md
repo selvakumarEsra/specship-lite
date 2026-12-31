@@ -230,7 +230,7 @@ critic:
 
 Code signals are required rows only when the project is indexed.
 
-## The ten lint rules
+## The eleven lint rules
 
 `mcp__specship__specship_lint` and the readiness gate run them. An error blocks approval.
 
@@ -239,6 +239,7 @@ Code signals are required rows only when the project is indexed.
 | `prop_missing` | A requirement has no property and no waiver | Error |
 | `prop_ledger_incomplete` | A criterion, a target-and-kind pair or a harvested signal has no disposition | Error |
 | `prop_business_missing` | Targets touch money, entitlements or lifecycle state and no property is tagged `business` | Error |
+| `prop_business_ruled_out` | No property is tagged `business` and the ledger marks every such signal `DOES NOT APPLY` with a reason; the developer confirms it at approval 1 | Warning |
 | `prop_target_unresolved` | `target` matches no symbol or more than one, and is not marked `new:` | Error |
 | `prop_target_unrelated` | `target` is neither in the requirement's `implementations:` nor within two call hops of one | Error |
 | `prop_inputs_missing` | No domain is given, or a numeric or string input has no bounds | Error |

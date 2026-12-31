@@ -42,6 +42,7 @@ specs/auth.md
 | `prop_missing` | A requirement declares no property and carries no `properties: none — <reason>` waiver. |
 | `prop_ledger_incomplete` | A criterion, a target-and-kind pair or a harvested signal has no disposition in `specs/ledgers/<REQ-ID>.yaml`. |
 | `prop_business_missing` | The targets touch money, permissions or status fields and no property is tagged `business` (indexed projects). |
+| `prop_business_ruled_out` | A warning: no property is tagged `business`, and the ledger marks every such signal as not applying, with a reason. The developer confirms it at approval 1. |
 | `prop_target_unresolved` | A property's `target` matches no symbol or more than one, and is not marked `new:`. Without an index, its file does not exist. |
 | `prop_target_unrelated` | A property's `target` is neither an implementation nor within two call hops of one (indexed projects). |
 | `prop_inputs_missing` | A property gives no inputs, a numeric or string input has no bounds, or a `QUESTION` is still open. |

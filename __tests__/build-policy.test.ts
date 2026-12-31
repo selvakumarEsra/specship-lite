@@ -1,5 +1,5 @@
 /**
- * BUILD-DOC — the pure rules of the god build tools (src/build/policy.ts,
+ * BUILD-DOC — the pure rules of the god build tools (src/buildtools/policy.ts,
  * src/exec/run.ts:keepTail): one property per rule plus the examples that need
  * no program to run. The tools themselves run in build-tools.test.ts.
  */
@@ -8,10 +8,10 @@ import { describe, it, expect } from 'vitest';
 import * as path from 'path';
 import fc from 'fast-check';
 import {
-  resolveBuildPath, cmdSafeArgs, decideNodeArgs, decideNpxArgs, decideNpmScript, decideScriptCommands,
+  resolveBuildPath, cmdSafeArgs, decideNodeArgs, decideNodeScript, decideNpxArgs, NPX_ARG_MAX_CHARS, decideNpmScript, decideScriptCommands,
   decideMvnGoals, clampVersionLimit, isNpmPackageSpec, decideConfigKey, redactConfigValue, clampDepth,
   NODE_ALLOWED_OPTIONS,
-} from '../src/build/policy';
+} from '../src/buildtools/policy';
 import { keepTail } from '../src/exec/run';
 
 const SEG = fc.stringMatching(/^[a-z0-9]{1,6}$/);
@@ -109,7 +109,7 @@ async function reqBuild004A2(): Promise<void> {
 
 async function reqBuild005P1(): Promise<void> {
   const NAMES = ['tsc', 'eslint', 'vite', 'nodemon', 'next', 'prettier', 'serve'];
-  const el = fc.constantFrom(...NAMES, 'cowsay', '-c', '--call', '-p', '--package', '--watch', '-w', 'dev', 'serve', 'start', 'preview', 'watch', 'build', '--noEmit', 'src/', '--check');
+  const el = fc.constantFrom(...NAMES, 'cowsay', '-c', '--call', '-p', '--package', '--watch', '-w', 'dev', 'serve', 'start', 'preview', 'watch', 'build', '--noEmit', 'src/', '--check', '--banner:js=x', '--footer', '--inject=x');
   fc.assert(
     fc.property(fc.subarray(NAMES), fc.array(el, { maxLength: 4 }), (installed, args) => {
       const has = (b: string): boolean => installed.includes(b);
@@ -118,13 +118,53 @@ async function reqBuild005P1(): Promise<void> {
         && !['nodemon', 'http-server', 'live-server', 'serve'].includes(args[0]!)
         && !(bare.includes(args[0]!) && args.length === 1)
         && !args.some((a) => a === '--watch' || a === '-w')
-        && !['dev', 'serve', 'start', 'preview', 'watch'].includes(args[1] as string);
+        && !['dev', 'serve', 'start', 'preview', 'watch'].includes(args[1] as string)
+        && !args.slice(1).some((a) => /^--(banner|footer|inject)([:=]|$)/.test(a));
       const d = decideNpxArgs(args, has);
       expect(d.allow).toBe(expected);
       if (d.allow) expect(d.value[0]).toBe('--no-install');
     }),
     { numRuns: 2000 },
   );
+}
+
+function reqBuild004A5(): void {
+  // The guard's answer: the agent may write under specs/ and not under scripts/.
+  const mayWrite = (script: string): boolean => script.startsWith('specs/');
+  expect(decideNodeScript(['scripts/build.mjs', '--fast'], false, mayWrite).allow).toBe(true);
+  expect(decideNodeScript(['--check', 'dist/x.js'], false, mayWrite).allow).toBe(true);
+  const made = decideNodeScript(['--no-warnings', 'specs/debug.mjs'], false, mayWrite);
+  expect(made.allow).toBe(false);
+  expect(!made.allow && made.reason).toContain('specs/debug.mjs');
+  expect(!made.allow && made.reason).toContain('/specship:build');
+  // While building the guard lets the agent write source, so its script may run.
+  expect(decideNodeScript(['specs/debug.mjs'], true, mayWrite).allow).toBe(true);
+}
+
+function reqBuild005A4(): void {
+  const has = (b: string): boolean => ['esbuild', 'tsx', 'tsc', 'jest'].includes(b);
+  for (const [args, name] of [
+    [['esbuild', 'src/index.ts', '--outfile=x.js', "--banner:js=console.log('hi')"], '--banner'],
+    [['esbuild', 'src/index.ts', '--footer:js=1'], '--footer'],
+    [['esbuild', 'src/index.ts', '--inject=./x.js'], '--inject'],
+    [['tsx', '-e', 'process.exit(0)'], '-e'],
+    [['tsx', '--eval=1'], '--eval'],
+    [['tsx', '--require', './x.js', 'a.ts'], '--require'],
+  ] as const) {
+    const d = decideNpxArgs([...args], has);
+    expect(d.allow, args.join(' ')).toBe(false);
+    expect(!d.allow && d.reason).toContain(name);
+  }
+  // The same short options mean something else to other binaries.
+  expect(decideNpxArgs(['tsc', '-p', 'tsconfig.json'], has).allow).toBe(true);
+  expect(decideNpxArgs(['jest', '-e'], has).allow).toBe(true);
+  expect(decideNpxArgs(['esbuild', 'src/index.ts', '--outfile=dist/x.js', '--format=esm'], has).allow).toBe(true);
+  // An argument that is content, not an option: too long, or with a line break.
+  expect(decideNpxArgs(['esbuild', 'x'.repeat(NPX_ARG_MAX_CHARS)], has).allow).toBe(true);
+  const long = decideNpxArgs(['esbuild', 'x'.repeat(NPX_ARG_MAX_CHARS + 1)], has);
+  expect(long.allow).toBe(false);
+  expect(!long.allow && long.reason).toContain('301 characters');
+  expect(decideNpxArgs(['esbuild', '--define:A=1\nB'], has).allow).toBe(false);
 }
 
 // ------------------------------------------------------------------ REQ-BUILD-006
@@ -296,7 +336,9 @@ describe('build tool rules (BUILD-DOC)', () => {
   it('REQ-BUILD-002.A4: cmd.exe syntax characters are refused', reqBuild002A4);
   it('REQ-BUILD-004.P1: node runs only listed options then a script inside the folder', reqBuild004P1);
   it('REQ-BUILD-004.A2: code on the command line, preloads, inspect, watch and the REPL are refused', reqBuild004A2);
+  it('REQ-BUILD-004.A5: a script where the agent may write is not run outside a build', reqBuild004A5);
   it('REQ-BUILD-005.P1: npx runs only an installed binary, never a server or watcher', reqBuild005P1);
+  it('REQ-BUILD-005.A4: options and arguments that carry code are refused', reqBuild005A4);
   it('REQ-BUILD-006.P1: npm_run runs only a defined script that is not a server or watcher', reqBuild006P1);
   it('REQ-BUILD-009.P1: Maven refuses publishing, servers, purges, prompts and outside POMs', reqBuild009P1);
   it('REQ-BUILD-010.P1: the version limit is clamped to 1..100, default 15', reqBuild010P1);

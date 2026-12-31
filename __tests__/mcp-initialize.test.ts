@@ -161,12 +161,16 @@ describe('MCP initialize handshake (issue #172)', () => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'specship-mcp-init-'));
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     if (child && !child.killed) {
+      // Wait for the server to be gone: a kill is only a signal, and a server
+      // still writing its index makes the removal below fail with ENOTEMPTY.
+      const gone = new Promise<void>((resolve) => child!.once('exit', () => resolve()));
       child.kill('SIGKILL');
+      await Promise.race([gone, new Promise<void>((resolve) => setTimeout(resolve, 5000))]);
       child = null;
     }
-    fs.rmSync(tempDir, { recursive: true, force: true });
+    fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   });
 
   it('responds to initialize quickly when no .specship exists in cwd', async () => {

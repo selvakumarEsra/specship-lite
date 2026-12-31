@@ -9,6 +9,7 @@ import { spawnSync } from 'child_process';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { findNearestSpecShipRoot, mainCheckoutOfWorktree } from '../src/directory';
 import { resolveWorkRoot } from '../src/guard/work-state';
+import { editBatch } from '../src/mcp/batch-tools';
 
 let tmp: string;
 
@@ -77,8 +78,27 @@ function reqGate010A3(): void {
   expect(fs.realpathSync(resolveWorkRoot(main))).toBe(main);
 }
 
+function reqGate010A4(): void {
+  const { main, wt } = repoWithWorktree();
+  initialize(main);
+  initialize(wt);
+  const edit = [{ path: '__tests__/redeem.test.ts', content: 'export {};\n' }];
+  // No work state in the main checkout: idle, so a test file is refused.
+  const refused = editBatch(wt, edit);
+  expect(refused.isError).toBe(true);
+  expect(JSON.stringify(refused.content)).toContain('state: idle');
+  // The main checkout is building: the same edit is written, in the worktree.
+  fs.mkdirSync(path.join(main, '.specship', 'session'), { recursive: true });
+  fs.writeFileSync(path.join(main, '.specship', 'session', 'work.json'), JSON.stringify({ state: 'building', stage: 'tests-first', requirement: 'REQ-X-001' }));
+  const written = editBatch(wt, edit);
+  expect(written.isError, JSON.stringify(written.content)).toBeFalsy();
+  expect(fs.readFileSync(path.join(wt, '__tests__', 'redeem.test.ts'), 'utf8')).toBe('export {};\n');
+  expect(fs.existsSync(path.join(main, '__tests__'))).toBe(false);
+}
+
 describe('REQ-GATE-010 — a build stage finds the project from its worktree', () => {
   it('REQ-GATE-010.A1: a linked worktree resolves to its initialized main checkout', reqGate010A1);
   it('REQ-GATE-010.A3: the work state resolves to the main checkout even with a .specship/ in the worktree', reqGate010A3);
+  it('REQ-GATE-010.A4: specship_edit in an indexed worktree follows the main checkout\'s work state and writes in the worktree', reqGate010A4);
   it('REQ-GATE-010.A2: a malformed or uninitialized pointer resolves to null', reqGate010A2);
 });

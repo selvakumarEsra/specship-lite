@@ -145,6 +145,7 @@ turn but the newest in such a batch.
   inputs: work state one of the six states with requirement absent or one of 5 ids REQ-X-001..005; spec_refs 0..6 ids drawn from the same 5, with repeats
   oracle: state ≠ idle and requirement set → (requirement, work_state); else distinct(spec_refs) has exactly 1 id → (that id, inferred); else (null, none)
   covers: A1, A2, A3
+  tags: business
 
 implementations:
   - src/telemetry/session-capture.ts:attributeTurn

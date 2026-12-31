@@ -9,7 +9,7 @@
 
 import * as http from 'http';
 import * as https from 'https';
-import type { Decision } from '../build/policy';
+import type { Decision } from '../buildtools/policy';
 
 export const LOOPBACK_HOSTS: readonly string[] = Object.freeze(['localhost', '127.0.0.1', '::1']);
 export const METADATA_HOST = '169.254.169.254';

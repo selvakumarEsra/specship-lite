@@ -56,6 +56,7 @@ export type LintCode =
   | 'prop_missing'
   | 'prop_ledger_incomplete'
   | 'prop_business_missing'
+  | 'prop_business_ruled_out'
   | 'prop_target_unresolved'
   | 'prop_target_unrelated'
   | 'prop_inputs_missing'
@@ -195,6 +196,8 @@ export function propertyHint(code: string, specId?: string): string {
       return 'Use one kind: round-trip, idempotence, conservation, invariant, metamorphic, model, monotonic, total, authorization or stateful. A stateful property also needs `model` and `commands`.';
     case 'prop_uncovered_invariant':
       return 'Add the criterion to the `covers` of the property that proves it, or write a property for it.';
+    case 'prop_business_ruled_out':
+      return 'Nothing to change in the spec. The developer confirms at approval 1 that these words are not about money, entitlements or a lifecycle; if one of them is, tag the property that states the rule `business`.';
     case 'prop_business_missing':
       return 'Add `tags: business` to the property a product owner must read first: the one about money, access or state.';
     case 'prop_duplicate':

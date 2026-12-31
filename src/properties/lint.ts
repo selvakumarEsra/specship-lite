@@ -36,13 +36,14 @@ import {
   type Waiver,
 } from './parse';
 import { withinCallHops, type PropertyCodeView } from './code-view';
-import { BUSINESS_SOURCES, CODE_SOURCES, harvestSignals, requirementSlice, resolveTarget } from './harvest';
-import { checkLedger, loadLedger, LEDGER_DIR } from './ledger';
+import { BUSINESS_SOURCES, harvestSignals, requirementSlice, resolveTarget, ledgerSignals } from './harvest';
+import { checkLedger, dispositionProblem, loadLedger, LEDGER_DIR } from './ledger';
 
 export const PROPERTY_RULES = [
   'prop_missing',
   'prop_ledger_incomplete',
   'prop_business_missing',
+  'prop_business_ruled_out',
   'prop_target_unresolved',
   'prop_target_unrelated',
   'prop_inputs_missing',
@@ -67,6 +68,24 @@ export interface PropertyLintContext {
   projectRoot?: string;
   /** The index-backed view; enables target resolution, the hop check and code signals. */
   codeView?: PropertyCodeView | null;
+}
+
+/**
+ * The business signals a requirement's ledger rules out, each with the reason
+ * it gives: a `signals` row that says DOES NOT APPLY (or NOT APPLICABLE) with a
+ * specific reason. Empty with no project or no ledger.
+ */
+export function businessRulings(projectRoot: string | undefined, requirementId: string, keys: readonly string[], propertyIds: Set<string>): Map<string, string> {
+  const out = new Map<string, string>();
+  if (!projectRoot) return out;
+  const signals = (loadLedger(projectRoot, requirementId).doc?.signals ?? {}) as Record<string, unknown>;
+  for (const key of keys) {
+    const text = String(signals[key] ?? '').trim();
+    const m = /^(?:DOES NOT APPLY|NOT APPLICABLE)\b\s*[—–:-]?\s*([\s\S]+)$/i.exec(text);
+    // The strict check: a reason that says nothing ("n/a", "not relevant") rules nothing out.
+    if (m && dispositionProblem(text, requirementId, propertyIds, true) === null) out.set(key, m[1]!.trim());
+  }
+  return out;
 }
 
 /** Words that classify a criterion as an invariant (prop_uncovered_invariant). */
@@ -240,7 +259,8 @@ export function lintProperties(
         at('prop_inputs_missing', `${p.id} gives no inputs — state the generator domain with its bounds and preconditions.`);
       } else if (/\bQUESTION\b/.test(f.inputs)) {
         at('prop_inputs_missing', `${p.id} still has an open QUESTION in its inputs — a bound must come from the spec or the developer, not a guess.`);
-      } else if (OPEN_INPUTS.test(f.inputs)) {
+      } else if (OPEN_INPUTS.test(f.inputs.replace(/`[^`]*`/g, ''))) {
+        // A value quoted in backticks is a literal of the domain (a status named `Pending`), not open wording.
         // "none — bounds pending" is an open question in other words: there is
         // no domain to generate from (found with Gemini on 2026-12-30).
         at('prop_inputs_missing', `${p.id} gives no input domain ("${f.inputs.slice(0, 60)}") — a property needs the domain it holds over; ask the developer for the bounds, do not leave them open.`);
@@ -311,8 +331,22 @@ export function lintProperties(
       const touching = harvest.signals.filter((s) => BUSINESS_SOURCES.has(s.source));
       const tagged = properties.some((p) => fieldsById.get(p.id)!.tags.includes('business'));
       if (touching.length > 0 && !tagged) {
-        const kinds = [...new Set(touching.map((s) => s.source === 'security' ? 'entitlements' : s.source === 'state' ? 'lifecycle state' : 'money'))];
-        add('prop_business_missing', 'error', `${req.id}'s targets touch ${kinds.join(', ')} (${touching[0]!.text} in ${touching[0]!.location}) but no property is tagged business.`);
+        // A signal is a word in the code. The ledger is where a person says the
+        // word is not about money, entitlements or a lifecycle (REQ-PROP-008.A3).
+        const ruledOut = businessRulings(ctx.projectRoot, req.id, touching.map((s) => s.key), new Set(properties.map((p) => p.id)));
+        const open = touching.filter((s) => !ruledOut.has(s.key));
+        if (open.length > 0) {
+          const kinds = [...new Set(open.map((s) => s.source === 'security' ? 'entitlements' : s.source === 'state' ? 'lifecycle state' : 'money'))];
+          add('prop_business_missing', 'error', `${req.id}'s targets touch ${kinds.join(', ')} (${open[0]!.text} in ${open[0]!.location}) but no property is tagged business.`);
+        } else {
+          const first = touching[0]!;
+          add(
+            'prop_business_ruled_out',
+            'warning',
+            `${req.id} has no business property: its ledger marks ${touching.length} signal(s) as not about money, entitlements or lifecycle state ` +
+              `(\`${first.text}\` in ${first.location}: ${ruledOut.get(first.key)}). Only a person can say that is right; it is confirmed at approval 1.`,
+          );
+        }
       }
     }
 
@@ -324,7 +358,7 @@ export function lintProperties(
           requirementId: req.id,
           criteria: criteria.map((c) => c.id),
           targets: slice.targets,
-          signals: harvest.signals.filter((s) => ctx.codeView || !CODE_SOURCES.has(s.source)),
+          signals: ledgerSignals(harvest.signals, !!ctx.codeView),
           propertyIds: properties.map((p) => p.id),
           strictReasons: depthDeclaration(source).kind === 'full',
         },

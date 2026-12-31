@@ -12,7 +12,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import type { ToolDefinition, ToolResult } from './tools';
-import { isInside } from '../build/policy';
+import { isInside } from '../buildtools/policy';
 import { programFailure } from './build-tools';
 import { findProgram, launchCommand } from '../services/manager';
 import { programEnv, runProgram } from '../exec/run';

@@ -196,7 +196,8 @@ function reqGate005A1(): void {
   expect(v.ok, JSON.stringify(v.errors)).toBe(true);
   const wf = v.workflow!;
   expect(wf.worktree?.enabled).toBe(true);
-  expect(wf.nodes.map((n) => n.id)).toEqual(['tests_first', 'fail_first', 'implement', 'static_gate', 'test_stage', 'review', 'report', 'final_approval', 'pull_request']);
+  expect(wf.nodes.map((n) => n.id)).toEqual(['index_worktree', 'tests_first', 'fail_first', 'implement', 'static_gate', 'test_stage', 'review', 'report', 'final_approval', 'pull_request']);
+  expect((wf.nodes.find((n) => n.id === 'fail_first') as GateNode).kind).toBe('gate');
   expect((wf.nodes.find((n) => n.id === 'static_gate') as GateNode).kind).toBe('gate');
   expect((wf.nodes.find((n) => n.id === 'test_stage') as GateNode).kind).toBe('gate');
   const review = wf.nodes.find((n) => n.id === 'review') as PromptNode;
@@ -211,15 +212,17 @@ function reqGate005A4(): void {
   const testsFirst = wf.nodes.find((n) => n.id === 'tests_first') as PromptNode;
   expect(testsFirst.prompt).toMatch(/ONLY a stub with its\s+final signature whose body throws "not implemented"/);
   for (const lang of ['TypeScript', 'Java', 'Go', 'Python']) expect(testsFirst.prompt).toContain(lang);
-  const failFirst = wf.nodes.find((n) => n.id === 'fail_first') as { bash: string };
-  expect(failFirst.bash).toMatch(/build-failed\)\s*\n\s*echo "FAIL_FIRST=does-not-compile.*signature stub/);
+  const failFirst = wf.nodes.find((n) => n.id === 'fail_first') as unknown as { run: string };
+  expect(failFirst.run).toMatch(/build-failed\)\s*\n\s*echo "FAIL_FIRST=does-not-compile.*signature stub/);
 }
 
 function reqGate005A5(): void {
   const wf = validateWorkflow(parseYaml(fs.readFileSync(path.join(ROOT, 'src', 'workflows', 'defaults', `${BUILD_WORKFLOW}.yaml`), 'utf-8'))).workflow!;
-  const failFirst = wf.nodes.find((n) => n.id === 'fail_first') as { bash: string };
-  expect(failFirst.bash.search(/\$SS init \./)).toBeGreaterThan(-1);
-  expect(failFirst.bash.search(/\$SS init \./)).toBeLessThan(failFirst.bash.search(/\$SS stack test/));
+  expect(wf.nodes[0]!.id).toBe('index_worktree');
+  expect((wf.nodes[0] as unknown as { bash: string }).bash).toMatch(/\[ -f \.specship\/specship\.db \] \|\| \$SS init \./);
+  const failFirst = wf.nodes.find((n) => n.id === 'fail_first') as unknown as { run: string };
+  expect(failFirst.run.search(/\$SS sync/)).toBeGreaterThan(-1);
+  expect(failFirst.run.search(/\$SS sync/)).toBeLessThan(failFirst.run.search(/\$SS stack test/));
   const gate = wf.nodes.find((n) => n.id === 'static_gate') as GateNode & { run: string };
   const ready = gate.run.search(/\$SS ready /);
   expect(gate.run.search(/\$SS sync/)).toBeGreaterThan(-1);
@@ -228,6 +231,30 @@ function reqGate005A5(): void {
   const pr = wf.nodes.find((n) => n.id === 'pull_request') as { bash: string };
   expect(pr.bash.search(/git clean -fdxq -- \.specship/)).toBeGreaterThan(-1);
   expect(pr.bash.search(/git clean -fdxq -- \.specship/)).toBeLessThan(pr.bash.search(/\$SS ship/));
+}
+
+function reqGate005A6(): void {
+  const wf = validateWorkflow(parseYaml(fs.readFileSync(path.join(ROOT, 'src', 'workflows', 'defaults', `${BUILD_WORKFLOW}.yaml`), 'utf-8'))).workflow!;
+  const index = wf.nodes.find((n) => n.id === 'index_worktree') as unknown as { kind: string; bash: string; depends_on?: string[] };
+  expect(index.kind).toBe('bash');
+  expect(index.depends_on ?? []).toEqual([]);
+  // A worktree the step could not index fails the run before any agent starts.
+  expect(index.bash).toMatch(/INDEX=missing[^\n]*exit 1/);
+  expect(wf.nodes.find((n) => n.id === 'tests_first')!.depends_on).toEqual(['index_worktree']);
+}
+
+function reqGate005A7(): void {
+  const wf = validateWorkflow(parseYaml(fs.readFileSync(path.join(ROOT, 'src', 'workflows', 'defaults', `${BUILD_WORKFLOW}.yaml`), 'utf-8'))).workflow!;
+  const tools = (id: string): string[] => {
+    const n = wf.nodes.find((x) => x.id === id) as unknown as { allowed_tools?: string[]; fix_tools?: string[] };
+    return n.allowed_tools ?? n.fix_tools ?? [];
+  };
+  for (const id of ['tests_first', 'fail_first', 'implement', 'static_gate', 'test_stage']) {
+    expect(tools(id), id).toContain('specship_read');
+    expect(tools(id), id).toContain('specship_edit');
+  }
+  expect(tools('review')).toContain('specship_read');
+  expect(tools('review')).not.toContain('specship_edit');
 }
 
 async function reqGate005A2(): Promise<void> {
@@ -408,7 +435,9 @@ describe('GATE-DOC — the four commands', () => {
   it('REQ-GATE-004.A4: a small plan skips approval 1 automatically; a larger one asks for it', reqGate004A4);
   it('REQ-GATE-005.A1: the bundled specship-build workflow has the stages, gates and one approval', reqGate005A1);
   it('REQ-GATE-005.A4: stage 5 may add a not-implemented stub; fail-first names a compile break', reqGate005A4);
-  it('REQ-GATE-005.A5: fail-first indexes the worktree, the gate syncs it, stage 12 cleans it before ship', reqGate005A5);
+  it('REQ-GATE-005.A5: the first step indexes the worktree, fail-first and the gate sync it, stage 12 cleans it before ship', reqGate005A5);
+  it('REQ-GATE-005.A7: stages that write list specship_read and specship_edit; review only reads', reqGate005A7);
+  it('REQ-GATE-005.A6: tests-first waits for the indexing step, which fails the run when it cannot index', reqGate005A6);
   it('REQ-GATE-005.A2: build needs approval 1 and records the run and branch', reqGate005A2);
   it('REQ-GATE-005.A3: a run paused at approval 2 leaves awaiting-final with the report saved', reqGate005A3);
   it('REQ-GATE-006.A1: ship without approval 2 refuses and pushes nothing', reqGate006A1);

@@ -442,6 +442,8 @@ function reqDepth005A4(): void {
     ].join('\n'));
   const missing = (inputs: string) => lint(withProperty(inputs)).filter((f) => f.code === 'prop_inputs_missing');
   expect(missing('none — bounds pending open questions')).toHaveLength(1);
+  // A literal value of the domain, quoted, is not open wording.
+  expect(missing('status one of `Killed`, `Survived`, `Pending`; mutants 0..40 entries')).toHaveLength(0);
   expect(missing('amount 0.01..50000.00 at 2 dp')).toHaveLength(0);
 }
 

@@ -74,3 +74,4 @@ signals:
   spec:number:REQ-TOOLFIT-004.A4:6000: COVERED BY P1, P2
   spec:number:REQ-TOOLFIT-004.A4:30000: COVERED BY P1, P2
   callers:src/mcp/batch-tools.ts:readBatch:src/mcp/tools.ts:ToolHandler.exploreWithoutSymbols: COVERED BY P1
+  tests:src/mcp/batch-tools.ts:readBatch:__tests__/spec-check.test.ts:reqToolfit012A5: COVERED BY P1

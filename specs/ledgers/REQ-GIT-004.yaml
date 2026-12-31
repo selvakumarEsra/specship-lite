@@ -29,3 +29,6 @@ targets:
     stateful: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
 signals:
   spec:word:REQ-GIT-004:every: COVERED BY P1
+  signature:src/git/policy.ts:planStaging: COVERED BY P1
+  ordering:src/git/policy.ts:planStaging:sort: "DOES NOT APPLY — the plan's files are sorted only so that messages read the same each time; no rule depends on the order"
+  signature:src/mcp/git-tools.ts:handleGitAdd: "COVERED BY P1 — the handler stages only what the plan P1 checks allows"

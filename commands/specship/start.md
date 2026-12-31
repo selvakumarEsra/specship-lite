@@ -38,16 +38,19 @@ draft the spec.
    `## Examples`, `## Acceptance` and a `## Properties` block (or a waiver with
    a reason). For a Jira ticket add `jira_issue: <KEY>` to the frontmatter.
    Source files are blocked in this state — write only under `specs/`.
-5. Lint loop: call `mcp__specship__specship_lint` with
-   `{paths: ["specs/<file>.md"]}`. For each finding apply its `hint`; when it
-   has a `question`, ask the developer and use the answer. The report's
-   `next` entry says what to do: while its `fixNow` is above 0, fix those
-   findings and lint again — do not stop. Repeat until there are 0 errors, for
-   at most 5 rounds; then show what is left.
-6. Run the spec gate with `mcp__specship__specship_ready` (`{specId: "<REQ>"}`)
-   and fix every finding. Its plan lists the cases the tests must cover, and
-   the values to confirm: every number in the Rules and Data that the ticket
-   does not state. Show that list to the developer.
+5. Lint loop: the result of every `mcp__specship__specship_edit` on the spec
+   or its ledger ends with a **Spec check** — the lint findings, the ledger it
+   wrote and the spec gate, already run. Do NOT call
+   `mcp__specship__specship_lint` or `mcp__specship__specship_ready` after an
+   edit. For each finding apply its `fix` (the lint's `hint`); when it says
+   "ask the developer" (the lint's `question`), ask and use the answer. While the check's `Next` line says errors can be
+   fixed now, fix ALL of them in ONE `mcp__specship__specship_edit` and read
+   the new check — do not stop. Repeat until there are 0 errors, for at
+   most 5 rounds; then show what is left.
+6. Spec gate: with 0 lint errors the check ends with `READY=yes` or
+   `READY=no` for the requirement. Fix every finding of a `READY=no`. Under
+   `READY=yes` it lists the values to confirm: every number in the Rules and
+   Data that the ticket does not state. Show that list to the developer.
 7. Stop. Tell the developer the spec is ready for **approval 1** and repeat
    the values to confirm: you chose them, the ticket did not state them, and
    only the developer can say they are right. They give the approval in their

@@ -1,61 +1,68 @@
 requirement: REQ-BASE-003
 criteria:
-  A1: "EXAMPLE — a stub npm repository with a held version, an absent version and an absent scoped package"
-  A2: "EXAMPLE — one POM path held and one absent"
-  A3: "COVERED BY P1 — the Go path escaping; the PyPI page is one fixed example"
-  A4: "EXAMPLE — a 401, a 503 and a closed port against the stub"
+  A1: EXAMPLE — a stub npm repository with a held version, an absent version and an absent scoped package
+  A2: EXAMPLE — one POM path held and one absent
+  A3: COVERED BY P1 — the Go path escaping; the PyPI page is one fixed example
+  A4: EXAMPLE — a 401, a 503 and a closed port against the stub
 targets:
   src/nexus/check.ts:checkItem:
-    round-trip: "DOES NOT APPLY — an HTTP status-to-outcome mapping over one request; each branch is an example against the stub (A1, A2, A4)"
-    idempotence: "DOES NOT APPLY — an HTTP status-to-outcome mapping over one request; each branch is an example against the stub (A1, A2, A4)"
-    conservation: "DOES NOT APPLY — an HTTP status-to-outcome mapping over one request; each branch is an example against the stub (A1, A2, A4)"
-    invariant: "DOES NOT APPLY — an HTTP status-to-outcome mapping over one request; each branch is an example against the stub (A1, A2, A4)"
-    metamorphic: "DOES NOT APPLY — an HTTP status-to-outcome mapping over one request; each branch is an example against the stub (A1, A2, A4)"
-    model: "DOES NOT APPLY — an HTTP status-to-outcome mapping over one request; each branch is an example against the stub (A1, A2, A4)"
-    monotonic: "DOES NOT APPLY — an HTTP status-to-outcome mapping over one request; each branch is an example against the stub (A1, A2, A4)"
-    total: "EXAMPLE — A4 drives every non-2xx class (auth, 5xx, network) to unchecked; no input reaches a thrown error"
-    authorization: "DOES NOT APPLY — an HTTP status-to-outcome mapping over one request; each branch is an example against the stub (A1, A2, A4)"
-    stateful: "DOES NOT APPLY — an HTTP status-to-outcome mapping over one request; each branch is an example against the stub (A1, A2, A4)"
+    round-trip: DOES NOT APPLY — an HTTP status-to-outcome mapping over one request; each branch is an example against the stub (A1, A2, A4)
+    idempotence: DOES NOT APPLY — an HTTP status-to-outcome mapping over one request; each branch is an example against the stub (A1, A2, A4)
+    conservation: DOES NOT APPLY — an HTTP status-to-outcome mapping over one request; each branch is an example against the stub (A1, A2, A4)
+    invariant: DOES NOT APPLY — an HTTP status-to-outcome mapping over one request; each branch is an example against the stub (A1, A2, A4)
+    metamorphic: DOES NOT APPLY — an HTTP status-to-outcome mapping over one request; each branch is an example against the stub (A1, A2, A4)
+    model: DOES NOT APPLY — an HTTP status-to-outcome mapping over one request; each branch is an example against the stub (A1, A2, A4)
+    monotonic: DOES NOT APPLY — an HTTP status-to-outcome mapping over one request; each branch is an example against the stub (A1, A2, A4)
+    total: EXAMPLE — A4 drives every non-2xx class (auth, 5xx, network) to unchecked; no input reaches a thrown error
+    authorization: DOES NOT APPLY — an HTTP status-to-outcome mapping over one request; each branch is an example against the stub (A1, A2, A4)
+    stateful: DOES NOT APPLY — an HTTP status-to-outcome mapping over one request; each branch is an example against the stub (A1, A2, A4)
   src/nexus/check.ts:escapeGoModulePath:
-    round-trip: "APPLIES P1"
-    idempotence: "DOES NOT APPLY — a character-wise escape with no state, order or access rule; P1 states its round-trip and invariant"
-    conservation: "DOES NOT APPLY — a character-wise escape with no state, order or access rule; P1 states its round-trip and invariant"
-    invariant: "COVERED BY P1 — the escaped path holds no upper-case letter"
-    metamorphic: "DOES NOT APPLY — a character-wise escape with no state, order or access rule; P1 states its round-trip and invariant"
-    model: "DOES NOT APPLY — a character-wise escape with no state, order or access rule; P1 states its round-trip and invariant"
-    monotonic: "DOES NOT APPLY — a character-wise escape with no state, order or access rule; P1 states its round-trip and invariant"
-    total: "COVERED BY P1 — every path of the generated alphabet, including all-upper-case and slash-only, is generated"
-    authorization: "DOES NOT APPLY — a character-wise escape with no state, order or access rule; P1 states its round-trip and invariant"
-    stateful: "DOES NOT APPLY — a character-wise escape with no state, order or access rule; P1 states its round-trip and invariant"
+    round-trip: APPLIES P1
+    idempotence: DOES NOT APPLY — a character-wise escape with no state, order or access rule; P1 states its round-trip and invariant
+    conservation: DOES NOT APPLY — a character-wise escape with no state, order or access rule; P1 states its round-trip and invariant
+    invariant: COVERED BY P1 — the escaped path holds no upper-case letter
+    metamorphic: DOES NOT APPLY — a character-wise escape with no state, order or access rule; P1 states its round-trip and invariant
+    model: DOES NOT APPLY — a character-wise escape with no state, order or access rule; P1 states its round-trip and invariant
+    monotonic: DOES NOT APPLY — a character-wise escape with no state, order or access rule; P1 states its round-trip and invariant
+    total: COVERED BY P1 — every path of the generated alphabet, including all-upper-case and slash-only, is generated
+    authorization: DOES NOT APPLY — a character-wise escape with no state, order or access rule; P1 states its round-trip and invariant
+    stateful: DOES NOT APPLY — a character-wise escape with no state, order or access rule; P1 states its round-trip and invariant
   src/nexus/check.ts:mavenPomPath:
-    round-trip: "DOES NOT APPLY — a fixed string layout of group, artifact and version; example A2 pins it"
-    idempotence: "DOES NOT APPLY — a fixed string layout of group, artifact and version; example A2 pins it"
-    conservation: "DOES NOT APPLY — a fixed string layout of group, artifact and version; example A2 pins it"
-    invariant: "DOES NOT APPLY — a fixed string layout of group, artifact and version; example A2 pins it"
-    metamorphic: "DOES NOT APPLY — a fixed string layout of group, artifact and version; example A2 pins it"
-    model: "DOES NOT APPLY — a fixed string layout of group, artifact and version; example A2 pins it"
-    monotonic: "DOES NOT APPLY — a fixed string layout of group, artifact and version; example A2 pins it"
-    total: "DOES NOT APPLY — a fixed string layout of group, artifact and version; example A2 pins it"
-    authorization: "DOES NOT APPLY — a fixed string layout of group, artifact and version; example A2 pins it"
-    stateful: "DOES NOT APPLY — a fixed string layout of group, artifact and version; example A2 pins it"
+    round-trip: DOES NOT APPLY — a fixed string layout of group, artifact and version; example A2 pins it
+    idempotence: DOES NOT APPLY — a fixed string layout of group, artifact and version; example A2 pins it
+    conservation: DOES NOT APPLY — a fixed string layout of group, artifact and version; example A2 pins it
+    invariant: DOES NOT APPLY — a fixed string layout of group, artifact and version; example A2 pins it
+    metamorphic: DOES NOT APPLY — a fixed string layout of group, artifact and version; example A2 pins it
+    model: DOES NOT APPLY — a fixed string layout of group, artifact and version; example A2 pins it
+    monotonic: DOES NOT APPLY — a fixed string layout of group, artifact and version; example A2 pins it
+    total: DOES NOT APPLY — a fixed string layout of group, artifact and version; example A2 pins it
+    authorization: DOES NOT APPLY — a fixed string layout of group, artifact and version; example A2 pins it
+    stateful: DOES NOT APPLY — a fixed string layout of group, artifact and version; example A2 pins it
   src/nexus/check.ts:pypiHasVersion:
-    round-trip: "DOES NOT APPLY — a filename match on one fixed index page; example A3 covers the wheel, the archive and the absent version"
-    idempotence: "DOES NOT APPLY — a filename match on one fixed index page; example A3 covers the wheel, the archive and the absent version"
-    conservation: "DOES NOT APPLY — a filename match on one fixed index page; example A3 covers the wheel, the archive and the absent version"
-    invariant: "DOES NOT APPLY — a filename match on one fixed index page; example A3 covers the wheel, the archive and the absent version"
-    metamorphic: "DOES NOT APPLY — a filename match on one fixed index page; example A3 covers the wheel, the archive and the absent version"
-    model: "DOES NOT APPLY — a filename match on one fixed index page; example A3 covers the wheel, the archive and the absent version"
-    monotonic: "DOES NOT APPLY — a filename match on one fixed index page; example A3 covers the wheel, the archive and the absent version"
-    total: "DOES NOT APPLY — a filename match on one fixed index page; example A3 covers the wheel, the archive and the absent version"
-    authorization: "DOES NOT APPLY — a filename match on one fixed index page; example A3 covers the wheel, the archive and the absent version"
-    stateful: "DOES NOT APPLY — a filename match on one fixed index page; example A3 covers the wheel, the archive and the absent version"
+    round-trip: DOES NOT APPLY — a filename match on one fixed index page; example A3 covers the wheel, the archive and the absent version
+    idempotence: DOES NOT APPLY — a filename match on one fixed index page; example A3 covers the wheel, the archive and the absent version
+    conservation: DOES NOT APPLY — a filename match on one fixed index page; example A3 covers the wheel, the archive and the absent version
+    invariant: DOES NOT APPLY — a filename match on one fixed index page; example A3 covers the wheel, the archive and the absent version
+    metamorphic: DOES NOT APPLY — a filename match on one fixed index page; example A3 covers the wheel, the archive and the absent version
+    model: DOES NOT APPLY — a filename match on one fixed index page; example A3 covers the wheel, the archive and the absent version
+    monotonic: DOES NOT APPLY — a filename match on one fixed index page; example A3 covers the wheel, the archive and the absent version
+    total: DOES NOT APPLY — a filename match on one fixed index page; example A3 covers the wheel, the archive and the absent version
+    authorization: DOES NOT APPLY — a filename match on one fixed index page; example A3 covers the wheel, the archive and the absent version
+    stateful: DOES NOT APPLY — a filename match on one fixed index page; example A3 covers the wheel, the archive and the absent version
 signals:
-  "spec:number:REQ-BASE-003:404": "EXAMPLE — A2 and A1 drive a 404 to missing"
-  "spec:number:REQ-BASE-003:410": "DOES NOT APPLY — a Go proxy answers 410 for a gone module; treated as 404 by the same branch, which A2 exercises"
-  "spec:number:REQ-BASE-003:401": "EXAMPLE — A4 drives a 401 to unchecked"
-  "spec:number:REQ-BASE-003:403": "DOES NOT APPLY — the shared transport maps 403 to a permission error on the same unchecked branch A4 exercises"
-  "spec:word:REQ-BASE-003:every": "EXAMPLE — A1 checks one metadata request serves two versions of one name"
-  "spec:number:REQ-BASE-003.A2:200": "EXAMPLE — A2"
-  "spec:number:REQ-BASE-003.A2:404": "EXAMPLE — A2"
-  "spec:number:REQ-BASE-003.A4:401": "EXAMPLE — A4"
-  "spec:number:REQ-BASE-003.A4:503": "EXAMPLE — A4"
+  spec:number:REQ-BASE-003:404: EXAMPLE — A2 and A1 drive a 404 to missing
+  spec:number:REQ-BASE-003:410: DOES NOT APPLY — a Go proxy answers 410 for a gone module; treated as 404 by the same branch, which A2 exercises
+  spec:number:REQ-BASE-003:401: EXAMPLE — A4 drives a 401 to unchecked
+  spec:number:REQ-BASE-003:403: DOES NOT APPLY — the shared transport maps 403 to a permission error on the same unchecked branch A4 exercises
+  spec:word:REQ-BASE-003:every: EXAMPLE — A1 checks one metadata request serves two versions of one name
+  spec:number:REQ-BASE-003.A2:200: EXAMPLE — A2
+  spec:number:REQ-BASE-003.A2:404: EXAMPLE — A2
+  spec:number:REQ-BASE-003.A4:401: EXAMPLE — A4
+  spec:number:REQ-BASE-003.A4:503: EXAMPLE — A4
+  signature:src/nexus/check.ts:checkItem: "EXAMPLE — one fixed request for each package format against a stub registry in the acceptance tests"
+  "state:src/nexus/check.ts:checkItem:status:": "DOES NOT APPLY — the status of one checked item (found, missing, unchecked) is a result field, not a lifecycle"
+  ordering:src/nexus/check.ts:checkItem:page: "DOES NOT APPLY — the word names a registry's index page in a message; no result is paged"
+  signature:src/nexus/check.ts:escapeGoModulePath: COVERED BY P1
+  signature:src/nexus/check.ts:mavenPomPath: "EXAMPLE — fixed Maven coordinates and their path in the acceptance tests"
+  validation:src/nexus/check.ts:mavenPomPath:throw new error: "EXAMPLE — one malformed coordinate that throws, in the acceptance tests"
+  signature:src/nexus/check.ts:pypiHasVersion: "EXAMPLE — fixed index pages with and without the version in the acceptance tests"

@@ -30,3 +30,8 @@ signals:
   spec:word:REQ-GUARD-003:must not: COVERED BY P1
   spec:word:REQ-GUARD-003:every: EXAMPLE — A3 lists the commands that pass
   spec:number:REQ-GUARD-003.A1:12: COVERED BY P1
+  signature:src/guard/guardrails.ts:decideShell: COVERED BY P1
+  signature:src/guard/hook.ts:runGuardHook: "EXAMPLE — the hook reads the work state and hands the call to the decision the properties check; one call for each kind of tool pins the wiring"
+  state:src/guard/hook.ts:runGuardHook:state =: "EXAMPLE — the hook reads the work state and hands the call to the decision the properties check; one call for each kind of tool pins the wiring"
+  state:src/guard/hook.ts:runGuardHook:state ===: "EXAMPLE — the hook reads the work state and hands the call to the decision the properties check; one call for each kind of tool pins the wiring"
+  "state:src/guard/hook.ts:runGuardHook:state:": "EXAMPLE — the hook reads the work state and hands the call to the decision the properties check; one call for each kind of tool pins the wiring"

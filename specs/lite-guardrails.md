@@ -147,7 +147,7 @@ verifies:
   inputs: state from the six work states; bypass flag true or false; source path of 1..4 segments of length 1..12 ending in .ts, .java, .py or .go; spec path `specs/` plus 1..3 segments ending in .md
   oracle: sourceResult.allow == (state == 'building' or bypass) and specResult.allow == true
   covers: A1, A2
-  tags: security
+  tags: security, business
 
 <!-- id: REQ-GUARD-003 -->
 ## G8/G9/G12: the agent's shell MUST NOT push, skip hooks, approve or read credentials
@@ -184,12 +184,12 @@ verifies:
   inputs: 0..3 benign commands from a fixed list of 12, joined with `&&`, `;`, `||` or `|` around one `git push` with 0..3 arguments of length 1..15 and 1..3 spaces between words
   oracle: result.allow == false and result.rule == 'G9'
   covers: A1
-  tags: security
+  tags: security, business
 
 <!-- id: REQ-GUARD-004 -->
 ## G4: stage 6 MUST NOT start until stage 5's tests were seen failing
 
-The `specship-build` workflow's `fail_first` node runs the stack's test lane
+The `specship-build` workflow's `fail_first` gate runs the stack's test lane
 after the tests-first stage and before implement. It passes only when the tests
 fail; a test lane that passes before the code exists stops the run with the
 message that a test passed before the code existed. An environment or build
@@ -203,12 +203,18 @@ implementations:
 verifies:
   - __tests__/guard-workflow.test.ts:reqGuard004A1
   - __tests__/guard-workflow.test.ts:reqGuard004A2
+  - __tests__/guard-workflow.test.ts:reqGuard004A3
+  - __tests__/guard-workflow.test.ts:reqGuard004A4
 
 ## Acceptance
 <!-- id: REQ-GUARD-004.A1 -->
 - `implement` depends on `fail_first`, and `fail_first` depends on `tests_first`.
 <!-- id: REQ-GUARD-004.A2 -->
 - The `fail_first` script exits 0 for `VERIFY_RESULT=ran-and-failed` and non-zero for `ran-and-passed`, `env-failed`, `build-failed` and a missing marker.
+<!-- id: REQ-GUARD-004.A3 -->
+- `fail_first` is a gate: when its check fails, an agent is given the check's output and may fix the tests or the signature stub, with tools that read and write files and none that runs code, at most 2 times; the check then runs again, and only its last run decides. The fix prompt names the three cases it can repair (`does-not-compile`, `no-tests`, `passed-before-code`) and forbids implementation code. On 2026-12-31 the tests `gemini-3.8-flash` wrote did not compile (`export` inside a `describe` block), and the run ended there with no attempt to repair them.
+<!-- id: REQ-GUARD-004.A4 -->
+- When the project's build fails in the test lane of a Node project, what the build printed is shown before the `build-failed` marker, so the fix sees the compiler's errors. It used to show only "npm run build failed".
 
 <!-- id: REQ-GUARD-005 -->
 ## G5: the host's search tools MUST be denied in an indexed repo

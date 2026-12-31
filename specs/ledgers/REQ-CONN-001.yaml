@@ -83,3 +83,15 @@ signals:
   spec:number:REQ-CONN-001.A4:403: EXAMPLE — one status per kind in A4
   spec:number:REQ-CONN-001.A4:404: EXAMPLE — one status per kind in A4
   spec:word:REQ-CONN-001.A6:only: COVERED BY P1
+  signature:src/connectors/http.ts:ConnectorHttp: "COVERED BY P1, P2 — every request goes through the URL check of P1 and every message through the redaction of P2"
+  validation:src/connectors/http.ts:ConnectorHttp:throw new connectorerror: "EXAMPLE — one stubbed response for each error kind (401, 403, 404, 429, 5xx) in the acceptance tests"
+  state:src/connectors/http.ts:ConnectorHttp:status ===: "DOES NOT APPLY — an HTTP response status, not a lifecycle state"
+  "state:src/connectors/http.ts:ConnectorHttp:status:": "DOES NOT APPLY — an HTTP response status, not a lifecycle state"
+  security:src/connectors/http.ts:ConnectorHttp:permission: "DOES NOT APPLY — `permission` is the name of the error kind for an HTTP 403 from the remote system; SpecShip grants and checks no permission here"
+  signature:src/connectors/http.ts:resolveRequestUrl: COVERED BY P1
+  signature:src/connectors/http.ts:redactSecret: COVERED BY P2
+  signature:src/connectors/config.ts:resolveConnectorSettings: "EXAMPLE — fixed environment and config file cases in the acceptance tests"
+  validation:src/connectors/config.ts:resolveConnectorSettings:throw new connectorerror: "EXAMPLE — a missing URL and a credential in the repository each throw, in the acceptance tests"
+  signature:src/connectors/config.ts:saveConnectorConfig: "EXAMPLE — one save with the file mode checked in the acceptance tests"
+  signature:src/connectors/types.ts:skippedLane: "EXAMPLE — one connector error turned into a skipped lane in the acceptance tests"
+  "state:src/connectors/types.ts:skippedLane:status:": "DOES NOT APPLY — the status of one lane in a report (ran, skipped), a result field, not a lifecycle"

@@ -51,3 +51,4 @@ signals:
   spec:rule:REQ-TOOLFIT-001:R6: COVERED BY P1
   tests:src/mcp/tool-fit.ts:normalizeToolArgs:__tests__/tool-fit.test.ts:reqToolfit001A5: COVERED BY P1
   callers:src/mcp/tool-fit.ts:normalizeToolArgs:src/mcp/batch-tools.ts:handleBatchTool: COVERED BY P1
+  tests:src/mcp/cli-tools.ts:handleCliTool:__tests__/telemetry-collect.test.ts:reqCollect002A4: COVERED BY P1

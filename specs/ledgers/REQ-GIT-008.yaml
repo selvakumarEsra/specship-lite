@@ -1,45 +1,48 @@
 requirement: REQ-GIT-008
 criteria:
-  A1: "COVERED BY P1 — no approval 2 is refused, naming stage 12"
-  A2: "EXAMPLE — a push to a local bare remote"
-  A3: "COVERED BY P1 — other branch or protected branch"
-  A4: "EXAMPLE — a missing remote"
+  A1: COVERED BY P1 — no approval 2 is refused, naming stage 12
+  A2: EXAMPLE — a push to a local bare remote
+  A3: COVERED BY P1 — other branch or protected branch
+  A4: EXAMPLE — a missing remote
 targets:
   src/mcp/git-tools.ts:handleGitPush:
-    round-trip: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    idempotence: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    conservation: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    invariant: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    metamorphic: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    model: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    monotonic: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    total: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    authorization: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
-    stateful: "DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler"
+    round-trip: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    idempotence: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    conservation: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    invariant: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    metamorphic: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    model: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    monotonic: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    total: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    authorization: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
+    stateful: DOES NOT APPLY — an MCP handler that validates, runs one git call and formats the result; the decisions it calls carry the properties and the examples drive the handler
   src/guard/work-state.ts:hasApproval:
-    round-trip: "DOES NOT APPLY — an existing one-line lookup"
-    idempotence: "DOES NOT APPLY — an existing one-line lookup"
-    conservation: "DOES NOT APPLY — an existing one-line lookup"
-    invariant: "DOES NOT APPLY — an existing one-line lookup"
-    metamorphic: "DOES NOT APPLY — an existing one-line lookup"
-    model: "DOES NOT APPLY — an existing one-line lookup"
-    monotonic: "DOES NOT APPLY — an existing one-line lookup"
-    total: "DOES NOT APPLY — an existing one-line lookup"
-    authorization: "COVERED BY P1 — the oracle uses it"
-    stateful: "DOES NOT APPLY — an existing one-line lookup"
+    round-trip: DOES NOT APPLY — an existing one-line lookup
+    idempotence: DOES NOT APPLY — an existing one-line lookup
+    conservation: DOES NOT APPLY — an existing one-line lookup
+    invariant: DOES NOT APPLY — an existing one-line lookup
+    metamorphic: DOES NOT APPLY — an existing one-line lookup
+    model: DOES NOT APPLY — an existing one-line lookup
+    monotonic: DOES NOT APPLY — an existing one-line lookup
+    total: DOES NOT APPLY — an existing one-line lookup
+    authorization: COVERED BY P1 — the oracle uses it
+    stateful: DOES NOT APPLY — an existing one-line lookup
   src/git/policy.ts:decidePush:
-    round-trip: "DOES NOT APPLY — a yes/no gate with no inverse, quantity or order"
-    idempotence: "DOES NOT APPLY — a yes/no gate with no inverse, quantity or order"
-    conservation: "DOES NOT APPLY — a yes/no gate with no inverse, quantity or order"
-    invariant: "DOES NOT APPLY — a yes/no gate with no inverse, quantity or order"
-    metamorphic: "DOES NOT APPLY — a yes/no gate with no inverse, quantity or order"
-    model: "DOES NOT APPLY — a yes/no gate with no inverse, quantity or order"
-    monotonic: "DOES NOT APPLY — a yes/no gate with no inverse, quantity or order"
-    total: "COVERED BY P1"
-    authorization: "APPLIES P1"
-    stateful: "DOES NOT APPLY — a yes/no gate with no inverse, quantity or order"
+    round-trip: DOES NOT APPLY — a yes/no gate with no inverse, quantity or order
+    idempotence: DOES NOT APPLY — a yes/no gate with no inverse, quantity or order
+    conservation: DOES NOT APPLY — a yes/no gate with no inverse, quantity or order
+    invariant: DOES NOT APPLY — a yes/no gate with no inverse, quantity or order
+    metamorphic: DOES NOT APPLY — a yes/no gate with no inverse, quantity or order
+    model: DOES NOT APPLY — a yes/no gate with no inverse, quantity or order
+    monotonic: DOES NOT APPLY — a yes/no gate with no inverse, quantity or order
+    total: COVERED BY P1
+    authorization: APPLIES P1
+    stateful: DOES NOT APPLY — a yes/no gate with no inverse, quantity or order
 signals:
-  spec:number:REQ-GIT-008:12: "COVERED BY P1"
-  spec:word:REQ-GIT-008:only: "COVERED BY P1"
-  spec:word:REQ-GIT-008:never: "EXAMPLE — the push argv is checked to hold no force, no-verify or foreign refspec"
-  spec:number:REQ-GIT-008.A1:12: "COVERED BY P1"
+  spec:number:REQ-GIT-008:12: COVERED BY P1
+  spec:word:REQ-GIT-008:only: COVERED BY P1
+  spec:word:REQ-GIT-008:never: EXAMPLE — the push argv is checked to hold no force, no-verify or foreign refspec
+  spec:number:REQ-GIT-008.A1:12: COVERED BY P1
+  signature:src/guard/work-state.ts:hasApproval: "COVERED BY P1 — P1 draws the approvals the push decision reads"
+  "state:src/guard/work-state.ts:hasApproval:state:": "COVERED BY P1 — P1 draws the approvals the push decision reads"
+  state:src/guard/work-state.ts:hasApproval:workstate: "COVERED BY P1 — P1 draws the approvals the push decision reads"

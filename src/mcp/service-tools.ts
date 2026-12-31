@@ -14,7 +14,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as zlib from 'zlib';
 import type { ToolDefinition, ToolResult } from './tools';
-import { isInside, scopeBuildPath } from '../build/policy';
+import { isInside, scopeBuildPath } from '../buildtools/policy';
 import { projectRepos, repoOf } from '../git/policy';
 import { checkService, writePlanFile, type CheckedService } from '../services/preflight';
 import { runProgram, type RunResult } from '../exec/run';

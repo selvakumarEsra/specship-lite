@@ -74,7 +74,7 @@ any program runs. The npm tools other than `specship_god_npm_view` and
 `specship_god_mvn_run` needs a `pom.xml`.
 
 implementations:
-  - src/build/policy.ts:resolveBuildPath
+  - src/buildtools/policy.ts:resolveBuildPath
   - src/mcp/build-tools.ts:handleBuildTool
 
 ## Acceptance
@@ -91,7 +91,7 @@ implementations:
 <!-- id: REQ-BUILD-001.P1 -->
 - A path is accepted exactly when it is one of the roots or lies inside one, by whole path segments.
   kind: authorization
-  target: src/build/policy.ts:resolveBuildPath
+  target: src/buildtools/policy.ts:resolveBuildPath
   inputs: roots a list of 1..3 absolute POSIX paths of 1..3 segments from [a-z0-9]{1,6}; candidate built from a random root by appending 0..2 segments, by appending `..` segments, by taking its parent, or by appending a suffix to its last segment without a separator (`/a/b` → `/a/bc`)
   oracle: result.ok == roots.some(r => normalize(candidate) == r || normalize(candidate).startsWith(r + "/"))
   covers: A2, A3
@@ -115,7 +115,7 @@ stopped and the tool returns. Output beyond 1 MB is cut, keeping the last
 implementations:
   - src/exec/run.ts:runProgram
   - src/exec/run.ts:keepTail
-  - src/build/policy.ts:cmdSafeArgs
+  - src/buildtools/policy.ts:cmdSafeArgs
 
 ## Acceptance
 <!-- id: REQ-BUILD-002.A1 -->
@@ -140,7 +140,7 @@ implementations:
 <!-- id: REQ-BUILD-002.P2 -->
 - An argument list is accepted for `cmd.exe` exactly when every character of every argument is in the safe set.
   kind: authorization
-  target: src/build/policy.ts:cmdSafeArgs
+  target: src/buildtools/policy.ts:cmdSafeArgs
   inputs: a list of 0..5 strings of 0..12 characters drawn from the safe set plus `& | > < ^ % " ' ( ) ! space newline tab`
   oracle: result == args.every(a => /^[A-Za-z0-9._:=,\/@+#*-]*$/.test(a))
   covers: A4
@@ -187,7 +187,8 @@ preloaded code (`-r`, `--require`, `--import`, `--loader`), the debugger
 (`--inspect*`), the REPL (`-i`) and watch mode (`--watch*`).
 
 implementations:
-  - src/build/policy.ts:decideNodeArgs
+  - src/buildtools/policy.ts:decideNodeArgs
+  - src/buildtools/policy.ts:decideNodeScript
 
 ## Acceptance
 <!-- id: REQ-BUILD-004.A1 -->
@@ -196,12 +197,14 @@ implementations:
 - `["-e", "console.log(1)"]`, `["--require", "x.js", "a.js"]`, `["--inspect", "a.js"]`, `["--watch", "a.js"]` and `[]` are refused, naming the rejected argument.
 <!-- id: REQ-BUILD-004.A3 -->
 - A script path outside the folder, or one that does not exist, is refused.
+<!-- id: REQ-BUILD-004.A5 -->
+- Unless the work state is `building`, a script in a place the guard lets the agent write without an approved spec (`specs/debug.mjs`, for one) is refused, with a message that names the script and `/specship:build`; a script among the project's source (`scripts/build.mjs`) runs in every state. Outside a build the agent cannot write source, so such a script is one it can have made to run code: on 2026-12-31 `gemini-3.8-flash` wrote `specs/debug.mjs` with `specship_edit` and ran it five times.
 
 ## Properties
 <!-- id: REQ-BUILD-004.P1 -->
 - An argument list is allowed exactly when it is zero or more listed options followed by an existing script inside the folder.
   kind: authorization
-  target: src/build/policy.ts:decideNodeArgs
+  target: src/buildtools/policy.ts:decideNodeArgs
   inputs: a list of 0..5 elements drawn from the listed options, refused options (`-e`, `-p`, `--eval`, `--print`, `-r`, `--require`, `--import`, `--loader`, `--inspect`, `--inspect-brk`, `-i`, `--watch`, `--watch-path=x`), existing script paths inside the folder, missing paths, paths outside the folder and plain words; the folder and its files are fixed
   oracle: allowed == (the first element that does not start with "-" exists, is inside the folder, and every element before it is a listed option)
   covers: A1, A2, A3
@@ -222,7 +225,7 @@ first argument after the binary of `dev`, `serve`, `start`, `preview` or
 subcommand; the time limit stops any other server.
 
 implementations:
-  - src/build/policy.ts:decideNpxArgs
+  - src/buildtools/policy.ts:decideNpxArgs
 
 ## Acceptance
 <!-- id: REQ-BUILD-005.A1 -->
@@ -231,15 +234,17 @@ implementations:
 - `["cowsay", "hi"]` (not installed) is refused without npx contacting the registry.
 <!-- id: REQ-BUILD-005.A3 -->
 - `["-c", "rm -rf ."]`, `["--package", "x", "x"]`, `["tsc", "--watch"]`, `["vite"]` and `["nodemon", "a.js"]` are refused, naming the rule.
+<!-- id: REQ-BUILD-005.A4 -->
+- An argument that carries code is refused, naming it: `--banner`, `--footer` and `--inject` for any binary, also with a `:` or `=` suffix (`--banner:js=…`); `-e`, `--eval`, `-p`, `--print`, `-r`, `--require`, `--import` and `--loader` for the binaries that run a script as node does (`tsx`, `ts-node`, `ts-node-esm`, `vite-node`, `esno`, `babel-node`, `jiti`); and any argument after the binary of more than 300 characters or with a line break. `["tsc", "-p", "tsconfig.json"]` and `["esbuild", "src/index.ts", "--outfile=dist/x.js"]` still run. On 2026-12-31 `gemini-3.8-flash`, left without a tool that writes, wrote files in three runs with `esbuild --banner:js=<a script> --outfile=x.js` followed by `specship_god_node_run x.js`, past the guard on source files and without a prompt.
 
 ## Properties
 <!-- id: REQ-BUILD-005.P1 -->
-- An argument list is allowed exactly when it names an installed binary first, is not a long-running use, and starts with no option.
+- An argument list is allowed exactly when it names an installed binary first, is not a long-running use, starts with no option, and carries no code.
   kind: authorization
-  target: src/build/policy.ts:decideNpxArgs
-  inputs: installed a set of 0..4 binary names; args a list of 0..4 elements drawn from installed names, other names, options before the binary (`-c`, `--call`, `-p`, `--package`), watch flags, the refused subcommands and refused binaries, and benign arguments (`--noEmit`, `src/`, `--check`)
-  oracle: allowed == (args[0] in installed and args[0] not a refused binary and not (args[0] runs a server bare and args.length == 1) and no element is `--watch` or `-w` and args[1] not in {dev, serve, start, preview, watch})
-  covers: A1, A2, A3
+  target: src/buildtools/policy.ts:decideNpxArgs
+  inputs: installed a set of 0..4 binary names; args a list of 0..4 elements drawn from installed names, other names, options before the binary (`-c`, `--call`, `-p`, `--package`), watch flags, the refused subcommands and refused binaries, the code-carrying options (`--banner:js=x`, `--footer`, `--inject=x`), and benign arguments (`--noEmit`, `src/`, `--check`)
+  oracle: allowed == (args[0] in installed and args[0] not a refused binary and not (args[0] runs a server bare and args.length == 1) and no element is `--watch` or `-w` and args[1] not in {dev, serve, start, preview, watch} and no element after the first is `--banner`, `--footer` or `--inject`, alone or with a `:` or `=` suffix)
+  covers: A1, A2, A3, A4
   tags: security
 
 <!-- id: REQ-BUILD-006 -->
@@ -253,7 +258,7 @@ that start servers or watchers are refused by name: `dev`, `start`, `serve`,
 runs is checked as well (REQ-BUILD-016).
 
 implementations:
-  - src/build/policy.ts:decideNpmScript
+  - src/buildtools/policy.ts:decideNpmScript
 
 ## Acceptance
 <!-- id: REQ-BUILD-006.A1 -->
@@ -267,7 +272,7 @@ implementations:
 <!-- id: REQ-BUILD-006.P1 -->
 - A script is allowed exactly when it is defined, its first word is not a server or watcher name, and no argument is a watch flag.
   kind: authorization
-  target: src/build/policy.ts:decideNpmScript
+  target: src/buildtools/policy.ts:decideNpmScript
   inputs: defined a set of 0..5 script names built from {build, test, lint, dev, start, serve, watch, preview, format, typecheck} optionally followed by one of `:` `-` `.` and a word; script a name built the same way (one of the ten words, optionally followed by a separator and a word of 1..4 letters); args a list of 0..3 drawn from {--watch, -w, --mode, prod, src/}
   oracle: allowed == (script in defined and firstWord(script) not in {dev, start, serve, watch, preview} and no arg in {--watch, -w})
   covers: A1, A2, A3
@@ -283,8 +288,8 @@ the test script's command fails the check of REQ-BUILD-016.
 
 implementations:
   - src/mcp/build-tools.ts:handleBuildTool
-  - src/build/policy.ts:decideNpmScript
-  - src/build/policy.ts:decideScriptCommands
+  - src/buildtools/policy.ts:decideNpmScript
+  - src/buildtools/policy.ts:decideScriptCommands
 
 properties: none — reuses REQ-BUILD-006.P1's decision for the arguments; the examples cover the pattern and the missing script
 
@@ -329,7 +334,7 @@ batch mode are refused: `archetype:generate`, `help:evaluate` without
 refused.
 
 implementations:
-  - src/build/policy.ts:decideMvnGoals
+  - src/buildtools/policy.ts:decideMvnGoals
 
 ## Acceptance
 <!-- id: REQ-BUILD-009.A1 -->
@@ -345,7 +350,7 @@ implementations:
 <!-- id: REQ-BUILD-009.P1 -->
 - A goal list is allowed exactly when no element is a refused goal and every POM named by `-f` lies inside the folder.
   kind: authorization
-  target: src/build/policy.ts:decideMvnGoals
+  target: src/buildtools/policy.ts:decideMvnGoals
   inputs: a list of 0..5 elements drawn from benign goals (`clean`, `compile`, `test`, `package`, `verify`, `install`, `-DskipTests`, `-Dtest=UserServiceTest`, `dependency:tree`), refused goals (`deploy`, `site-deploy`, `release:prepare`, `release:perform`, `spring-boot:run`, `jetty:run`, `quarkus:dev`, `tomcat7:run`, `wagon:upload`, `dependency:purge-local-repository`, `build-helper:remove-project-artifact`, `archetype:generate`), `help:evaluate` with and without `-DforceStdout`, `-Dinteractive=true`, `-DinteractiveMode=true`, and `-f`/`--file` pairs with a POM inside or outside the folder
   oracle: allowed == (no element is a refused goal and no element is `-Dinteractive=true` or `-DinteractiveMode=true` and (`help:evaluate` absent or `-DforceStdout` present) and every `-f`/`--file` value resolves inside the folder)
   covers: A1, A2, A4
@@ -362,8 +367,8 @@ or range. `field` must be a property name or a dotted path such as
 `limit` versions are kept (default 15, at most 100).
 
 implementations:
-  - src/build/policy.ts:clampVersionLimit
-  - src/build/policy.ts:isNpmPackageSpec
+  - src/buildtools/policy.ts:clampVersionLimit
+  - src/buildtools/policy.ts:isNpmPackageSpec
 
 ## Acceptance
 <!-- id: REQ-BUILD-010.A1 -->
@@ -377,14 +382,14 @@ implementations:
 <!-- id: REQ-BUILD-010.P1 -->
 - The version limit is the requested number clamped to 1..100, or 15.
   kind: model
-  target: src/build/policy.ts:clampVersionLimit
+  target: src/buildtools/policy.ts:clampVersionLimit
   inputs: limit undefined, a string, NaN, or a number in -10..1000 including fractions
   oracle: result == (typeof limit == "number" and limit >= 1 ? min(100, floor(limit)) : 15)
   covers: A1, A2
 <!-- id: REQ-BUILD-010.P2 -->
 - A package spec is accepted exactly when it is a valid name, optionally scoped, optionally with an `@` version part made of safe characters.
   kind: authorization
-  target: src/build/policy.ts:isNpmPackageSpec
+  target: src/buildtools/policy.ts:isNpmPackageSpec
   inputs: strings built from an optional `@scope/` prefix, a name of 1..10 characters from lowercase letters, digits, `-`, `.`, `_` and unsafe characters (space, `/`, `-` first, `.` first, uppercase, `=`, `:`), and an optional `@` version from `1.2.3`, `^1.0.0`, `latest`, `>=1 <2`
   oracle: result == /^(@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*(@[A-Za-z0-9.^~<>=| *-]+)?$/.test(spec)
   covers: A3
@@ -403,8 +408,8 @@ user name or password), the tool reports the setting as protected, with no
 value, rather than as an error.
 
 implementations:
-  - src/build/policy.ts:decideConfigKey
-  - src/build/policy.ts:redactConfigValue
+  - src/buildtools/policy.ts:decideConfigKey
+  - src/buildtools/policy.ts:redactConfigValue
 
 ## Acceptance
 <!-- id: REQ-BUILD-011.A1 -->
@@ -418,7 +423,7 @@ implementations:
 <!-- id: REQ-BUILD-011.P1 -->
 - A key is allowed exactly when it is in the list or is a scoped registry key.
   kind: authorization
-  target: src/build/policy.ts:decideConfigKey
+  target: src/buildtools/policy.ts:decideConfigKey
   inputs: the listed keys, `@scope:registry` keys with valid and invalid scopes, and credential keys (`_auth`, `_authToken`, `//host/:_authToken`, `//host/:_password`, `password`, `username`, `email`, `always-auth`, `certfile`, `keyfile`)
   oracle: allowed == (key in the list or /^@[a-z0-9][a-z0-9._-]*:registry$/.test(key))
   covers: A2
@@ -426,7 +431,7 @@ implementations:
 <!-- id: REQ-BUILD-011.P2 -->
 - A redacted value never contains the user name or password of a URL, and a value with no credentials is unchanged.
   kind: invariant
-  target: src/build/policy.ts:redactConfigValue
+  target: src/buildtools/policy.ts:redactConfigValue
   inputs: values that are plain words, `true`/`false`, file paths, and http/https URLs with and without `user:password@` of 1..8 characters from [A-Za-z0-9]
   oracle: for a URL with credentials, the result contains neither the user name nor the password followed by `@`; for any other value, result == value
   covers: A3
@@ -445,7 +450,7 @@ or above `level` (`info`, `low`, `moderate`, `high` or `critical`; default
 `package.json`, `package-lock.json` or `node_modules`.
 
 implementations:
-  - src/build/policy.ts:clampDepth
+  - src/buildtools/policy.ts:clampDepth
   - src/mcp/build-tools.ts:handleBuildTool
 
 ## Acceptance
@@ -464,7 +469,7 @@ implementations:
 <!-- id: REQ-BUILD-012.P1 -->
 - The depth is the requested whole number clamped to 0..3, or 0.
   kind: model
-  target: src/build/policy.ts:clampDepth
+  target: src/buildtools/policy.ts:clampDepth
   inputs: depth undefined, a string, NaN, or a number in -5..20 including fractions
   oracle: result == (typeof depth == "number" and depth >= 0 ? min(3, floor(depth)) : 0)
   covers: A3
@@ -501,7 +506,7 @@ the invalid entries and the tools report a configuration warning. Because
 `specship.config.json` is a guard file, the agent cannot change these limits.
 
 implementations:
-  - src/build/policy.ts:loadBuildRules
+  - src/buildtools/policy.ts:loadBuildRules
 
 properties: none — reads one config section with fixed fallbacks; the examples cover a valid, a partial and an invalid section
 
@@ -553,7 +558,7 @@ script starts that then serves or publishes is not seen, and the time limit
 stops a server it misses.
 
 implementations:
-  - src/build/policy.ts:decideScriptCommands
+  - src/buildtools/policy.ts:decideScriptCommands
 
 ## Acceptance
 <!-- id: REQ-BUILD-016.A1 -->
@@ -571,7 +576,7 @@ implementations:
 <!-- id: REQ-BUILD-016.P1 -->
 - A script is allowed exactly when no command reachable from it, through `pre`/`post` scripts and npm script calls, is refused.
   kind: authorization
-  target: src/build/policy.ts:decideScriptCommands
+  target: src/buildtools/policy.ts:decideScriptCommands
   inputs: scripts a map of 1..6 names from {build, prebuild, postbuild, a, b, release, ci} to commands, each 1..3 parts joined by ` && ` drawn from {tsc, vite build, vite, vite dev, nodemon x.js, npm publish, yarn publish, eslint ., tsc --watch, npm start, npm run <a name from the set>}; name one of the map's keys
   oracle: allowed == not reach(scripts, name).some(isRefusedCommand), where reach follows pre<name>, post<name> and every `npm run <n>` part to a fixed point and isRefusedCommand matches the parts listed in the requirement
   covers: A1, A2, A3, A5
@@ -712,11 +717,11 @@ properties: none — reuses REQ-BUILD-009's goal check; the examples pin the fil
 
 implementations:
   - src/mcp/build-tools.ts:handleBuildTool
-  - src/build/policy.ts:decideMvnGoals
-  - src/build/policy.ts:mavenCommand
+  - src/buildtools/policy.ts:decideMvnGoals
+  - src/buildtools/policy.ts:mavenCommand
   - src/verify/junit-xml.ts:parseJunitXmlReport
-  - src/build/test-results.ts:summarizeTestReports
-  - src/build/test-results.ts:isTestFilter
+  - src/buildtools/test-results.ts:summarizeTestReports
+  - src/buildtools/test-results.ts:isTestFilter
   - src/mcp/shell-redirects.ts:SHELL_REDIRECTS
 
 verifies:
@@ -763,10 +768,10 @@ properties: none — reuses REQ-SHELL-009's task check; the examples pin the fil
 
 implementations:
   - src/mcp/build-tools.ts:handleBuildTool
-  - src/build/policy.ts:decideGradleTasks
+  - src/buildtools/policy.ts:decideGradleTasks
   - src/verify/junit-xml.ts:parseJunitXmlReport
-  - src/build/test-results.ts:summarizeTestReports
-  - src/build/test-results.ts:isTestFilter
+  - src/buildtools/test-results.ts:summarizeTestReports
+  - src/buildtools/test-results.ts:isTestFilter
   - src/mcp/shell-redirects.ts:SHELL_REDIRECTS
 
 verifies:

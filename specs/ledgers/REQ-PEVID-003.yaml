@@ -53,3 +53,14 @@ signals:
   spec:word:REQ-PEVID-003:never: COVERED BY P1
   spec:word:REQ-PEVID-003.A2:only: COVERED BY P1
   spec:word:REQ-PEVID-003.A3:never: COVERED BY P1
+  signature:src/properties/evidence/mutants.ts:parseStrykerReport: "EXAMPLE — a parser of one tool's report format; fixed reports pin what it reads, and the measure computed from it is P1"
+  validation:src/properties/evidence/mutants.ts:parseStrykerReport:throw new error: "EXAMPLE — a report that is not in the tool's format is refused with one error; one malformed report pins the message"
+  "state:src/properties/evidence/mutants.ts:parseStrykerReport:status:": "DOES NOT APPLY — a mutant's status in the tool's report (killed, survived), read as data; nothing moves between states"
+  signature:src/properties/evidence/mutants.ts:parsePitXml: "EXAMPLE — a parser of one tool's report format; fixed reports pin what it reads, and the measure computed from it is P1"
+  validation:src/properties/evidence/mutants.ts:parsePitXml:throw new error: "EXAMPLE — a report that is not in the tool's format is refused with one error; one malformed report pins the message"
+  "state:src/properties/evidence/mutants.ts:parsePitXml:status:": "DOES NOT APPLY — a mutant's status in the tool's report (killed, survived), read as data; nothing moves between states"
+  signature:src/properties/evidence/mutants.ts:parseGremlinsReport: "EXAMPLE — a parser of one tool's report format; fixed reports pin what it reads, and the measure computed from it is P1"
+  validation:src/properties/evidence/mutants.ts:parseGremlinsReport:throw new error: "EXAMPLE — a report that is not in the tool's format is refused with one error; one malformed report pins the message"
+  "state:src/properties/evidence/mutants.ts:parseGremlinsReport:status:": "DOES NOT APPLY — a mutant's status in the tool's report (killed, survived), read as data; nothing moves between states"
+  signature:src/properties/evidence/mutants.ts:computeBite: COVERED BY P1
+  state:src/properties/evidence/mutants.ts:computeBite:status ===: "DOES NOT APPLY — a mutant's status in the tool's report, read as data; P1 draws every status the count reads"

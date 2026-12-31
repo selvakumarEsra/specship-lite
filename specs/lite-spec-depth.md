@@ -292,7 +292,7 @@ rule, and the discovery prompt receives the requirement's full text.
 - R4: The discovery and critic prompts print the requirement's own text (intent, rules, data and examples) under REQUIREMENT, and each linked domain fact's body under DOMAIN FACTS.
 - R5: The prompts tell the model to take input bounds from DATA and to give every rule a property or a reason.
 - R6: A requirement with no depth section harvests the same signals as before this document.
-- R7: A property whose `inputs` state no domain (`none`, or open wording such as `bounds pending`) gets `prop_inputs_missing`.
+- R7: A property whose `inputs` state no domain (`none`, or open wording such as `bounds pending`) gets `prop_inputs_missing`; a value quoted in backticks is a literal of the domain and is not read as open wording.
 
 ## Data
 - rules: list; 0..200 items; the rules of one requirement
@@ -301,7 +301,7 @@ rule, and the discovery prompt receives the requirement's full text.
 ## Examples
 - E1 (R1, R2, R3): given a requirement with rules R1 and R2 and the field `- amount: decimal; 0.01..50000.00`; when harvested; then the keys include `spec:rule:REQ-T-001:R1`, `spec:rule:REQ-T-001:R2` and `spec:data:REQ-T-001:amount`, and 0 keys start with `spec:number:REQ-T-001:0.01`
 - E2 (R4, R5): given the same requirement; when the discovery prompt is built; then it contains the text of rule R1, the line `amount: decimal; 0.01..50000.00` and the words "from DATA"
-- E4 (R7): given a property with `inputs: none — bounds pending open questions`; when linted; then it gets 1 `prop_inputs_missing` error; with `inputs: amount 0.01..50000.00` it is refused 0 times
+- E4 (R7): given a property with `inputs: none — bounds pending open questions`; when linted; then it gets 1 `prop_inputs_missing` error; with `inputs: amount 0.01..50000.00` it is refused 0 times, and with a status named `Pending` quoted in its inputs it is refused 0 times
 - E3 (R6): given a requirement with 0 rules and 0 fields; when harvested; then its signals equal the signals harvested before this change; a requirement with 200 rules is not refused
 
 implementations:

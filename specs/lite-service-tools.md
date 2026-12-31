@@ -85,7 +85,7 @@ a service folder, a compose file, a build output folder, a PNG — must also lie
 inside that folder after symlinks are followed.
 
 implementations:
-  - src/build/policy.ts:scopeBuildPath
+  - src/buildtools/policy.ts:scopeBuildPath
   - src/mcp/service-tools.ts:handleServiceTool
 
 properties: none — reuses the build tools' scope check, whose rule REQ-BUILD-001.P1 already tests; the examples cover each tool's extra paths
@@ -456,7 +456,7 @@ it started can be stopped together.
 implementations:
   - src/services/manager.ts:findProgram
   - src/services/manager.ts:launchCommand
-  - src/build/policy.ts:cmdSafeArgs
+  - src/buildtools/policy.ts:cmdSafeArgs
 
 properties: none — the argument check is REQ-BUILD-002.P2; the examples cover the launch
 

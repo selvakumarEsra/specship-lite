@@ -12,7 +12,7 @@ import * as path from 'path';
 import * as YAML from 'yaml';
 import { MarkdownSpecExtractor } from '../extraction/specs/markdown-spec-extractor';
 import { findSpecFile } from '../spec-quality/postcheck';
-import { harvestSignals, formatHarvest, linkedDomainFacts, requirementSlice, resolveTarget, CODE_SOURCES, type RequirementSlice } from './harvest';
+import { harvestSignals, formatHarvest, linkedDomainFacts, requirementSlice, resolveTarget, CODE_SOURCES, type RequirementSlice, ledgerSignals } from './harvest';
 import { checkLedger, ledgerSkeleton, loadLedger, prefillLedger, writeLedger, type LedgerRequirement } from './ledger';
 import { buildCriticPrompt, buildDiscoveryPrompt, type PromptInputs } from './prompts';
 import type { PropertyCodeView } from './code-view';
@@ -45,7 +45,7 @@ function ledgerRequirement(slice: RequirementSlice, signals: ReturnType<typeof h
     requirementId: slice.requirement.id,
     criteria: slice.criteria.map((c) => c.id),
     targets: slice.targets,
-    signals: signals.filter((s) => codeAvailable || !CODE_SOURCES.has(s.source)),
+    signals: ledgerSignals(signals, codeAvailable),
     propertyIds: slice.properties.map((p) => p.id),
     // The same rule the lint applies, so `properties ledger` and the lint agree.
     strictReasons: depthDeclaration(slice.lines.join('\n')).kind === 'full',

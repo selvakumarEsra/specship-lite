@@ -116,7 +116,7 @@ export const MAX_UNPACKED_BYTES = 5_200_000;
 // audit reads by default. Packed 2,136,334 B and unpacked 6,217,376 B stay
 // inside budget; no stale dist files.
 // Raised 740 → 746 (2026-12-28, BUILD-DOC): the god build tools add three
-// modules — dist/exec/run, dist/build/policy and dist/mcp/build-tools, each a
+// modules — dist/exec/run, dist/buildtools/policy and dist/mcp/build-tools, each a
 // .js and a .d.ts. Decided with the spec (one raise for the whole feature).
 // Raised 746 → 760 (2026-12-28, SVC-DOC): the god service tools add seven
 // modules — dist/services/{detect,policy,manager,http,proxy,png} and
@@ -141,7 +141,7 @@ export const MAX_UNPACKED_BYTES = 5_200_000;
 // token baked from the checkout's .env (dist/telemetry/portal-defaults.json,
 // 73 B). `npm pack` of a clean build lists exactly 783 files.
 // Raised 783 → 789 (2026-12-29, REQ-BUILD-017, CLITOOLS-DOC, REQ-USAGE-005):
-// three new modules, each a .js and a .d.ts — dist/build/test-results,
+// three new modules, each a .js and a .d.ts — dist/buildtools/test-results,
 // dist/mcp/cli-tools and dist/telemetry/cli-capture. `npm pack --dry-run`
 // of a clean build lists exactly 789 files; nothing else was added.
 // Raised 789 → 793 (2026-12-29, BATCH-DOC): dist/mcp/batch-tools and

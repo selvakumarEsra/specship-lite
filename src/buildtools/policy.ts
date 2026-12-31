@@ -96,6 +96,23 @@ const isFileOnDisk = (p: string): boolean => {
  * `args` for `node`: listed options, then a script file inside `folder`, then
  * the script's own arguments. Anything else before the file is refused.
  */
+/**
+ * A script the run may start (REQ-BUILD-004.A5). Outside a build the guard
+ * refuses the agent's edits to source files, so a script in a place the agent
+ * may write right now (`specs/`, for one) is one it can have made to run code
+ * it could not otherwise write. `agentMayWrite` is the guard's answer for the
+ * script's path; it is not asked while the requirement is being built.
+ */
+export function decideNodeScript(args: readonly string[], building: boolean, agentMayWrite: (script: string) => boolean): Decision<true> {
+  if (building) return allow(true);
+  const script = args.find((a) => !a.startsWith('-'));
+  if (script === undefined || !agentMayWrite(script)) return allow(true);
+  return refuse(
+    `the script ${script} is in a place the agent may write without an approved spec, so it is not run from there. ` +
+      'A program belongs with the project\'s source, which is written inside /specship:build; ask the developer to run this one.',
+  );
+}
+
 export function decideNodeArgs(args: unknown, folder: string, isFile: (p: string) => boolean = isFileOnDisk): Decision {
   if (!Array.isArray(args) || !args.every((a) => typeof a === 'string')) return refuse('args must be a list of strings.');
   const list = args as string[];
@@ -121,6 +138,24 @@ export const SERVER_WORDS: readonly string[] = Object.freeze(['dev', 'serve', 's
 
 const WATCH_FLAGS = new Set(['--watch', '-w']);
 
+/**
+ * Options that hand a binary code to put into a file it writes
+ * (REQ-BUILD-005.A4): esbuild's `--banner`, `--footer` and `--inject`. Matched
+ * as the option itself or with a `:` or `=` suffix.
+ */
+export const NPX_CODE_OPTIONS: readonly string[] = Object.freeze(['--banner', '--footer', '--inject']);
+/** Binaries that run a script as node does; their evaluate and preload options run code from the command line. */
+export const NPX_NODE_RUNNERS: readonly string[] = Object.freeze(['tsx', 'ts-node', 'ts-node-esm', 'vite-node', 'esno', 'babel-node', 'jiti']);
+export const NPX_RUNNER_CODE_OPTIONS: readonly string[] = Object.freeze(['-e', '--eval', '-p', '--print', '-r', '--require', '--import', '--loader']);
+/** An argument longer than this carries code or content, not an option or a path. */
+export const NPX_ARG_MAX_CHARS = 300;
+
+/** The code-carrying option an argument of `bin` is, or null. */
+export function codeOption(bin: string, arg: string): string | null {
+  const options = NPX_NODE_RUNNERS.includes(bin) ? [...NPX_CODE_OPTIONS, ...NPX_RUNNER_CODE_OPTIONS] : NPX_CODE_OPTIONS;
+  return options.find((o) => arg === o || arg.startsWith(`${o}:`) || arg.startsWith(`${o}=`)) ?? null;
+}
+
 /** `args` for `npx --no-install`: an installed binary first, no long-running use. */
 export function decideNpxArgs(args: unknown, isInstalled: (bin: string) => boolean): Decision {
   if (!Array.isArray(args) || args.length === 0 || !args.every((a) => typeof a === 'string')) {
@@ -137,6 +172,13 @@ export function decideNpxArgs(args: unknown, isInstalled: (bin: string) => boole
   const watch = list.find((a) => WATCH_FLAGS.has(a));
   if (watch) return refuse(`"${watch}" starts a watcher that never finishes.`);
   if (list[1] !== undefined && SERVER_WORDS.includes(list[1])) return refuse(`"${bin} ${list[1]}" starts a server or watcher.`);
+  const rest = list.slice(1);
+  const code = rest.map((a) => codeOption(bin, a)).find((o) => o !== null);
+  if (code) return refuse(`"${code}" hands ${bin} code to run or to write into a file; write files with specship_edit and run a script that is part of the project.`);
+  const long = rest.find((a) => a.length > NPX_ARG_MAX_CHARS || /[\r\n]/.test(a));
+  if (long !== undefined) {
+    return refuse(`an argument of ${long.length} characters${/[\r\n]/.test(long) ? ' with a line break' : ''} carries code or file content, not an option; write files with specship_edit.`);
+  }
   return allow(['--no-install', ...list]);
 }
 

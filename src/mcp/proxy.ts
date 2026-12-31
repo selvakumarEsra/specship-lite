@@ -28,6 +28,7 @@ import { resolveServerInstructions } from './server-instructions';
 import { agentFromMcpClient } from '../agents/detect';
 import { getStaticTools } from './tools';
 import { watchCommandTools } from './command-tools';
+import { watchSpeccing } from './tool-fit';
 import { findNearestSpecShipRoot } from '../directory';
 import type { MCPEngine } from './engine';
 
@@ -197,9 +198,17 @@ export async function runLocalHandshakeProxy(deps: LocalHandshakeDeps): Promise<
       if (initLine) writeClient({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' });
     });
   } catch { /* no watch: the list is still read fresh on each tools/list */ }
+  // REQ-TOOLFIT-013: the list is shorter while a spec is being written.
+  let stopSpeccingWatch: (() => void) | null = null;
+  try {
+    stopSpeccingWatch = watchSpeccing(findNearestSpecShipRoot(deps.root) ?? deps.root, () => {
+      if (initLine) writeClient({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' });
+    });
+  } catch { /* no watch */ }
   const shutdown = (): void => {
     if (shuttingDown) return; shuttingDown = true;
     try { stopCommandWatch?.(); } catch { /* ignore */ }
+    try { stopSpeccingWatch?.(); } catch { /* ignore */ }
     try { daemonSocket?.destroy(); } catch { /* ignore */ }
     try { engine?.stop(); } catch { /* ignore */ }
     process.exit(0);

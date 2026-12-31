@@ -50,3 +50,10 @@ targets:
     stateful: DOES NOT APPLY — wraps the Mermaid text in one CDATA code macro; example A3 covers the CDATA split
 signals:
   spec:word:REQ-CONFL-002:every: COVERED BY P1
+  signature:src/connectors/confluence.ts:markdownToStorage: COVERED BY P1
+  signature:src/connectors/confluence.ts:buildTraceability: "EXAMPLE — one spec with verified, drifted and missing links, compared row by row in the acceptance tests"
+  "state:src/connectors/confluence.ts:buildTraceability:state:": "DOES NOT APPLY — a link's stored state is read and shown in the table; nothing moves between states here, and one row for each state is pinned in the acceptance tests"
+  ordering:src/connectors/confluence.ts:buildTraceability:sort: "EXAMPLE — rows follow the order of the spec file, pinned by one document in the acceptance tests"
+  signature:src/connectors/confluence.ts:buildSpecPage: "COVERED BY P1 — the page body it builds is the rendered markup P1 checks"
+  ordering:src/connectors/confluence.ts:buildSpecPage:page: "DOES NOT APPLY — the word names a Confluence page; nothing is paged"
+  signature:src/connectors/confluence.ts:buildFlowDiagramPage: "EXAMPLE — one diagram page compared in the acceptance tests"

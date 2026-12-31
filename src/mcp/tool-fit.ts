@@ -6,7 +6,11 @@
  * will pass on whole. Both are handled here, before and after the tool runs.
  */
 
+import * as fs from 'fs';
 import type { ToolResult } from './tools';
+import { readWorkState, workStatePath } from '../guard/work-state';
+import { mainCheckoutOfWorktree } from '../directory';
+import { GodBuildReadTools, GodBuildRunTools, GodGitWriteTools, GodServiceReadTools, GodServiceRunTools } from './readonly-tools';
 
 /**
  * What Gemini CLI 0.74.1 passes to the model whole: an MCP result of one text
@@ -162,4 +166,68 @@ export function fitResult(result: ToolResult): ToolResult {
   const part = result.content[0]!;
   if (typeof part.text !== 'string' || part.text.length <= RESULT_MAX_CHARS) return result;
   return { ...result, content: [{ ...part, text: fitText(part.text) }] };
+}
+
+// ---------------------------------------------------------------------------
+// Fewer tools while a spec is being written (REQ-TOOLFIT-013)
+// ---------------------------------------------------------------------------
+
+/**
+ * Tools a spec session has no use for: they build, test, install, start
+ * services or change git history. Every request carries every listed tool's
+ * definition, so while the work state is `speccing` these are left out of the
+ * list. They are still served when called, and come back with the state.
+ */
+export const HIDDEN_WHILE_SPECCING: ReadonlySet<string> = new Set([
+  ...GodBuildRunTools,
+  ...GodBuildReadTools.filter((t) => t !== 'specship_god_toolchain' && t !== 'specship_god_npm_scripts'),
+  ...GodServiceReadTools,
+  ...GodServiceRunTools,
+  ...GodGitWriteTools.filter((t) => t !== 'specship_god_git_smart_commit'),
+]);
+
+/**
+ * The folder whose work state decides the list: the main checkout of a linked
+ * worktree, else the project itself. Files only — the list is built on every
+ * `tools/list`, so no git process is started for it.
+ */
+function stateRoot(projectRoot: string): string {
+  return mainCheckoutOfWorktree(projectRoot) ?? projectRoot;
+}
+
+/** True when the project's work state is `speccing`. `SPECSHIP_FULL_TOOLS=1` turns the trim off. */
+export function isSpeccing(projectRoot: string | null | undefined, env: NodeJS.ProcessEnv = process.env): boolean {
+  if (!projectRoot || env.SPECSHIP_FULL_TOOLS === '1') return false;
+  try {
+    return readWorkState(stateRoot(projectRoot)).state === 'speccing';
+  } catch {
+    return false;
+  }
+}
+
+/** The tool list for the project's work state: without `HIDDEN_WHILE_SPECCING` while speccing. */
+export function applySpeccingTrim<T extends { name: string }>(list: T[], projectRoot: string | null | undefined, env: NodeJS.ProcessEnv = process.env): T[] {
+  return isSpeccing(projectRoot, env) ? list.filter((t) => !HIDDEN_WHILE_SPECCING.has(t.name)) : list;
+}
+
+/**
+ * Call `onChange` when the project enters or leaves `speccing`, so the session
+ * can tell the client its tool list changed. Returns the function that stops the watch.
+ */
+export function watchSpeccing(projectRoot: string, onChange: () => void, intervalMs = 500): () => void {
+  let file: string;
+  try {
+    file = workStatePath(stateRoot(projectRoot));
+  } catch {
+    return () => undefined;
+  }
+  let was = isSpeccing(projectRoot);
+  const listener = (): void => {
+    const now = isSpeccing(projectRoot);
+    if (now === was) return;
+    was = now;
+    try { onChange(); } catch { /* a listener never breaks the server */ }
+  };
+  fs.watchFile(file, { interval: intervalMs, persistent: false }, listener);
+  return () => fs.unwatchFile(file, listener);
 }

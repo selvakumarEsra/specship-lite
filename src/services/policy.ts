@@ -14,7 +14,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { isInside, type Decision } from '../build/policy';
+import { isInside, type Decision } from '../buildtools/policy';
 
 const allow = <T>(value: T): Decision<T> => ({ allow: true, value });
 const refuse = <T>(reason: string): Decision<T> => ({ allow: false, reason: `Refused: ${reason}` });

@@ -590,3 +590,141 @@ verifies:
 <!-- id: REQ-TOOLFIT-011.A4 -->
 - A commit on `main` is refused with `isError: true` and a message holding `specship_god_git_branch {action: "create"`; the full and the standard instructions each hold "ONE `specship_read`", "ONE `specship_explore`", "ONE `specship_files`" and "ONE `specship_god_git_smart_commit" (rules: R6, R7)
 
+
+<!-- id: REQ-TOOLFIT-012 -->
+## A spec edit MUST return its own lint and gate result
+
+On 2026-12-31 a `/specship:start` session on the real Gemini CLI with
+`gemini-3.8-flash` used 2051396 input tokens in 25 calls. Every call resends
+the whole conversation, so the calls at the end cost the most, and the last 13
+were edit, lint, ledger, read, edit, lint, sync, gate, edit, lint, gate, status
+and status. Rewriting the spec as a whole file of 14717 characters returned a
+diff of 20877 characters, which stayed in every later call.
+
+## Intent
+- actor: the model writing a spec with `specship_edit`
+- trigger: an edit that writes a spec file or a requirement's ledger; an edit that sends a whole file
+- outcome: the edit's result holds the lint findings, the ledger line and the spec gate verdict, so the model makes no lint, ledger or gate call of its own; a whole file it sent is not sent back as a diff
+- out of scope: specs written with another tool; keeping the model from reading the spec-author skill's files, which was tried on 2026-12-31 and made the first draft worse (12 lint errors where 2 were usual); the evidence plan, which the build's tests-first stage reads from `specship_ready`
+
+## Rules
+- R1: When `specship_edit` writes 1 or more files matching `specs/**.md` outside `specs/ledgers/`, or the ledger `specs/ledgers/<REQ>.yaml` of a requirement that exists, its result ends with a "Spec check" of those spec files; an edit that writes neither holds no "Spec check".
+- R2: The check holds, for each spec file, the lint's count of errors, its count of warnings and its depth score, then each finding as its severity, code, line and message, with its fix and with what to ask the developer when the finding has them.
+- R3: When the lint reports `prop_ledger_incomplete` for a requirement, the check writes that requirement's ledger as `properties ledger <REQ> --write` does, runs the lint 1 more time, and holds the line the ledger command printed; a ledger finding that remains then says to fill the rows and not to run the ledger command.
+- R4: When the lint reports 0 errors, the check holds the spec gate's verdict for each requirement of the edited files, for at most 5 requirements, with the gate's findings and its values to confirm and without its evidence plan; with 1 or more errors the gate is not run.
+- R5: The check is at most 6000 characters; a longer one is cut to 6000 and followed by the lint call that returns the rest.
+- R6: A check that reports errors does not make the edit an error: the files are written and `isError` is absent.
+- R7: An edit that sends the whole content of a file that exists is reported in 1 line with the file's line count and the counts of lines added and removed, and not as a diff; an edit by `old_string` and `new_string` is reported as a diff.
+- R8: The start command and both instruction texts tell the model to read the "Spec check" and not to call the lint or the gate after an edit.
+
+## Data
+- gated: integer; 0..5; the requirements of the edited files the spec gate is run for
+- check: string; 0..6000 characters; the "Spec check" text before the cut note
+- findings: list of lint findings; min 0; what the lint reports for the edited files
+- requirements: integer; min 0; the requirements the edited spec files declare
+
+## Examples
+- E1 (R1, R2, R6): given a lint that reports 1 error `depth_boundary_uncovered` on line 45 with a fix; when `specship_edit` writes `specs/refunds.md`; then the result holds "Spec check", "1 error(s)", `depth_boundary_uncovered:45` and the fix, the file is written and `isError` is absent; an edit that writes only `src/a.ts` holds no "Spec check"
+- E2 (R3): given a lint that reports `prop_ledger_incomplete` for `REQ-T-001`; when `specship_edit` writes the spec; then the ledger command runs for `REQ-T-001`, the lint runs 2 times and the result holds "ledger REQ-T-001:"; a ledger finding of the second lint holds "do not run the ledger command"
+- E3 (R4): given a lint with 0 errors and a spec of 1 requirement; when the spec is written; then the result holds the gate's verdict and its values to confirm and does not hold "Evidence plan"; with 1 error the gate runs 0 times; a spec of 5 requirements is gated 5 times, and a spec of 6 is gated 5 times and the result says 1 more requirement was not gated
+- E4 (R1): given a requirement `REQ-T-001` in `specs/refunds.md`; when `specship_edit` writes `specs/ledgers/REQ-T-001.yaml`; then the result holds a "Spec check" of `specs/refunds.md`
+- E5 (R5): given a lint whose findings make a check of exactly 6000 characters; when the spec is written; then the check is returned whole; with 6001 characters it is cut to 6000 and followed by the lint call
+- E6 (R7): given a file `specs/refunds.md` of 3 lines; when `specship_edit` sends its whole content with 1 line changed; then the result holds "rewritten, 3 lines" and "1 line(s) added, 1 removed" and not the changed line's text; the same change sent as `old_string` and `new_string` returns the changed line as a diff
+- E7 (R8): given the built commands and instructions; when read; then the start command, the full and the standard instruction text each hold "Spec check"
+
+implementations:
+  - src/mcp/batch-tools.ts:specCheck
+  - src/mcp/batch-tools.ts:specFilesOfEdit
+  - src/mcp/batch-tools.ts:gateSummary
+  - src/mcp/batch-tools.ts:handleBatchTool
+  - src/mcp/batch-tools.ts:editBatch
+  - src/mcp/batch-tools.ts:lineChanges
+
+verifies:
+  - __tests__/spec-check.test.ts:reqToolfit012A1
+  - __tests__/spec-check.test.ts:reqToolfit012A2
+  - __tests__/spec-check.test.ts:reqToolfit012A3
+  - __tests__/spec-check.test.ts:reqToolfit012A4
+  - __tests__/spec-check.test.ts:reqToolfit012A5
+  - __tests__/spec-check.test.ts:reqToolfit012P1
+
+## Properties
+<!-- id: REQ-TOOLFIT-012.P1 -->
+- For every lint report and every spec, an edit that writes 1 or more spec files returns a "Spec check" that holds each finding's code while it is at most 6000 characters and is cut to 6000 when longer, writes the ledger and lints 1 more time for each `prop_ledger_incomplete`, runs the spec gate for min(5, requirements) requirements when the lint reports 0 errors and 0 times otherwise, never sets `isError`; a whole file sent for a file that exists comes back as 1 line with the counts of lines added and removed, which equal the lines of each text the other does not hold; and the start command and the instructions hold "Spec check".
+  kind: invariant
+  target: src/mcp/batch-tools.ts:specCheck
+  inputs: findings 0..8 entries, each with a code of 3..12 letters, a severity of error or warning and a message of 0..1200 characters; requirements 0..7
+  oracle: gate calls equal min(5, requirements) when no finding is an error and 0 otherwise; the text before the cut note is at most 6000 characters; when it is not cut every finding's code is in it; for two texts of 0..30 lines, added minus removed equals the difference of their line counts
+  covers: A1, A2, A3, A4, A5
+  tags: business
+
+## Acceptance
+<!-- id: REQ-TOOLFIT-012.A1 -->
+- A `specship_edit` that writes `specs/refunds.md` with 1 lint error returns "Spec check", "1 error(s)", `depth_boundary_uncovered:45` and the fix with `isError` absent and the file written; an edit of `src/a.ts` alone returns no "Spec check"; an edit of `specs/ledgers/REQ-T-001.yaml` returns a "Spec check" of `specs/refunds.md` (rules: R1, R2, R6)
+<!-- id: REQ-TOOLFIT-012.A2 -->
+- With `prop_ledger_incomplete` reported for `REQ-T-001` the ledger command runs for it, the lint runs 2 times, the result holds "ledger REQ-T-001:", and a ledger finding of the second lint holds "do not run the ledger command" (rules: R3)
+<!-- id: REQ-TOOLFIT-012.A3 -->
+- With 0 lint errors the result holds the gate's verdict and values to confirm and no "Evidence plan"; with 1 error the gate runs 0 times; 5 requirements are gated 5 times; 6 requirements are gated 5 times and the result says 1 more was not gated (rules: R4)
+<!-- id: REQ-TOOLFIT-012.A4 -->
+- A check of 6000 characters is returned whole, and one of 6001 is cut to 6000 and followed by the lint call (rules: R5)
+<!-- id: REQ-TOOLFIT-012.A5 -->
+- A whole-content edit of a 3-line `specs/refunds.md` with 1 line changed returns "rewritten, 3 lines" and "1 line(s) added, 1 removed" without the changed line's text, and the same change by `old_string` and `new_string` returns it as a diff; the start command, the full and the standard instruction text each hold "Spec check" (rules: R7, R8)
+
+<!-- id: REQ-TOOLFIT-013 -->
+## Tools a spec session cannot use MUST NOT be listed while speccing
+
+Every request carries the definition of every listed tool. On 2026-12-31 a
+spec session on the real Gemini CLI with `gemini-3.8-flash` made 14 calls and
+none of them was a tool that builds, tests, installs, starts a service or
+changes git history, yet the definitions of 35 such tools, 25288 of the 68984
+characters of all definitions, went with every request.
+
+## Intent
+- actor: the model writing a spec after `specship_start` moved the work state to `speccing`
+- trigger: the client asks for the tool list, or the work state enters or leaves `speccing`
+- outcome: while a spec is being written the list holds only tools a spec session can use, and the whole list is back when the state moves on
+- out of scope: refusing a hidden tool that is called anyway; the tools of a build stage, which runs in the state `building`
+
+## Rules
+- R1: While the work state is `speccing`, the tool list leaves out 35 tools: the 9 that run a build, a test or an install, the 6 that read npm's registry and configuration, the 14 service and container tools, and the 6 that change git history other than `specship_god_git_smart_commit`.
+- R2: While speccing the list still holds the tools the start command names and the ones that read: `specship_start`, `specship_edit`, `specship_read`, `specship_lint`, `specship_ready`, `specship_cli_run`, `specship_work`, `specship_help`, the code-graph and spec tools, the git tools that read, `specship_god_git_smart_commit`, `specship_god_toolchain` and `specship_god_npm_scripts`.
+- R3: In every other work state, with no work state, and with no project, the list is the whole list.
+- R4: With `SPECSHIP_FULL_TOOLS=1` in the environment the list is the whole list in every state.
+- R5: When the work state enters or leaves `speccing` the session tells the client that its tool list changed, 1 time for each change; a change of the work state that keeps it `speccing` tells it nothing.
+
+## Data
+- none — the list is built from the work state file and the server's own tools; the request for it carries no input
+
+## Examples
+- E1 (R1, R2): given the work state `speccing`; when the tool list is built; then it is 35 tools shorter, holds `specship_edit`, `specship_ready`, `specship_god_git_status` and `specship_god_git_smart_commit`, and does not hold `specship_god_npx_run`, `specship_god_npm_test`, `specship_god_service_start` or `specship_god_git_commit`; the list of 0 tools stays a list of 0 tools
+- E2 (R3, R4): given the work state `idle`, `approved`, `building`, `awaiting-final` or `shipped`, or no work state; when the tool list is built; then it holds every tool, `specship_god_npm_test` among them; with the state `speccing` and `SPECSHIP_FULL_TOOLS=1` it holds every tool
+- E3 (R5): given the work state `idle`; when it becomes `speccing`, is then written again as `speccing` with another requirement, and then becomes `approved`; then the client is told 2 times that the list changed
+
+implementations:
+  - src/mcp/tool-fit.ts:applySpeccingTrim
+  - src/mcp/tool-fit.ts:isSpeccing
+  - src/mcp/tool-fit.ts:watchSpeccing
+
+verifies:
+  - __tests__/speccing-tools.test.ts:reqToolfit013A1
+  - __tests__/speccing-tools.test.ts:reqToolfit013A2
+  - __tests__/speccing-tools.test.ts:reqToolfit013A3
+  - __tests__/speccing-tools.test.ts:reqToolfit013P1
+
+## Properties
+<!-- id: REQ-TOOLFIT-013.P1 -->
+- For every work state and every list of tools, the list served is that list without the 35 hidden tools, in the same order, when the state is `speccing`, and that list unchanged in every other state and with `SPECSHIP_FULL_TOOLS=1`; it always holds `specship_edit` and `specship_god_git_smart_commit` when the list given does; and the client is told 1 time for each entry to or exit from `speccing`.
+  kind: invariant
+  target: src/mcp/tool-fit.ts:applySpeccingTrim
+  inputs: tools 0..89 entries drawn from the server's 89 tool names; state one of the 6 work states
+  oracle: the result equals the subset filtered of the hidden names when the state is `speccing`, and the subset itself otherwise
+  covers: A1, A2, A3
+  tags: business
+
+## Acceptance
+<!-- id: REQ-TOOLFIT-013.A1 -->
+- In the state `speccing` the list is 35 tools shorter, holds `specship_edit`, `specship_ready`, `specship_god_git_status` and `specship_god_git_smart_commit`, holds none of `specship_god_npx_run`, `specship_god_npm_test`, `specship_god_service_start` and `specship_god_git_commit`, and a list of 0 tools stays empty (rules: R1, R2)
+<!-- id: REQ-TOOLFIT-013.A2 -->
+- In `idle`, `approved`, `building`, `awaiting-final` and `shipped`, with no work state and with no project, the list holds every tool; in `speccing` with `SPECSHIP_FULL_TOOLS=1` it holds every tool (rules: R3, R4)
+<!-- id: REQ-TOOLFIT-013.A3 -->
+- A work state that goes from `idle` to `speccing`, is written again as `speccing`, and goes to `approved` tells the client 2 times that the list changed (rules: R5)

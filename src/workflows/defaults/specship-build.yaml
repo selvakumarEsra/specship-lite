@@ -33,14 +33,35 @@ systemPromptAppend: |
   stage 12.
 
 nodes:
+  # Index this worktree before any stage's agent starts in it (REQ-GATE-005.A5,
+  # .A6). A worktree with no index of its own makes the agent's SpecShip tools
+  # use the main checkout, so its edits would land there. Stage 12 removes the
+  # index before committing.
+  - id: index_worktree
+    kind: bash
+    output_type: index
+    timeout: 600000
+    bash: |
+      if [ -n "$SPECSHIP_CLI_SCRIPT" ]; then ss_cli() { "$SPECSHIP_CLI_NODE" "$SPECSHIP_CLI_SCRIPT" "$@"; }; SS=ss_cli
+      elif command -v specship >/dev/null 2>&1; then SS=specship
+      else echo "INDEX=unavailable — specship CLI not found"; exit 1; fi
+      [ -f .specship/specship.db ] || $SS init . >/dev/null 2>&1 || true
+      if [ -f .specship/specship.db ]; then echo "INDEX=ready — this worktree has its own index"
+      else echo "INDEX=missing — specship init did not build an index in this worktree"; exit 1; fi
+
   # Stage 5 — tests first (design "Tests before code").
   - id: tests_first
     kind: prompt
+    depends_on: [index_worktree]
     output_type: tests
     allowed_tools:
       - specship_spec
       - specship_ready
       - specship_explore
+      # In an indexed project the guard sends file reads and writes to these two
+      # (BATCH-DOC), so a stage that writes must list them (REQ-GATE-005.A7).
+      - specship_read
+      - specship_edit
       - Read
       - Write
       - Edit
@@ -92,20 +113,25 @@ nodes:
       implementation: no logic, no branches, no return value.
 
   # G4 — tests must be seen failing before implement may start.
+  # A gate, so tests that do not compile, do not run or pass before the code
+  # exists go back to an agent with the output, at most twice (REQ-GUARD-004.A3).
+  # The check's last run decides: implement starts only after tests were seen failing.
   - id: fail_first
-    kind: bash
+    kind: gate
     depends_on: [tests_first]
     output_type: fail_first
     timeout: 600000
-    bash: |
+    max_attempts: 2
+    fix_tools: [specship_read, specship_edit, specship_spec, specship_ready, Read, Edit]
+    run: |
       if [ -n "$SPECSHIP_CLI_SCRIPT" ]; then ss_cli() { "$SPECSHIP_CLI_NODE" "$SPECSHIP_CLI_SCRIPT" "$@"; }; SS=ss_cli
       elif command -v specship >/dev/null 2>&1; then SS=specship
       else echo "FAIL_FIRST=unavailable — specship CLI not found"; exit 1; fi
       $SS work stage fail-first --path "$CONTEXT" >/dev/null 2>&1 || true
-      # Index this worktree once (REQ-GATE-005.A5) so implement, the gates and
-      # review see the code as built here, not the main checkout's. Stage 12
-      # removes it before committing.
-      [ -f .specship/specship.db ] || $SS init . >/dev/null 2>&1 || true
+      # Bring the worktree's index up to date with what stage 5 wrote
+      # (REQ-GATE-005.A5), or build it if it is missing.
+      if [ -f .specship/specship.db ]; then $SS sync >/dev/null 2>&1 || true
+      else $SS init . >/dev/null 2>&1 || true; fi
       OUT=$($SS stack test --path . 2>&1) || true
       MARKER=$(printf '%s' "$OUT" | grep -oE 'VERIFY_RESULT=[a-z-]+' | tail -n 1 | cut -d= -f2)
       [ -n "$MARKER" ] || MARKER=missing
@@ -133,6 +159,25 @@ nodes:
           printf '%s\n' "$OUT" | tail -n 40
           exit 1 ;;
       esac
+    fix: |
+      STAGE 5 — the fail-first check did not see the new tests fail for
+      $INPUT.SPEC_ID. Its output is below; the FAIL_FIRST line says which case
+      this is. Fix the TESTS (and, only if needed, the signature stub). Do NOT
+      write implementation code: the tests must still fail against a stub that
+      throws "not implemented".
+
+      - does-not-compile: fix the errors the compiler printed, in the test
+        files or the stub's signature. A test file declares its named test
+        functions at the top level of the file, without `export`, and passes
+        them to `it()` inside `describe()`.
+      - no-tests: the runner found no test. Put the tests where the project's
+        test runner looks (see the include pattern in the output).
+      - passed-before-code: a test passes against the stub, so it does not
+        test the change. Make it assert the value the criterion states.
+      - anything else (the environment, a missing tool): change nothing and
+        say what is missing.
+
+      $GATE_OUTPUT
 
   # Stage 6 — implement (only after fail_first).
   - id: implement
@@ -143,6 +188,8 @@ nodes:
       - specship_spec
       - specship_explore
       - specship_node
+      - specship_read
+      - specship_edit
       - Read
       - Write
       - Edit
@@ -163,7 +210,7 @@ nodes:
     output_type: static_gate
     timeout: 300000
     max_attempts: 2
-    fix_tools: [Read, Edit, specship_spec, specship_lint, specship_cli_run]
+    fix_tools: [Read, Edit, specship_read, specship_edit, specship_spec, specship_lint, specship_cli_run]
     run: |
       if [ -n "$SPECSHIP_CLI_SCRIPT" ]; then ss_cli() { "$SPECSHIP_CLI_NODE" "$SPECSHIP_CLI_SCRIPT" "$@"; }; SS=ss_cli
       elif command -v specship >/dev/null 2>&1; then SS=specship
@@ -199,7 +246,7 @@ nodes:
     output_type: test_results
     timeout: 900000
     max_attempts: 2
-    fix_tools: [Read, Edit, Bash, specship_spec]
+    fix_tools: [Read, Edit, Bash, specship_read, specship_edit, specship_spec]
     run: |
       if [ -n "$SPECSHIP_CLI_SCRIPT" ]; then ss_cli() { "$SPECSHIP_CLI_NODE" "$SPECSHIP_CLI_SCRIPT" "$@"; }; SS=ss_cli
       elif command -v specship >/dev/null 2>&1; then SS=specship
@@ -221,6 +268,7 @@ nodes:
       - specship_spec
       - specship_explore
       - specship_node
+      - specship_read
       - Read
     prompt: |
       STAGE 9 — REVIEW $INPUT.SPEC_ID. You are read-only.

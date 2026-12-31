@@ -1,48 +1,65 @@
 requirement: REQ-SCOPE-004
 criteria:
-  A1: "EXAMPLE — the scripted prompt records the three options in order and the preselected default"
-  A2: "EXAMPLE — a global choice leaves the invoking folder empty and writes the user-level config"
-  A3: "EXAMPLE — the prompted and the --location local installs produce the same files"
-  A4: "COVERED BY P1 — path resolution; the wiring and index landing in the folder are examples (relative and ~ forms)"
+  A1: EXAMPLE — the scripted prompt records the three options in order and the preselected default
+  A2: EXAMPLE — a global choice leaves the invoking folder empty and writes the user-level config
+  A3: EXAMPLE — the prompted and the --location local installs produce the same files
+  A4: COVERED BY P1 — path resolution; the wiring and index landing in the folder are examples (relative and ~ forms)
   A5: "EXAMPLE — a missing path, then a file, then a valid folder: asked three times, both named, nothing created; empty and Ctrl-C cancel with exit 0"
-  A6: "EXAMPLE — a folder outside git warns and installs"
-  A7: "EXAMPLE — pathGiven asks no location question and wires that folder"
-  A8: "EXAMPLE — non-TTY default prompts and --yes both install into the current folder"
-  A9: "EXAMPLE — specship.config.json, the install record and the process directory all name the chosen folder"
+  A6: EXAMPLE — a folder outside git warns and installs
+  A7: EXAMPLE — pathGiven asks no location question and wires that folder
+  A8: EXAMPLE — non-TTY default prompts and --yes both install into the current folder
+  A9: EXAMPLE — specship.config.json, the install record and the process directory all name the chosen folder
 targets:
   src/installer/index.ts:runInstallerWithOptions:
-    round-trip: "DOES NOT APPLY — interactive orchestration over the file system; each branch is pinned by an example (A1–A9)"
-    idempotence: "DOES NOT APPLY — interactive orchestration over the file system; each branch is pinned by an example (A1–A9)"
-    conservation: "DOES NOT APPLY — interactive orchestration over the file system; each branch is pinned by an example (A1–A9)"
-    invariant: "EXAMPLE — 'no folder is created' (A5) is checked on the missing path after the re-ask; the folder set the prompt can produce is three fixed choices"
-    metamorphic: "DOES NOT APPLY — interactive orchestration over the file system; each branch is pinned by an example (A1–A9)"
-    model: "DOES NOT APPLY — interactive orchestration over the file system; each branch is pinned by an example (A1–A9)"
-    monotonic: "DOES NOT APPLY — interactive orchestration over the file system; each branch is pinned by an example (A1–A9)"
-    total: "DOES NOT APPLY — interactive orchestration over the file system; each branch is pinned by an example (A1–A9)"
-    authorization: "DOES NOT APPLY — interactive orchestration over the file system; each branch is pinned by an example (A1–A9)"
-    stateful: "EXAMPLE — the re-ask loop is driven by one fixed answer sequence (missing, file, valid) in A5; each step is a full install, too slow to generate"
+    round-trip: DOES NOT APPLY — interactive orchestration over the file system; each branch is pinned by an example (A1–A9)
+    idempotence: DOES NOT APPLY — interactive orchestration over the file system; each branch is pinned by an example (A1–A9)
+    conservation: DOES NOT APPLY — interactive orchestration over the file system; each branch is pinned by an example (A1–A9)
+    invariant: EXAMPLE — 'no folder is created' (A5) is checked on the missing path after the re-ask; the folder set the prompt can produce is three fixed choices
+    metamorphic: DOES NOT APPLY — interactive orchestration over the file system; each branch is pinned by an example (A1–A9)
+    model: DOES NOT APPLY — interactive orchestration over the file system; each branch is pinned by an example (A1–A9)
+    monotonic: DOES NOT APPLY — interactive orchestration over the file system; each branch is pinned by an example (A1–A9)
+    total: DOES NOT APPLY — interactive orchestration over the file system; each branch is pinned by an example (A1–A9)
+    authorization: DOES NOT APPLY — interactive orchestration over the file system; each branch is pinned by an example (A1–A9)
+    stateful: EXAMPLE — the re-ask loop is driven by one fixed answer sequence (missing, file, valid) in A5; each step is a full install, too slow to generate
   src/installer/index.ts:resolveInstallFolder:
-    round-trip: "DOES NOT APPLY — a pure string-to-path function with no inverse, order, quantity or access rule"
-    idempotence: "APPLIES P2"
-    conservation: "DOES NOT APPLY — a pure string-to-path function with no inverse, order, quantity or access rule"
-    invariant: "COVERED BY P3 — the result is always absolute"
-    metamorphic: "DOES NOT APPLY — a pure string-to-path function with no inverse, order, quantity or access rule"
-    model: "APPLIES P1"
-    monotonic: "DOES NOT APPLY — a pure string-to-path function with no inverse, order, quantity or access rule"
-    total: "APPLIES P3"
-    authorization: "DOES NOT APPLY — a pure string-to-path function with no inverse, order, quantity or access rule"
-    stateful: "DOES NOT APPLY — a pure string-to-path function with no inverse, order, quantity or access rule"
+    round-trip: DOES NOT APPLY — a pure string-to-path function with no inverse, order, quantity or access rule
+    idempotence: APPLIES P2
+    conservation: DOES NOT APPLY — a pure string-to-path function with no inverse, order, quantity or access rule
+    invariant: COVERED BY P3 — the result is always absolute
+    metamorphic: DOES NOT APPLY — a pure string-to-path function with no inverse, order, quantity or access rule
+    model: APPLIES P1
+    monotonic: DOES NOT APPLY — a pure string-to-path function with no inverse, order, quantity or access rule
+    total: APPLIES P3
+    authorization: DOES NOT APPLY — a pure string-to-path function with no inverse, order, quantity or access rule
+    stateful: DOES NOT APPLY — a pure string-to-path function with no inverse, order, quantity or access rule
   src/bin/specship.ts:main:
-    round-trip: "DOES NOT APPLY — passes --path as pathGiven and changes into that folder; A7 and REQ-SCOPE-002.A2 pin it"
-    idempotence: "DOES NOT APPLY — passes --path as pathGiven and changes into that folder; A7 and REQ-SCOPE-002.A2 pin it"
-    conservation: "DOES NOT APPLY — passes --path as pathGiven and changes into that folder; A7 and REQ-SCOPE-002.A2 pin it"
-    invariant: "DOES NOT APPLY — passes --path as pathGiven and changes into that folder; A7 and REQ-SCOPE-002.A2 pin it"
-    metamorphic: "DOES NOT APPLY — passes --path as pathGiven and changes into that folder; A7 and REQ-SCOPE-002.A2 pin it"
-    model: "DOES NOT APPLY — passes --path as pathGiven and changes into that folder; A7 and REQ-SCOPE-002.A2 pin it"
-    monotonic: "DOES NOT APPLY — passes --path as pathGiven and changes into that folder; A7 and REQ-SCOPE-002.A2 pin it"
-    total: "DOES NOT APPLY — passes --path as pathGiven and changes into that folder; A7 and REQ-SCOPE-002.A2 pin it"
-    authorization: "DOES NOT APPLY — passes --path as pathGiven and changes into that folder; A7 and REQ-SCOPE-002.A2 pin it"
-    stateful: "DOES NOT APPLY — passes --path as pathGiven and changes into that folder; A7 and REQ-SCOPE-002.A2 pin it"
+    round-trip: DOES NOT APPLY — passes --path as pathGiven and changes into that folder; A7 and REQ-SCOPE-002.A2 pin it
+    idempotence: DOES NOT APPLY — passes --path as pathGiven and changes into that folder; A7 and REQ-SCOPE-002.A2 pin it
+    conservation: DOES NOT APPLY — passes --path as pathGiven and changes into that folder; A7 and REQ-SCOPE-002.A2 pin it
+    invariant: DOES NOT APPLY — passes --path as pathGiven and changes into that folder; A7 and REQ-SCOPE-002.A2 pin it
+    metamorphic: DOES NOT APPLY — passes --path as pathGiven and changes into that folder; A7 and REQ-SCOPE-002.A2 pin it
+    model: DOES NOT APPLY — passes --path as pathGiven and changes into that folder; A7 and REQ-SCOPE-002.A2 pin it
+    monotonic: DOES NOT APPLY — passes --path as pathGiven and changes into that folder; A7 and REQ-SCOPE-002.A2 pin it
+    total: DOES NOT APPLY — passes --path as pathGiven and changes into that folder; A7 and REQ-SCOPE-002.A2 pin it
+    authorization: DOES NOT APPLY — passes --path as pathGiven and changes into that folder; A7 and REQ-SCOPE-002.A2 pin it
+    stateful: DOES NOT APPLY — passes --path as pathGiven and changes into that folder; A7 and REQ-SCOPE-002.A2 pin it
 signals:
-  spec:word:REQ-SCOPE-004:never: "EXAMPLE — 'never creates a folder' is checked in A5 on the missing path"
-  spec:word:REQ-SCOPE-004.A2:only: "EXAMPLE — A2 checks the invoking folder stays empty"
+  spec:word:REQ-SCOPE-004:never: EXAMPLE — 'never creates a folder' is checked in A5 on the missing path
+  spec:word:REQ-SCOPE-004.A2:only: EXAMPLE — A2 checks the invoking folder stays empty
+  signature:src/installer/index.ts:runInstallerWithOptions: "EXAMPLE — the prompt has three fixed choices and the acceptance tests take each; the folder a choice resolves to is P1"
+  money:src/installer/index.ts:runInstallerWithOptions:price: "DOES NOT APPLY — the word is in a comment (\"the price of not asking\"); the installer handles no amount"
+  signature:src/installer/index.ts:resolveInstallFolder: COVERED BY P1, P2, P3
+  signature:src/bin/specship.ts:main: "EXAMPLE — `main` only passes the location and path flags to the installer; the acceptance tests run it with each"
+  state:src/bin/specship.ts:main:status ===: "DOES NOT APPLY — `main` holds every CLI command, and this word is in another command's code, not in the install scope prompt"
+  "state:src/bin/specship.ts:main:status:": "DOES NOT APPLY — `main` holds every CLI command, and this word is in another command's code, not in the install scope prompt"
+  state:src/bin/specship.ts:main:status =: "DOES NOT APPLY — `main` holds every CLI command, and this word is in another command's code, not in the install scope prompt"
+  state:src/bin/specship.ts:main:state ===: "DOES NOT APPLY — `main` holds every CLI command, and this word is in another command's code, not in the install scope prompt"
+  "state:src/bin/specship.ts:main:state:": "DOES NOT APPLY — `main` holds every CLI command, and this word is in another command's code, not in the install scope prompt"
+  money:src/bin/specship.ts:main:feeds: "DOES NOT APPLY — `main` holds every CLI command, and this word is in another command's code, not in the install scope prompt"
+  money:src/bin/specship.ts:main:feedback: "DOES NOT APPLY — `main` holds every CLI command, and this word is in another command's code, not in the install scope prompt"
+  ordering:src/bin/specship.ts:main:sort: "DOES NOT APPLY — `main` holds every CLI command, and this word is in another command's code, not in the install scope prompt"
+  ordering:src/bin/specship.ts:main:page: "DOES NOT APPLY — `main` holds every CLI command, and this word is in another command's code, not in the install scope prompt"
+  persistence:src/bin/specship.ts:main:upsert: "DOES NOT APPLY — `main` holds every CLI command, and this word is in another command's code, not in the install scope prompt"
+  persistence:src/bin/specship.ts:main:idempotent: "DOES NOT APPLY — `main` holds every CLI command, and this word is in another command's code, not in the install scope prompt"
+  persistence:src/bin/specship.ts:main:idempotency: "DOES NOT APPLY — `main` holds every CLI command, and this word is in another command's code, not in the install scope prompt"
+  security:src/bin/specship.ts:main:permissions: "DOES NOT APPLY — `main` holds every CLI command, and this word is in another command's code, not in the install scope prompt"

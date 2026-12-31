@@ -5,40 +5,43 @@ criteria:
   A3: PROPERTY P2
 targets:
   src/telemetry/policy.ts:effectivePolicy:
-    round-trip: "DOES NOT APPLY — no inverse"
-    idempotence: "COVERED BY P3 — the model fixes the result, so re-applying the ceiling cannot change it"
-    conservation: "DOES NOT APPLY — no quantity to conserve"
-    invariant: "COVERED BY P3"
-    metamorphic: "DOES NOT APPLY — inputs are three-valued; P3 enumerates them"
+    round-trip: DOES NOT APPLY — no inverse
+    idempotence: COVERED BY P3 — the model fixes the result, so re-applying the ceiling cannot change it
+    conservation: DOES NOT APPLY — no quantity to conserve
+    invariant: COVERED BY P3
+    metamorphic: DOES NOT APPLY — inputs are three-valued; P3 enumerates them
     model: APPLIES P3
-    monotonic: "COVERED BY P3 — the min() model is monotonic in both levels"
-    total: "COVERED BY P3 — every level pair is generated"
-    authorization: "DOES NOT APPLY — no roles"
-    stateful: "DOES NOT APPLY — pure function"
+    monotonic: COVERED BY P3 — the min() model is monotonic in both levels
+    total: COVERED BY P3 — every level pair is generated
+    authorization: DOES NOT APPLY — no roles
+    stateful: DOES NOT APPLY — pure function
   src/telemetry/wire.ts:toWireEvent:
-    round-trip: "DOES NOT APPLY — the level transform is lossy by design"
-    idempotence: "DOES NOT APPLY — a pseudonymised id would be hashed again"
-    conservation: "DOES NOT APPLY — payload passes through untouched; A1 example checks the developer field"
-    invariant: "NOT APPLICABLE — three fixed levels, each pinned by the A1 example"
-    metamorphic: "DOES NOT APPLY — no ordered input"
-    model: "NOT APPLICABLE — the level table has three rows; the A1 example is the model"
-    monotonic: "DOES NOT APPLY — no ordered output"
-    total: "NOT APPLICABLE — envelopes are already allowlisted; three levels are examples"
-    authorization: "DOES NOT APPLY — no roles"
-    stateful: "DOES NOT APPLY — pure function"
+    round-trip: DOES NOT APPLY — the level transform is lossy by design
+    idempotence: DOES NOT APPLY — a pseudonymised id would be hashed again
+    conservation: DOES NOT APPLY — payload passes through untouched; A1 example checks the developer field
+    invariant: NOT APPLICABLE — three fixed levels, each pinned by the A1 example
+    metamorphic: DOES NOT APPLY — no ordered input
+    model: NOT APPLICABLE — the level table has three rows; the A1 example is the model
+    monotonic: DOES NOT APPLY — no ordered output
+    total: NOT APPLICABLE — envelopes are already allowlisted; three levels are examples
+    authorization: DOES NOT APPLY — no roles
+    stateful: DOES NOT APPLY — pure function
   src/telemetry/wire.ts:buildBatches:
-    round-trip: "COVERED BY P1 — flattening the batches gives the input back, in order"
-    idempotence: "DOES NOT APPLY — the output is a list of batches, not an input"
+    round-trip: COVERED BY P1 — flattening the batches gives the input back, in order
+    idempotence: DOES NOT APPLY — the output is a list of batches, not an input
     conservation: APPLIES P1
     invariant: APPLIES P2
-    metamorphic: "COVERED BY P1 — order preservation fixes the effect of reordering input"
-    model: "DOES NOT APPLY — a reference batcher would restate the greedy loop"
-    monotonic: "DOES NOT APPLY — batch count is not a stated requirement"
-    total: "COVERED BY P1 — every input size, including empty, is generated"
-    authorization: "DOES NOT APPLY — no roles"
-    stateful: "DOES NOT APPLY — pure function"
+    metamorphic: COVERED BY P1 — order preservation fixes the effect of reordering input
+    model: DOES NOT APPLY — a reference batcher would restate the greedy loop
+    monotonic: DOES NOT APPLY — batch count is not a stated requirement
+    total: COVERED BY P1 — every input size, including empty, is generated
+    authorization: DOES NOT APPLY — no roles
+    stateful: DOES NOT APPLY — pure function
 signals:
-  "spec:word:REQ-TELEM-004:never": COVERED BY P3
-  "spec:number:REQ-TELEM-004.A3:more than 500": COVERED BY P2
-  "spec:number:REQ-TELEM-004.A3:1 mb": COVERED BY P2
-  "spec:word:REQ-TELEM-004.A3:never": COVERED BY P2
+  spec:word:REQ-TELEM-004:never: COVERED BY P3
+  spec:number:REQ-TELEM-004.A3:more than 500: COVERED BY P2
+  spec:number:REQ-TELEM-004.A3:1 mb: COVERED BY P2
+  spec:word:REQ-TELEM-004.A3:never: COVERED BY P2
+  signature:src/telemetry/policy.ts:effectivePolicy: COVERED BY P3
+  signature:src/telemetry/wire.ts:toWireEvent: "EXAMPLE — one stored event is rendered and compared field by field; how events are batched is P1 and P2"
+  signature:src/telemetry/wire.ts:buildBatches: COVERED BY P1, P2

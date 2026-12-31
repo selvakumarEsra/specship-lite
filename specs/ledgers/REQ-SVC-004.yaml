@@ -1,33 +1,35 @@
 requirement: REQ-SVC-004
 criteria:
-  A1: "EXAMPLE — an example test drives this criterion"
-  A2: "COVERED BY P1"
-  A3: "COVERED BY P1"
-  A4: "EXAMPLE — an example test drives this criterion"
+  A1: EXAMPLE — an example test drives this criterion
+  A2: COVERED BY P1
+  A3: COVERED BY P1
+  A4: EXAMPLE — an example test drives this criterion
 targets:
   src/services/policy.ts:loadServiceRules:
-    round-trip: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
-    idempotence: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
-    conservation: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
-    invariant: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
-    metamorphic: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
-    model: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
-    monotonic: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
-    total: "EXAMPLE — the acceptance examples drive it end to end"
-    authorization: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
-    stateful: "DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it"
+    round-trip: DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it
+    idempotence: DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it
+    conservation: DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it
+    invariant: DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it
+    metamorphic: DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it
+    model: DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it
+    monotonic: DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it
+    total: EXAMPLE — the acceptance examples drive it end to end
+    authorization: DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it
+    stateful: DOES NOT APPLY — reads files, runs a program or calls the network; the acceptance examples drive it
   src/services/policy.ts:startOrder:
-    round-trip: "DOES NOT APPLY — P1 states this target's contract as a invariant property"
-    idempotence: "DOES NOT APPLY — P1 states this target's contract as a invariant property"
-    conservation: "DOES NOT APPLY — P1 states this target's contract as a invariant property"
-    invariant: "APPLIES P1"
-    metamorphic: "DOES NOT APPLY — P1 states this target's contract as a invariant property"
-    model: "DOES NOT APPLY — P1 states this target's contract as a invariant property"
-    monotonic: "DOES NOT APPLY — P1 states this target's contract as a invariant property"
-    total: "COVERED BY P1"
-    authorization: "DOES NOT APPLY — P1 states this target's contract as a invariant property"
-    stateful: "DOES NOT APPLY — P1 states this target's contract as a invariant property"
+    round-trip: DOES NOT APPLY — P1 states this target's contract as a invariant property
+    idempotence: DOES NOT APPLY — P1 states this target's contract as a invariant property
+    conservation: DOES NOT APPLY — P1 states this target's contract as a invariant property
+    invariant: APPLIES P1
+    metamorphic: DOES NOT APPLY — P1 states this target's contract as a invariant property
+    model: DOES NOT APPLY — P1 states this target's contract as a invariant property
+    monotonic: DOES NOT APPLY — P1 states this target's contract as a invariant property
+    total: COVERED BY P1
+    authorization: DOES NOT APPLY — P1 states this target's contract as a invariant property
+    stateful: DOES NOT APPLY — P1 states this target's contract as a invariant property
 signals:
-  spec:word:REQ-SVC-004:every: "COVERED BY P1"
-  spec:number:REQ-SVC-004.A1:8181: "EXAMPLE — checked in A1"
-  spec:number:REQ-SVC-004.A4:1..65535: "EXAMPLE — checked in A4"
+  spec:word:REQ-SVC-004:every: COVERED BY P1
+  spec:number:REQ-SVC-004.A1:8181: EXAMPLE — checked in A1
+  spec:number:REQ-SVC-004.A4:1..65535: EXAMPLE — checked in A4
+  signature:src/services/policy.ts:loadServiceRules: "EXAMPLE — the rules are read from one config file; a valid file and a malformed one pin the outcomes, and the order they give is P1"
+  signature:src/services/policy.ts:startOrder: COVERED BY P1

@@ -26,7 +26,7 @@ import { requirementWaiver } from '../properties/lint';
 import type { PropertyCodeView } from '../properties/code-view';
 import { depthDeclaration, requirementDepth } from '../spec-depth/parse';
 import { deriveCases, formatCases, formatConfirm, valuesToConfirm, type TestCase, type ValueToConfirm } from '../spec-depth/cases';
-import { readWorkState } from '../guard/work-state';
+import { readWorkState, resolveWorkRoot } from '../guard/work-state';
 
 /** UI source files — same rule the behaviour surface uses for Playwright targets. */
 const UI_FILE = /\.(tsx|jsx|vue|svelte|astro)$/i;
@@ -128,7 +128,11 @@ export function assessReadiness(input: ReadinessInput): ReadinessResult {
   }));
 
   const properties = propertyPlan(input.properties ?? []);
-  const result: ReadinessResult = { requirementId, ready: reasons.length === 0, reasons, plan, properties, cases: input.cases ?? [], confirm: input.confirm ?? [] };
+  // A ledger that rules out every business signal is a person's call: it joins what approval 1 confirms (REQ-PROP-008.A4).
+  const ruledOut: ValueToConfirm[] = input.lintFindings
+    .filter((f) => f.code === 'prop_business_ruled_out')
+    .map((f) => ({ value: 'no business property', where: f.message.replace(/^\S+ has no business property: /, '').replace(/ Only a person can say.*$/, '') }));
+  const result: ReadinessResult = { requirementId, ready: reasons.length === 0, reasons, plan, properties, cases: input.cases ?? [], confirm: [...(input.confirm ?? []), ...ruledOut] };
   if (properties.length === 0 && input.propertyWaiver) result.propertyWaiver = input.propertyWaiver;
   return result;
 }
@@ -139,7 +143,7 @@ export function assessReadiness(input: ReadinessInput): ReadinessResult {
  */
 export function recordedTicketText(projectRoot: string, requirementId: string): string | null {
   try {
-    const state = readWorkState(projectRoot);
+    const state = readWorkState(resolveWorkRoot(projectRoot));
     if (!state.ticket) return null;
     if (state.requirement && state.requirement !== requirementId) return null;
     const text = [state.ticket.key, state.ticket.summary, state.ticket.text].filter(Boolean).join('\n').trim();

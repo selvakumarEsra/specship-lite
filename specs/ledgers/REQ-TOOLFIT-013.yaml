@@ -1,0 +1,69 @@
+requirement: REQ-TOOLFIT-013
+criteria:
+  A1: PROPERTY P1
+  A2: PROPERTY P1
+  A3: PROPERTY P1
+targets:
+  src/mcp/tool-fit.ts:applySpeccingTrim:
+    round-trip: DOES NOT APPLY — a filter of a list by a fixed set of names; P1 compares it with that filter
+    idempotence: DOES NOT APPLY — the list is built once for each request; a second trim of a trimmed list is not a path the server takes
+    conservation: DOES NOT APPLY — a filter of a list by a fixed set of names; P1 compares it with that filter
+    invariant: APPLIES P1
+    metamorphic: DOES NOT APPLY — a filter of a list by a fixed set of names; P1 compares it with that filter
+    model: DOES NOT APPLY — a filter of a list by a fixed set of names; P1 compares it with that filter
+    monotonic: DOES NOT APPLY — a filter of a list by a fixed set of names; P1 compares it with that filter
+    total: COVERED BY P1
+    authorization: DOES NOT APPLY — a filter of a list by a fixed set of names; P1 compares it with that filter
+    stateful: DOES NOT APPLY — a filter of a list by a fixed set of names; P1 compares it with that filter
+  src/mcp/tool-fit.ts:isSpeccing:
+    round-trip: DOES NOT APPLY — reads one field of the work state; P1 draws every state
+    idempotence: DOES NOT APPLY — reads one field of the work state; P1 draws every state
+    conservation: DOES NOT APPLY — reads one field of the work state; P1 draws every state
+    invariant: COVERED BY P1
+    metamorphic: DOES NOT APPLY — reads one field of the work state; P1 draws every state
+    model: DOES NOT APPLY — reads one field of the work state; P1 draws every state
+    monotonic: DOES NOT APPLY — reads one field of the work state; P1 draws every state
+    total: COVERED BY P1
+    authorization: DOES NOT APPLY — reads one field of the work state; P1 draws every state
+    stateful: DOES NOT APPLY — reads one field of the work state; P1 draws every state
+  src/mcp/tool-fit.ts:watchSpeccing:
+    round-trip: DOES NOT APPLY — a watcher that compares one flag before and after a file change; A3 covers its sequence
+    idempotence: DOES NOT APPLY — a watcher that compares one flag before and after a file change; A3 covers its sequence
+    conservation: DOES NOT APPLY — a watcher that compares one flag before and after a file change; A3 covers its sequence
+    invariant: DOES NOT APPLY — a watcher that compares one flag before and after a file change; A3 covers its sequence
+    metamorphic: DOES NOT APPLY — a watcher that compares one flag before and after a file change; A3 covers its sequence
+    model: DOES NOT APPLY — a watcher that compares one flag before and after a file change; A3 covers its sequence
+    monotonic: DOES NOT APPLY — a watcher that compares one flag before and after a file change; A3 covers its sequence
+    total: DOES NOT APPLY — a watcher that compares one flag before and after a file change; A3 covers its sequence
+    authorization: DOES NOT APPLY — a watcher that compares one flag before and after a file change; A3 covers its sequence
+    stateful: EXAMPLE — A3 walks idle, speccing, speccing again and approved, and counts the announcements
+signals:
+  spec:number:REQ-TOOLFIT-013:2026: DOES NOT APPLY — a measurement in the requirement's history, not a value of the behaviour
+  spec:number:REQ-TOOLFIT-013:14 calls: DOES NOT APPLY — a measurement in the requirement's history, not a value of the behaviour
+  spec:number:REQ-TOOLFIT-013:35: COVERED BY P1
+  spec:number:REQ-TOOLFIT-013:25288: DOES NOT APPLY — a measurement in the requirement's history, not a value of the behaviour
+  spec:number:REQ-TOOLFIT-013:68984 characters: DOES NOT APPLY — a measurement in the requirement's history, not a value of the behaviour
+  spec:word:REQ-TOOLFIT-013:must not: COVERED BY P1
+  spec:word:REQ-TOOLFIT-013:every: COVERED BY P1
+  spec:rule:REQ-TOOLFIT-013:R1: COVERED BY P1
+  spec:rule:REQ-TOOLFIT-013:R2: COVERED BY P1
+  spec:rule:REQ-TOOLFIT-013:R3: COVERED BY P1
+  spec:rule:REQ-TOOLFIT-013:R4: COVERED BY P1
+  spec:rule:REQ-TOOLFIT-013:R5: COVERED BY P1
+  spec:number:REQ-TOOLFIT-013.A1:35: COVERED BY P1
+  spec:word:REQ-TOOLFIT-013.A2:every: COVERED BY P1
+  spec:number:REQ-TOOLFIT-013.A3:2 times: COVERED BY P1
+  signature:src/mcp/tool-fit.ts:applySpeccingTrim: COVERED BY P1
+  tests:src/mcp/tool-fit.ts:applySpeccingTrim:__tests__/speccing-tools.test.ts:reqToolfit013A1: COVERED BY P1
+  tests:src/mcp/tool-fit.ts:applySpeccingTrim:__tests__/speccing-tools.test.ts:reqToolfit013A2: COVERED BY P1
+  tests:src/mcp/tool-fit.ts:applySpeccingTrim:__tests__/speccing-tools.test.ts:reqToolfit013P1: COVERED BY P1
+  callers:src/mcp/tool-fit.ts:applySpeccingTrim:src/mcp/tools.ts:getStaticTools: COVERED BY P1
+  callers:src/mcp/tool-fit.ts:applySpeccingTrim:src/mcp/tools.ts:ToolHandler.getTools: COVERED BY P1
+  signature:src/mcp/tool-fit.ts:isSpeccing: COVERED BY P1
+  state:src/mcp/tool-fit.ts:isSpeccing:state ===: COVERED BY P1
+  callers:src/mcp/tool-fit.ts:isSpeccing:src/mcp/tool-fit.ts:applySpeccingTrim: COVERED BY P1
+  callers:src/mcp/tool-fit.ts:isSpeccing:src/mcp/tool-fit.ts:watchSpeccing: COVERED BY P1
+  signature:src/mcp/tool-fit.ts:watchSpeccing: COVERED BY P1
+  tests:src/mcp/tool-fit.ts:watchSpeccing:__tests__/speccing-tools.test.ts:reqToolfit013A3: COVERED BY P1
+  callers:src/mcp/tool-fit.ts:watchSpeccing:src/mcp/proxy.ts:runLocalHandshakeProxy: COVERED BY P1
+  callers:src/mcp/tool-fit.ts:watchSpeccing:src/mcp/tools.ts:ToolHandler.ensureCommandWatch: COVERED BY P1

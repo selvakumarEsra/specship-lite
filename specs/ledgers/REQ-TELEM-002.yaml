@@ -6,41 +6,44 @@ criteria:
   A4: EXAMPLE — one repo with a git email and no configured subject
 targets:
   src/telemetry/schemas.ts:sanitizePayload:
-    round-trip: "DOES NOT APPLY — dropping fields is lossy by design; there is no inverse"
-    idempotence: "COVERED BY P2 — an allowlisted payload passes unchanged, so a second pass changes nothing"
+    round-trip: DOES NOT APPLY — dropping fields is lossy by design; there is no inverse
+    idempotence: COVERED BY P2 — an allowlisted payload passes unchanged, so a second pass changes nothing
     conservation: APPLIES P2
     invariant: APPLIES P1
-    metamorphic: "DOES NOT APPLY — adding an undeclared field only adds a dropped path, which P1 already bounds"
-    model: "DOES NOT APPLY — a reference allowlist would restate the implementation"
-    monotonic: "DOES NOT APPLY — no ordered input or output"
-    total: "COVERED BY P1 — P1 runs every JSON shape through the function and checks the result"
-    authorization: "DOES NOT APPLY — no roles or scopes"
-    stateful: "DOES NOT APPLY — pure function, no state"
+    metamorphic: DOES NOT APPLY — adding an undeclared field only adds a dropped path, which P1 already bounds
+    model: DOES NOT APPLY — a reference allowlist would restate the implementation
+    monotonic: DOES NOT APPLY — no ordered input or output
+    total: COVERED BY P1 — P1 runs every JSON shape through the function and checks the result
+    authorization: DOES NOT APPLY — no roles or scopes
+    stateful: DOES NOT APPLY — pure function, no state
   src/telemetry/schemas.ts:TELEMETRY_SCHEMAS:
-    round-trip: "DOES NOT APPLY — a constant registry, checked by the A3 example"
-    idempotence: "DOES NOT APPLY — a constant registry, checked by the A3 example"
-    conservation: "DOES NOT APPLY — a constant registry, checked by the A3 example"
-    invariant: "DOES NOT APPLY — a constant registry, checked by the A3 example"
-    metamorphic: "DOES NOT APPLY — a constant registry, checked by the A3 example"
-    model: "DOES NOT APPLY — a constant registry, checked by the A3 example"
-    monotonic: "DOES NOT APPLY — a constant registry, checked by the A3 example"
-    total: "DOES NOT APPLY — a constant registry, checked by the A3 example"
-    authorization: "DOES NOT APPLY — a constant registry, checked by the A3 example"
-    stateful: "DOES NOT APPLY — a constant registry, checked by the A3 example"
+    round-trip: DOES NOT APPLY — a constant registry, checked by the A3 example
+    idempotence: DOES NOT APPLY — a constant registry, checked by the A3 example
+    conservation: DOES NOT APPLY — a constant registry, checked by the A3 example
+    invariant: DOES NOT APPLY — a constant registry, checked by the A3 example
+    metamorphic: DOES NOT APPLY — a constant registry, checked by the A3 example
+    model: DOES NOT APPLY — a constant registry, checked by the A3 example
+    monotonic: DOES NOT APPLY — a constant registry, checked by the A3 example
+    total: DOES NOT APPLY — a constant registry, checked by the A3 example
+    authorization: DOES NOT APPLY — a constant registry, checked by the A3 example
+    stateful: DOES NOT APPLY — a constant registry, checked by the A3 example
   src/telemetry/identity.ts:resolveIdentity:
-    round-trip: "DOES NOT APPLY — reads git and the config once; A4 example covers it"
-    idempotence: "DOES NOT APPLY — reads git and the config once; A4 example covers it"
-    conservation: "DOES NOT APPLY — reads git and the config once; A4 example covers it"
-    invariant: "DOES NOT APPLY — reads git and the config once; A4 example covers it"
-    metamorphic: "DOES NOT APPLY — reads git and the config once; A4 example covers it"
-    model: "DOES NOT APPLY — reads git and the config once; A4 example covers it"
-    monotonic: "DOES NOT APPLY — reads git and the config once; A4 example covers it"
-    total: "DOES NOT APPLY — reads git and the config once; A4 example covers it"
-    authorization: "DOES NOT APPLY — reads git and the config once; A4 example covers it"
-    stateful: "DOES NOT APPLY — reads git and the config once; A4 example covers it"
+    round-trip: DOES NOT APPLY — reads git and the config once; A4 example covers it
+    idempotence: DOES NOT APPLY — reads git and the config once; A4 example covers it
+    conservation: DOES NOT APPLY — reads git and the config once; A4 example covers it
+    invariant: DOES NOT APPLY — reads git and the config once; A4 example covers it
+    metamorphic: DOES NOT APPLY — reads git and the config once; A4 example covers it
+    model: DOES NOT APPLY — reads git and the config once; A4 example covers it
+    monotonic: DOES NOT APPLY — reads git and the config once; A4 example covers it
+    total: DOES NOT APPLY — reads git and the config once; A4 example covers it
+    authorization: DOES NOT APPLY — reads git and the config once; A4 example covers it
+    stateful: DOES NOT APPLY — reads git and the config once; A4 example covers it
 signals:
-  "spec:word:REQ-TELEM-002:only": COVERED BY P1
-  "spec:number:REQ-TELEM-002.A2:256 characters": COVERED BY P1
-  "spec:word:REQ-TELEM-002.A4:only": EXAMPLE — the developer id source is one configured value
-  "spec:number:REQ-TELEM-002.A2:up to 32,768 characters": COVERED BY P1
-  "spec:word:REQ-TELEM-002.A3:only": EXAMPLE — the text schema is sent only under one policy flag; REQ-DEVPORTAL-006.A3 pins it
+  spec:word:REQ-TELEM-002:only: COVERED BY P1
+  spec:number:REQ-TELEM-002.A2:256 characters: COVERED BY P1
+  spec:word:REQ-TELEM-002.A4:only: EXAMPLE — the developer id source is one configured value
+  spec:number:REQ-TELEM-002.A2:up to 32,768 characters: COVERED BY P1
+  spec:word:REQ-TELEM-002.A3:only: EXAMPLE — the text schema is sent only under one policy flag; REQ-DEVPORTAL-006.A3 pins it
+  signature:src/telemetry/schemas.ts:sanitizePayload: COVERED BY P1, P2
+  signature:src/telemetry/schemas.ts:TELEMETRY_SCHEMAS: "COVERED BY P1 — P1 checks every field left in a payload against this schema"
+  signature:src/telemetry/identity.ts:resolveIdentity: "EXAMPLE — the developer id comes from one of three fixed sources; one case for each pins it"

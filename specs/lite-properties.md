@@ -241,7 +241,8 @@ verifies:
 ## Every criterion, target-and-kind pair and signal MUST have a ledger disposition
 
 The ledger is `specs/ledgers/<REQ-ID>.yaml`. Its rows are each criterion, each
-target against each of the ten catalog kinds, and each harvested signal. A
+target against each of the ten catalog kinds, and each harvested signal other
+than the usage signals (a target's callers and the tests that reach it). A
 disposition is `PROPERTY <Pn>`, `APPLIES <Pn>`, `COVERED BY <Pn>`, `EXAMPLE`,
 `NOT APPLICABLE <reason>` or `DOES NOT APPLY <reason>`. The ledger is needed
 only for a requirement that declares properties.
@@ -250,6 +251,7 @@ implementations:
   - src/properties/ledger.ts:checkLedger
   - src/properties/ledger.ts:ledgerSkeleton
   - src/properties/lint.ts:lintProperties
+  - src/properties/harvest.ts:ledgerSignals
 
 verifies:
   - __tests__/properties-ledger.test.ts:reqProp007A1
@@ -257,6 +259,7 @@ verifies:
   - __tests__/properties-ledger.test.ts:reqProp007A3
   - __tests__/properties-ledger.test.ts:reqProp007A4
   - __tests__/properties-ledger.test.ts:reqProp007A5
+  - __tests__/properties-ledger.test.ts:reqProp007A6
 
 ## Acceptance
 <!-- id: REQ-PROP-007.A1 -->
@@ -269,22 +272,32 @@ verifies:
 - `specship properties ledger <REQ> --write` writes a skeleton with every required row, keeps each disposition already written, and never drops a row the author added.
 <!-- id: REQ-PROP-007.A5 -->
 - A ledger file that is not valid YAML is the error `prop_ledger_incomplete` naming the file, not a crash.
+<!-- id: REQ-PROP-007.A6 -->
+- A target's callers and the tests that reach it are harvested as leads and are never required rows: a complete ledger stays complete when another function starts calling the target or another requirement's test reaches it, `--write` adds no row for either, and a caller or test row an older ledger holds is kept and not checked. A signal from the target's own code (its signature, a validation, a state read) is still a required row. On 2026-12-31 a lint of this repository showed 14 requirements with an incomplete ledger; of the 57 rows missing in the five that were read, about 55 were callers of a shared helper or tests of other requirements, none of which asked for a decision.
 
 <!-- id: REQ-PROP-008 -->
 ## A requirement touching money, entitlements or lifecycle state MUST have a business property
 
 implementations:
   - src/properties/lint.ts:lintProperties
+  - src/properties/lint.ts:businessRulings
+  - src/spec-quality/readiness.ts:assessReadiness
 
 verifies:
   - __tests__/properties-lint.test.ts:reqProp008A1
   - __tests__/properties-lint.test.ts:reqProp008A2
+  - __tests__/properties-lint.test.ts:reqProp008A3
+  - __tests__/properties-lint.test.ts:reqProp008A4
 
 ## Acceptance
 <!-- id: REQ-PROP-008.A1 -->
 - With an index, a requirement whose harvest finds a `money`, `security` or `state` signal in a target, and none of whose properties is tagged `business`, is the error `prop_business_missing`.
 <!-- id: REQ-PROP-008.A2 -->
 - The same requirement with one property tagged `business` passes, and a requirement whose targets carry none of those signals is not asked for one.
+<!-- id: REQ-PROP-008.A3 -->
+- A signal is a word in the code, and the word can mean something else: an HTTP response `status`, git's status letter for a file, "price" in a comment. When the requirement's ledger marks every `money`, `security` and `state` signal `DOES NOT APPLY` (or `NOT APPLICABLE`) with a specific reason, the error is not raised and the warning `prop_business_ruled_out` is, naming the first signal and its reason. One such signal with another disposition, with a reason that says nothing, or with no row keeps the error. On 2026-12-31 this repository had 12 such errors, none of them about money, entitlements or a lifecycle.
+<!-- id: REQ-PROP-008.A4 -->
+- A requirement with the warning `prop_business_ruled_out` lists "no business property" with the signal and the reason among the values to confirm, so approval 1 is refused until the developer confirms it with `--confirm-values`. Whoever wrote the ledger made that call; only a person can say it is right.
 
 <!-- id: REQ-PROP-009 -->
 ## The readiness gate MUST enforce the property rules and plan the property tests
@@ -350,7 +363,7 @@ verifies:
 <!-- id: REQ-PROP-010.A2 -->
 - The critic prompt asks for each disputed "does not apply", three defects per target with a property drafted for each, and carries the ledger when one exists.
 <!-- id: REQ-PROP-010.A3 -->
-- `skills/spec-author/references/properties.md` holds the property format, the ten-kind catalog, both prompts word for word as the CLI prints them, the ledger format and the ten lint rules.
+- `skills/spec-author/references/properties.md` holds the property format, the ten-kind catalog, both prompts word for word as the CLI prints them, the ledger format and the eleven lint rules.
 <!-- id: REQ-PROP-010.A4 -->
 - The skill's loop has a step that walks each criterion against the catalog, harvests, derives, writes the ledger and runs the critic before review, and its reference table lists `references/properties.md`.
 <!-- id: REQ-PROP-010.A5 -->

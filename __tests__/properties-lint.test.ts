@@ -8,6 +8,11 @@ import * as path from 'path';
 import { lintSpecSource, type LintFinding } from '../src/spec-lint/lint';
 import { PROPERTY_RULES, type PropertyLintContext } from '../src/properties/lint';
 import { doc, fakeCodeView, goodProp, prop, req } from './helpers/property-fixtures';
+import * as YAML from 'yaml';
+import { assessReadinessFromFile } from '../src/spec-quality/readiness';
+import { formatConfirm } from '../src/spec-depth/cases';
+import { BUSINESS_SOURCES, harvestSignals, requirementSlice } from '../src/properties/harvest';
+import { MarkdownSpecExtractor } from '../src/extraction/specs/markdown-spec-extractor';
 
 const lint = (source: string, ctx: PropertyLintContext = {}) => lintSpecSource('specs/pay.md', source, ctx);
 const byCode = (f: LintFinding[], code: string) => f.filter((x) => x.code === code);
@@ -236,6 +241,66 @@ function reqProp008A2(): void {
   expect(byCode(plain, 'prop_business_missing')).toEqual([]);
 }
 
+function reqProp008A3(): void {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prop008-'));
+  try {
+    const source = doc(req({ impl: IMPL, properties: [goodProp()] }));
+    const signals = (value: (key: string) => string): void => {
+      const business = harvestSignals(requirementSlice(new MarkdownSpecExtractor('specs/pay.md', source).extract(), source, 'REQ-PAY-001')!, { codeView: MONEY_VIEW })
+        .signals.filter((s) => BUSINESS_SOURCES.has(s.source));
+      expect(business.length).toBeGreaterThan(1);
+      fs.mkdirSync(path.join(dir, 'specs', 'ledgers'), { recursive: true });
+      fs.writeFileSync(path.join(dir, 'specs', 'ledgers', 'REQ-PAY-001.yaml'), YAML.stringify({ requirement: 'REQ-PAY-001', signals: Object.fromEntries(business.map((s) => [s.key, value(s.key)])) }));
+    };
+    const run = () => lint(source, { codeView: MONEY_VIEW, projectRoot: dir });
+    // Every money signal ruled out with a specific reason: no error, one warning that names the first.
+    signals(() => 'DOES NOT APPLY — the word is the name of a column in a report, read as text');
+    expect(byCode(run(), 'prop_business_missing')).toEqual([]);
+    const ruled = byCode(run(), 'prop_business_ruled_out');
+    expect(ruled).toHaveLength(1);
+    expect(ruled[0]!.severity).toBe('warning');
+    expect(ruled[0]!.message).toContain('the name of a column in a report');
+    expect(ruled[0]!.message).toContain('approval 1');
+    // One signal left open, or covered by a property that is not tagged: still the error.
+    let n = 0;
+    signals(() => (n++ === 0 ? 'COVERED BY P1' : 'DOES NOT APPLY — the word is the name of a column in a report, read as text'));
+    expect(byCode(run(), 'prop_business_missing')).toHaveLength(1);
+    // A reason that says nothing rules nothing out.
+    signals(() => 'DOES NOT APPLY — n/a');
+    expect(byCode(run(), 'prop_business_missing')).toHaveLength(1);
+    // No ledger: the error, as before.
+    fs.rmSync(path.join(dir, 'specs'), { recursive: true, force: true });
+    expect(byCode(run(), 'prop_business_missing')).toHaveLength(1);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function reqProp008A4(): void {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prop008b-'));
+  try {
+    const source = doc(req({ impl: IMPL, properties: [goodProp()] }));
+    fs.mkdirSync(path.join(dir, 'specs', 'ledgers'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'specs', 'pay.md'), source);
+    const business = harvestSignals(requirementSlice(new MarkdownSpecExtractor('specs/pay.md', source).extract(), source, 'REQ-PAY-001')!, { codeView: MONEY_VIEW })
+      .signals.filter((s) => BUSINESS_SOURCES.has(s.source));
+    fs.writeFileSync(
+      path.join(dir, 'specs', 'ledgers', 'REQ-PAY-001.yaml'),
+      YAML.stringify({ requirement: 'REQ-PAY-001', signals: Object.fromEntries(business.map((s) => [s.key, 'DOES NOT APPLY — the word is the name of a column in a report, read as text'])) }),
+    );
+    const confirm = assessReadinessFromFile(dir, 'REQ-PAY-001', new Set(), MONEY_VIEW).confirm;
+    const entry = confirm.find((c) => c.value === 'no business property');
+    expect(entry, JSON.stringify(confirm)).toBeDefined();
+    expect(entry!.where).toContain('the name of a column in a report');
+    expect(formatConfirm(confirm).join('\n')).toContain('- no business property — ');
+    // With a business tag there is nothing to confirm on this account.
+    fs.writeFileSync(path.join(dir, 'specs', 'pay.md'), doc(req({ impl: IMPL, properties: [goodProp(undefined, { tags: 'business' })] })));
+    expect(assessReadinessFromFile(dir, 'REQ-PAY-001', new Set(), MONEY_VIEW).confirm.some((c) => c.value === 'no business property')).toBe(false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 describe('property lint — presence and waiver (REQ-PROP-002)', () => {
   it('REQ-PROP-002.A1: a requirement with no property and no waiver is prop_missing', reqProp002A1);
   it('REQ-PROP-002.A2: a requirement-level or frontmatter waiver with a reason clears prop_missing', reqProp002A2);
@@ -269,4 +334,6 @@ describe('property lint — targets against the graph (REQ-PROP-005)', () => {
 describe('property lint — business properties (REQ-PROP-008)', () => {
   it('REQ-PROP-008.A1: money in a target with no business property is prop_business_missing', reqProp008A1);
   it('REQ-PROP-008.A2: a business tag clears it, and plain targets are not asked for one', reqProp008A2);
+  it('REQ-PROP-008.A4: a ruled-out business signal is among the values approval 1 confirms', reqProp008A4);
+  it('REQ-PROP-008.A3: a ledger that rules out every business signal with a reason turns the error into a warning', reqProp008A3);
 });

@@ -15,7 +15,7 @@ import * as path from 'path';
 import { execFileSync, spawnSync } from 'child_process';
 import { ToolHandler } from '../src/mcp/tools';
 import { denyMessageFor, redirectFor } from '../src/mcp/shell-redirects';
-import { isModulePath, isTestFilter, summarizeTestReports } from '../src/build/test-results';
+import { isModulePath, isTestFilter, summarizeTestReports } from '../src/buildtools/test-results';
 
 const POSIX = process.platform !== 'win32';
 const T = 60_000;
