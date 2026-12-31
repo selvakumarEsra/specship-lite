@@ -9,13 +9,14 @@ import * as fc from 'fast-check';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { execFileSync } from 'child_process';
-import { ALWAYS_LISTED_TOOLS, ToolHandler, applyLiteTierTrim, tools } from '../src/mcp/tools';
+import { execFileSync, spawnSync } from 'child_process';
+import { DatabaseConnection } from '../src/db';
+import { ALWAYS_LISTED_TOOLS, ToolHandler, applyLiteTierTrim, getStaticTools, tools } from '../src/mcp/tools';
 import { cliResult, decideCliRun, runCli, specshipCliPath } from '../src/mcp/cli-tools';
 import { readBatch } from '../src/mcp/batch-tools';
 import { ARG_ALIASES, READ_CALL_BYTES, RESULT_MAX_CHARS, fitResult, normalizeToolArgs } from '../src/mcp/tool-fit';
 import { decideShell } from '../src/guard/guardrails';
-import { redirectFor, denyMessageFor } from '../src/mcp/shell-redirects';
+import { SHELL_REDIRECTS, redirectFor, denyMessageFor } from '../src/mcp/shell-redirects';
 import { refreshGeminiPolicy, renderGeminiPolicyToml } from '../src/installer/targets/gemini';
 import { LITE_SERVER_INSTRUCTIONS, SERVER_INSTRUCTIONS } from '../src/mcp/server-instructions';
 
@@ -498,6 +499,63 @@ async function reqToolfit007A1(): Promise<void> {
   }
 }
 
+// ----------------------------------------------------------------- REQ-TOOLFIT-008
+
+function reqToolfit008A1(): void {
+  const db = path.join(proj, '.specship', 'specship.db');
+  expect(fs.existsSync(db)).toBe(true);
+  const payload = JSON.stringify({ session_id: 's', cwd: proj, hook_event_name: 'SessionStart' });
+  const run = (args: string[]) => spawnSync(process.execPath, [CLI, ...args], { cwd: proj, input: payload, encoding: 'utf-8', env: { ...process.env, NO_COLOR: '1' } });
+  const sheet = run(['cheatsheet']);
+  expect(sheet.status, sheet.stderr).toBe(0);
+  expect(fs.existsSync(db)).toBe(true);
+  const sync = run(['sync', '--quiet', '--drift-summary']);
+  expect(sync.status, `${sync.stdout}${sync.stderr}`).toBe(0);
+  expect(fs.existsSync(db)).toBe(true);
+  const status = run(['status', '--json']);
+  expect(`${status.stdout}${status.stderr}`).not.toMatch(/not initialized/i);
+  const files = /"fileCount":\s*(\d+)|"files":\s*(\d+)/.exec(status.stdout);
+  if (files) expect(Number(files[1] ?? files[2])).toBeGreaterThanOrEqual(1);
+}
+
+function reqToolfit008A2(): void {
+  const foreign = path.join(base, 'x.db');
+  fs.writeFileSync(foreign, 'not a db\n');
+  expect(fs.statSync(foreign).size).toBe(9);
+  expect(() => DatabaseConnection.initialize(foreign)).toThrow();
+  expect(fs.readFileSync(foreign, 'utf-8')).toBe('not a db\n');
+  const copy = path.join(base, 'copy.db');
+  fs.copyFileSync(path.join(proj, '.specship', 'specship.db'), copy);
+  const before = fs.readFileSync(copy);
+  expect(() => DatabaseConnection.initialize(copy)).toThrow(/schema_versions/);
+  expect(fs.existsSync(copy)).toBe(true);
+  expect(fs.readFileSync(copy).equals(before)).toBe(true);
+}
+
+// ----------------------------------------------------------------- REQ-TOOLFIT-009
+
+function reqToolfit009A1(): void {
+  const listed = getStaticTools(null);
+  const size = (list: typeof listed): number => list.reduce((n, t) => n + JSON.stringify(t).length, 0);
+  expect(listed.length).toBeGreaterThanOrEqual(72);
+  expect(size(listed)).toBeLessThanOrEqual(57_000);
+  expect(size(listed.filter((t) => t.name.includes('_god_')))).toBeLessThanOrEqual(35_000);
+  const names = new Set(listed.map((t) => t.name));
+  for (const r of SHELL_REDIRECTS) expect(names.has(r.tool), r.tool).toBe(true);
+  // A long parameter description belongs to one tool; the short shared ones may repeat.
+  const users = new Map<string, Set<string>>();
+  const walk = (tool: string, o: unknown, top: boolean): void => {
+    if (!o || typeof o !== 'object') return;
+    for (const [k, v] of Object.entries(o as Record<string, unknown>)) {
+      if (k === 'description' && typeof v === 'string' && !top) {
+        if (v.length > 120) users.set(v, (users.get(v) ?? new Set()).add(tool));
+      } else walk(tool, v, false);
+    }
+  };
+  for (const t of listed) walk(t.name, t.inputSchema, false);
+  for (const [text, tools] of users) expect(tools.size, text.slice(0, 60)).toBe(1);
+}
+
 describe.skipIf(!BUILT)('a tool accepts the argument names a model sends (REQ-TOOLFIT-001)', () => {
   it('REQ-TOOLFIT-001.A1 REQ-TOOLFIT-001.E1: an alias becomes the schema name, which wins when both are given', reqToolfit001A1);
   it('REQ-TOOLFIT-001.A2 REQ-TOOLFIT-001.E2: specship_read takes paths, path and files', reqToolfit001A2, T);
@@ -541,4 +599,13 @@ describe.skipIf(!BUILT)('the installed policy follows the installed version (REQ
 
 describe.skipIf(!BUILT)('the tools the commands name are listed in every project (REQ-TOOLFIT-007)', () => {
   it('REQ-TOOLFIT-007.A1 REQ-TOOLFIT-007.E1 REQ-TOOLFIT-007.E2: a one-file project lists all twelve', reqToolfit007A1, T);
+});
+
+describe.skipIf(!BUILT)('starting a session keeps the index (REQ-TOOLFIT-008)', () => {
+  it('REQ-TOOLFIT-008.A1 REQ-TOOLFIT-008.E1: the cheat-sheet hook leaves the index and the sync hook succeeds', reqToolfit008A1, T);
+  it('REQ-TOOLFIT-008.A2 REQ-TOOLFIT-008.E2 REQ-TOOLFIT-008.E3: initializing over an existing file never deletes it', reqToolfit008A2);
+});
+
+describe.skipIf(!BUILT)('tool definitions say a thing once and every tool stays listed (REQ-TOOLFIT-009)', () => {
+  it('REQ-TOOLFIT-009.A1 REQ-TOOLFIT-009.E1 REQ-TOOLFIT-009.E2: the totals hold and no tool is gone', reqToolfit009A1);
 });

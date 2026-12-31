@@ -21,12 +21,12 @@ import { runProgram, programEnv, type RunResult } from '../exec/run';
 import { findProgram, launchCommand } from '../services/manager';
 import * as os from 'os';
 
-const PREFER = 'Use this instead of running it in the shell — it needs no confirmation once SpecShip is trusted.';
-const RUNS_CODE = 'Runs project code without a prompt once SpecShip is trusted.';
+const PREFER = 'Use this, not the shell.';
+const RUNS_CODE = 'Runs project code.';
 
 const PROJECT_PATH = {
   type: 'string',
-  description: 'Folder to run in: the project root (default), one of its git worktrees, or a folder inside either, e.g. "web". Absolute or relative to the project root.',
+  description: 'Folder to run in, e.g. "web", or a worktree (default: the project root).',
 } as const;
 const STRINGS = (description: string) => ({ type: 'array', items: { type: 'string' }, description });
 

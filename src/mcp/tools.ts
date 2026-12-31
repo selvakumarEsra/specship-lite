@@ -571,7 +571,7 @@ export interface ToolResult {
  */
 const projectPathProperty: PropertySchema = {
   type: 'string',
-  description: 'Path to a different project with .specship/ initialized. If omitted, uses current project. Use this to query other codebases.',
+  description: 'Another SpecShip project to query (default: this one).',
 };
 
 /**

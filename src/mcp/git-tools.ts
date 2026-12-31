@@ -31,12 +31,12 @@ import {
   parseStatus,
 } from '../git/read';
 
-const PREFER = 'Use this instead of running git in the shell — it needs no confirmation once SpecShip is trusted.';
+const PREFER = 'Use this, not the shell.';
 
 /** Every git tool takes an optional repoPath (REQ-GIT-002). */
 const REPO_PATH = {
   type: 'string',
-  description: 'Repository to act on: any folder of a git repository inside the project (e.g. "app-service"), or one of its worktrees. Default: the repository holding the project folder. When the project folder holds several repositories, call specship_god_git_repos and pass one here.',
+  description: 'A repository folder inside the project, e.g. "app-service", or a worktree (default: the project\'s own).',
 } as const;
 const STRINGS = (description: string) => ({ type: 'array', items: { type: 'string' }, description });
 

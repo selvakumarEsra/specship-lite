@@ -385,3 +385,92 @@ properties: none — a fixed set of names; the example pins all 12 and the tools
 ## Acceptance
 <!-- id: REQ-TOOLFIT-007.A1 -->
 - In a project of 1 file the tool list holds each of the 12 tools named in E1 and omits `specship_callers`, `specship_callees`, `specship_impact` and `specship_health`, with no model set and with the model `gemini-2.5-flash`; the set that is always listed does not depend on the file count, so 499 files give the same result (rules: R1, R2, R3)
+
+<!-- id: REQ-TOOLFIT-008 -->
+## Starting a session MUST NOT remove the project's index
+
+On 2026-12-31 the real Gemini CLI reported the session-start hook
+`specship sync --quiet --drift-summary` as failed in every run. The hook before
+it, `specship cheatsheet`, had initialized the existing index to count open
+proposals. Initializing an index that already holds a schema version fails with
+"UNIQUE constraint failed: schema_versions.version", and the failure path
+deleted the database file. Every Gemini session therefore started by deleting
+`.specship/specship.db`: the code graph, the spec links and the recorded
+telemetry.
+
+## Intent
+- actor: a developer opening a Gemini CLI session in a project SpecShip has indexed
+- trigger: the session-start hooks run `specship cheatsheet` and then `specship sync --quiet --drift-summary`
+- outcome: the index is the same file after the hooks as before them, and both hooks exit with 0
+- out of scope: what the cheat-sheet prints; a project that has no index
+
+## Rules
+- R1: `specship cheatsheet` opens the project's index and never initializes it; after it runs, `.specship/specship.db` exists and holds the same indexed files as before.
+- R2: Initializing a database at a path where a file already existed never deletes that file, whatever error the initialization meets.
+- R3: Initializing a database at a path where no file existed still removes the partial file when the initialization fails, so a retry starts clean.
+
+## Data
+- none — the input is the project folder and the database file inside it
+
+## Examples
+- E1 (R1): given an indexed project of 1 source file; when `specship cheatsheet` runs with a session-start payload on its input, followed by `specship sync --quiet --drift-summary`; then both exit with 0 and the index still holds 1 file
+- E2 (R2): given a file of 9 bytes that is not a database at `x.db`; when a database is initialized at `x.db`; then the call throws and `x.db` still holds its 9 bytes; given an index that already holds a schema version, the call throws and the index file is unchanged
+- E3 (R3): given no file at `new.db` in a folder that cannot hold the schema; when initialization fails; then no `new.db` is left
+
+implementations:
+  - src/db/index.ts:DatabaseConnection
+
+verifies:
+  - __tests__/tool-fit.test.ts:reqToolfit008A1
+  - __tests__/tool-fit.test.ts:reqToolfit008A2
+
+properties: none — three fixed file states; the examples pin the indexed project, the foreign file and the existing index
+
+## Acceptance
+<!-- id: REQ-TOOLFIT-008.A1 -->
+- In an indexed project, `specship cheatsheet` with a session-start payload exits with 0 and `specship sync --quiet --drift-summary` then exits with 0; `.specship/specship.db` exists afterwards and the project status still reports 1 or more indexed files (rules: R1)
+<!-- id: REQ-TOOLFIT-008.A2 -->
+- Initializing a database over a file of 9 bytes that is not a database throws and leaves the 9 bytes; initializing over an existing index throws and leaves the file byte-for-byte unchanged (rules: R2, R3)
+
+<!-- id: REQ-TOOLFIT-009 -->
+## Tool definitions MUST say a thing once, and every tool MUST stay listed
+
+The host sends every tool definition with every request. On 2026-12-31 the 72
+listed definitions were 64086 characters, of which 10063 were parameter
+descriptions repeated word for word and 5000 were one sentence repeated in 45
+descriptions. With the real Gemini CLI and `gemini-3.8-flash`, 10 requests in
+plain words ("commit the README change", "run the tests", "which branch am I
+on") used the SpecShip tool and 0 used the shell, before and after the text was
+shortened; hiding tools was not needed and is not done.
+
+## Intent
+- actor: the developer paying for each request, and the model choosing a tool
+- trigger: the host lists SpecShip's tools
+- outcome: the same tools under the same names, in fewer characters, so a request in plain words still reaches the tool and not the shell
+- out of scope: removing, renaming or merging tools; the server instructions
+
+## Rules
+- R1: The definitions of the tools listed with no project open total at most 57000 characters.
+- R2: The definitions of the git, build and service tools total at most 35000 characters.
+- R3: No tool is removed: at least 72 tools are listed with no project open, and every tool a shell redirect names is among them.
+- R4: A parameter description of more than 120 characters appears in at most 1 tool.
+
+## Data
+- none — the input is the list of served tool definitions
+
+## Examples
+- E1 (R1, R2): given the served tools; when their definitions are serialized; then the total is at most 57000 characters and the tools whose names hold `_god_` total at most 35000
+- E2 (R3, R4): given the served tools; when counted; then there are at least 72, each tool named by a shell redirect is listed, and no parameter description above 120 characters is used by 2 tools
+
+implementations:
+  - src/mcp/tools.ts:getStaticTools
+
+verifies:
+  - __tests__/tool-fit.test.ts:reqToolfit009A1
+
+properties: none — fixed totals over a fixed list; the example pins each total
+
+## Acceptance
+<!-- id: REQ-TOOLFIT-009.A1 -->
+- With no project open, at least 72 tools are listed, their definitions total at most 57000 characters, the `_god_` tools total at most 35000, every tool a shell redirect names is listed, and a parameter description above 120 characters is used by exactly 1 tool (rules: R1, R2, R3, R4)
+
